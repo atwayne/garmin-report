@@ -1,0 +1,562 @@
+/* Theme tokens: light */
+:root,
+[data-theme="light"] {
+  --bg: #f3f0e8;
+  --bg-elevated: #fffdf8;
+  --bg-muted: #e8e2d6;
+  --text: #1c2430;
+  --text-muted: #5b6573;
+  --accent: #0f6a56;
+  --accent-hover: #0b5343;
+  --accent-soft: #d7efe7;
+  --border: #d2c9b8;
+  --row-hover: #ebe5d8;
+  --shadow: 0 10px 30px rgba(28, 36, 48, 0.08);
+  --danger: #9b2c2c;
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", "Segoe UI", sans-serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", "SFMono-Regular", monospace;
+}
+
+/* Theme tokens: dark */
+[data-theme="dark"] {
+  --bg: #0f141a;
+  --bg-elevated: #171e27;
+  --bg-muted: #222b36;
+  --text: #e7edf5;
+  --text-muted: #9aa7b8;
+  --accent: #3ecfad;
+  --accent-hover: #6fddc0;
+  --accent-soft: #16352e;
+  --border: #2c3847;
+  --row-hover: #1d2631;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --danger: #f87171;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 18%, transparent), transparent 35%),
+    linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--bg) 88%, var(--bg-muted)));
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.app-shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+/* Homepage: shared toolbar + adaptive content for list/chart */
+.home__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.home__toolbar .date-range {
+  flex: 1 1 20rem;
+}
+
+.home__content--chart {
+  padding-top: 1.15rem;
+}
+
+.view-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.view-mode__btn {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+
+.view-mode__btn:hover {
+  color: var(--text);
+}
+
+.view-mode__btn--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.mileage-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.mileage-chart__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.mileage-chart__title {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+.mileage-chart__subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.mileage-chart__bars {
+  display: flex;
+  align-items: end;
+  gap: 0.55rem;
+  min-height: 240px;
+  padding: 1rem 0.35rem 0.35rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.mileage-chart__bar-col {
+  flex: 1 0 3.25rem;
+  min-width: 3.25rem;
+  max-width: 5.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.25rem 0.1rem;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.mileage-chart__bar-col:hover {
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+
+.mileage-chart__bar-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mileage-chart__bar-track {
+  width: 100%;
+  height: 180px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mileage-chart__bar {
+  width: 70%;
+  min-height: 2px;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 88%, white),
+    var(--accent)
+  );
+  transition: height 180ms ease;
+}
+
+.mileage-chart__bar--empty {
+  height: 2px !important;
+  background: var(--bg-muted);
+}
+
+.mileage-chart__bar-value {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mileage-chart__bar-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.25;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.mileage-chart__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.mileage-chart__summary-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mileage-chart__table-wrap {
+  overflow-x: auto;
+}
+
+.mileage-chart__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.mileage-chart__table th,
+.mileage-chart__table td {
+  text-align: left;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.mileage-chart__table th {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.mileage-chart__table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.mileage-chart__row--interactive {
+  cursor: pointer;
+}
+
+.mileage-chart__row--interactive:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mileage-chart__row--interactive:hover td:first-child {
+  color: var(--accent);
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.app-header__title {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  letter-spacing: -0.02em;
+}
+
+.app-header__subtitle {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 1rem 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.theme-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.theme-switcher__select {
+  background: var(--bg-muted);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+}
+
+.date-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.date-range__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.date-range__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.date-range__field input {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+}
+
+.date-range__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.btn {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent));
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.75rem;
+}
+
+.totals--loading {
+  color: var(--text-muted);
+}
+
+.totals__item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+}
+
+.totals__label {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+}
+
+.totals__value {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.activity-list-wrap {
+  overflow-x: auto;
+}
+
+.activity-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.activity-list th,
+.activity-list td {
+  text-align: left;
+  padding: 0.7rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.activity-list th {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+
+.activity-list tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.activity-list__link {
+  color: inherit;
+  font-weight: 500;
+}
+
+.activity-list__link:hover {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+}
+
+.detail-title {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+}
+
+.detail-meta {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.metric {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+}
+
+.metric__label {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.25rem;
+}
+
+.metric__value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.splits-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.splits-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.splits-table th,
+.splits-table td {
+  text-align: left;
+  padding: 0.55rem 0.45rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.splits-table th {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 720px) {
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .home__toolbar {
+    align-items: stretch;
+  }
+
+  .view-mode {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .view-mode__btn {
+    flex: 1;
+  }
+
+  .date-range {
+    align-items: stretch;
+  }
+
+  .date-range__quick {
+    width: 100%;
+  }
+
+  .mileage-chart__bars {
+    min-height: 210px;
+  }
+
+  .mileage-chart__bar-track {
+    height: 150px;
+  }
+}
