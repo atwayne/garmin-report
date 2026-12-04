@@ -58,12 +58,18 @@ export function ActivityList({
                 </Link>
               </td>
               <td>
-                <Link
-                  className="activity-list__link"
-                  href={`/activities/${activity.activityId}${suffix}`}
-                >
-                  {activity.activityName ?? "Untitled run"}
-                </Link>
+                <span className="activity-list__name">
+                  <Link
+                    className="activity-list__link"
+                    href={`/activities/${activity.activityId}${suffix}`}
+                  >
+                    {activity.activityName ?? "Untitled run"}
+                  </Link>
+                  {/* Tag races so they stand out in the list */}
+                  {activity.eventType === "race" ? (
+                    <span className="activity-list__tag">Race</span>
+                  ) : null}
+                </span>
               </td>
               <td>{formatDistanceKm(activity.distanceM)}</td>
               <td>{formatDuration(activity.durationS)}</td>

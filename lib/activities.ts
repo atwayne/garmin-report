@@ -12,6 +12,8 @@ export type ActivitySummary = {
   activityId: number;
   activityName: string | null;
   activityTypeKey: string | null;
+  /** Garmin event type (e.g. "race"); null when unset */
+  eventType: string | null;
   calendarDate: string | null;
   startTimeLocal: string | null;
   distanceM: number | null;
@@ -118,6 +120,7 @@ export function listRunningActivities(
         activity_id AS activityId,
         activity_name AS activityName,
         activity_type_key AS activityTypeKey,
+        event_type AS eventType,
         calendar_date AS calendarDate,
         start_time_local AS startTimeLocal,
         distance_m AS distanceM,
@@ -153,6 +156,7 @@ export function getRunningActivity(
         activity_id AS activityId,
         activity_name AS activityName,
         activity_type_key AS activityTypeKey,
+        event_type AS eventType,
         calendar_date AS calendarDate,
         start_time_local AS startTimeLocal,
         distance_m AS distanceM,
