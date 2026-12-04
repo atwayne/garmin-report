@@ -80,3 +80,123 @@ export function getQuickRange(
   const start = new Date(now.getFullYear(), 0, 1);
   return { from: toLocalDateString(start), to };
 }
+
+/** 3-letter month names for share titles like "Nov 2026" */
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** Monday (local) of the week containing `date` */
+function startOfWeekMonday(date: Date): Date {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = result.getDay(); // 0 Sun … 6 Sat
+  const offset = day === 0 ? -6 : 1 - day;
+  result.setDate(result.getDate() + offset);
+  return result;
+}
+
+/** Last calendar day of the month containing `date` */
+function endOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+}
+
+/** Parse YYYY-MM-DD as local calendar parts */
+function parseLocalDateParts(
+  value: string,
+): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+  };
+}
+
+/**
+ * Guess a friendly share-card title for a selected range.
+ * Prefers labels like "This year" / "Year 2025"; falls back to the raw dates.
+ */
+export function guessShareRangeTitle(
+  from: string,
+  to: string,
+  now: Date = new Date(),
+): string {
+  const today = toLocalDateString(now);
+  const yearStart = toLocalDateString(new Date(now.getFullYear(), 0, 1));
+  const yearEnd = `${now.getFullYear()}-12-31`;
+  const monthStart = toLocalDateString(
+    new Date(now.getFullYear(), now.getMonth(), 1),
+  );
+  const monthEnd = toLocalDateString(endOfMonth(now));
+  const weekStartDate = startOfWeekMonday(now);
+  const weekStart = toLocalDateString(weekStartDate);
+  const weekEndDate = new Date(
+    weekStartDate.getFullYear(),
+    weekStartDate.getMonth(),
+    weekStartDate.getDate() + 6,
+  );
+  const weekEnd = toLocalDateString(weekEndDate);
+
+  if (from === today && to === today) {
+    return "Today";
+  }
+
+  // This week: Monday → today, or the full Mon–Sun week
+  if (from === weekStart && (to === today || to === weekEnd)) {
+    return "This week";
+  }
+
+  // This month: 1st → today, or the full calendar month
+  if (from === monthStart && (to === today || to === monthEnd)) {
+    return "This month";
+  }
+
+  // This year: Jan 1 → today, or the full calendar year
+  if (from === yearStart && (to === today || to === yearEnd)) {
+    return "This year";
+  }
+
+  const fromParts = parseLocalDateParts(from);
+  const toParts = parseLocalDateParts(to);
+
+  // Any complete calendar year, e.g. 2025-01-01 → 2025-12-31
+  if (
+    fromParts &&
+    toParts &&
+    fromParts.year === toParts.year &&
+    fromParts.month === 1 &&
+    fromParts.day === 1 &&
+    toParts.month === 12 &&
+    toParts.day === 31
+  ) {
+    return `Year ${fromParts.year}`;
+  }
+
+  // Any complete calendar month, e.g. 2026-11-01 → 2026-11-30 → "Nov 2026"
+  if (fromParts && toParts && fromParts.day === 1) {
+    const monthEndDay = endOfMonth(
+      new Date(fromParts.year, fromParts.month - 1, 1),
+    ).getDate();
+    if (
+      toParts.year === fromParts.year &&
+      toParts.month === fromParts.month &&
+      toParts.day === monthEndDay
+    ) {
+      return `${SHORT_MONTHS[fromParts.month - 1]} ${fromParts.year}`;
+    }
+  }
+
+  return `${formatDate(from)} – ${formatDate(to)}`;
+}

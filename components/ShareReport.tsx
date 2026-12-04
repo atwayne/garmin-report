@@ -1,0 +1,277 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
+import {
+  formatDate,
+  formatDistanceKm,
+  formatDuration,
+  formatPace,
+  guessShareRangeTitle,
+} from "@/lib/format";
+import {
+  grainLabel,
+  groupMileageByRange,
+  type MileageGroup,
+} from "@/lib/mileageGroups";
+
+type ShareReportProps = {
+  activities: ActivitySummary[];
+  totals: ActivityTotals | null;
+  from: string;
+  to: string;
+  /** Disable while data is loading or empty */
+  disabled?: boolean;
+};
+
+/** CSS bar height percent for a distance relative to the max bar */
+function barHeightPercent(distanceM: number, maxDistanceM: number): number {
+  if (maxDistanceM <= 0 || distanceM <= 0) return 0;
+  // Keep a visible stub for tiny values so zero-ish bars stay readable
+  return Math.max(6, Math.round((distanceM / maxDistanceM) * 100));
+}
+
+/** Compact non-interactive mileage bars for the share card */
+function ShareCardChart({ groups }: { groups: MileageGroup[] }) {
+  const maxDistanceM = Math.max(
+    ...groups.map((group) => group.totalDistanceM),
+    0,
+  );
+
+  return (
+    <div
+      className="share-card__bars"
+      role="img"
+      aria-label="Mileage chart for the selected range"
+    >
+      {groups.map((group) => {
+        const height = barHeightPercent(group.totalDistanceM, maxDistanceM);
+        return (
+          <div key={group.key} className="share-card__bar-col">
+            <div className="share-card__bar-track">
+              <div
+                className={
+                  group.totalDistanceM > 0
+                    ? "share-card__bar"
+                    : "share-card__bar share-card__bar--empty"
+                }
+                style={{ height: `${height}%` }}
+              />
+            </div>
+            <span className="share-card__bar-label">{group.label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Screenshot-friendly summary card using the active theme tokens */
+function ShareCard({
+  activities,
+  totals,
+  from,
+  to,
+  rangeTitle,
+}: {
+  activities: ActivitySummary[];
+  totals: ActivityTotals;
+  from: string;
+  to: string;
+  /** Friendly guessed title such as "This year" */
+  rangeTitle: string;
+}) {
+  const { grain, groups } = useMemo(
+    () => groupMileageByRange(activities, from, to),
+    [activities, from, to],
+  );
+
+  const rangeDates = `${formatDate(from)} – ${formatDate(to)}`;
+  const showDateSubtitle = rangeTitle !== rangeDates;
+
+  const metrics = [
+    { label: "Runs", value: String(totals.count) },
+    { label: "Distance", value: formatDistanceKm(totals.totalDistanceM) },
+    { label: "Duration", value: formatDuration(totals.totalDurationS) },
+    { label: "Avg pace", value: formatPace(totals.avgPaceSPerKm) },
+  ];
+
+  return (
+    <article className="share-card" aria-label="Shareable running summary">
+      <header className="share-card__header">
+        <p className="share-card__brand">Garmin Running Report</p>
+        <h2 className="share-card__range">{rangeTitle}</h2>
+        {showDateSubtitle ? (
+          <p className="share-card__range-dates">{rangeDates}</p>
+        ) : null}
+      </header>
+
+      <div className="share-card__metrics">
+        {metrics.map((item) => (
+          <div key={item.label} className="share-card__metric">
+            <span className="share-card__metric-value">{item.value}</span>
+            <span className="share-card__metric-label">{item.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <section className="share-card__chart" aria-label="Mileage chart">
+        <div className="share-card__chart-header">
+          <h3 className="share-card__chart-title">
+            Mileage by {grainLabel(grain)}
+          </h3>
+          <p className="share-card__chart-subtitle">
+            {formatDistanceKm(totals.totalDistanceM)} across {totals.count}{" "}
+            {totals.count === 1 ? "run" : "runs"}
+          </p>
+        </div>
+        {groups.length > 0 ? <ShareCardChart groups={groups} /> : null}
+      </section>
+
+      <footer className="share-card__footer">
+        <span className="share-card__footer-mark">Running summary</span>
+      </footer>
+    </article>
+  );
+}
+
+/** Share icon that opens a themed, screenshot-ready summary card */
+export function ShareReport({
+  activities,
+  totals,
+  from,
+  to,
+  disabled = false,
+}: ShareReportProps) {
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const canShare = !disabled && totals != null && totals.count > 0;
+  // Shared by the dialog chrome and the screenshot card headline
+  const rangeTitle = useMemo(
+    () => guessShareRangeTitle(from, to),
+    [from, to],
+  );
+
+  // Close on Escape and lock background scroll while the overlay is open
+  useEffect(() => {
+    if (!open) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  // Focus the close control when the dialog opens for keyboard users
+  useEffect(() => {
+    if (open) {
+      closeRef.current?.focus();
+    }
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="share-trigger"
+        disabled={!canShare}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label="Share running summary"
+        title={
+          canShare
+            ? "Share a screenshot-ready summary"
+            : "Load runs in this range to share"
+        }
+        onClick={() => setOpen(true)}
+      >
+        <ShareIcon />
+        <span className="share-trigger__label">Share</span>
+      </button>
+
+      {open && totals ? (
+        <div
+          className="share-overlay"
+          role="presentation"
+          onClick={(event) => {
+            // Only dismiss when clicking the dimmed backdrop
+            if (event.target === event.currentTarget) {
+              setOpen(false);
+            }
+          }}
+        >
+          <div
+            className="share-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+          >
+            <div className="share-dialog__chrome">
+              <div className="share-dialog__intro">
+                <h2 id={titleId} className="share-dialog__title">
+                  Share · {rangeTitle}
+                </h2>
+                <p className="share-dialog__hint">
+                  Screenshot this card to post on social media.
+                </p>
+              </div>
+              <button
+                ref={closeRef}
+                type="button"
+                className="share-dialog__close"
+                aria-label="Close share summary"
+                onClick={() => setOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <ShareCard
+              activities={activities}
+              totals={totals}
+              from={from}
+              to={to}
+              rangeTitle={rangeTitle}
+            />
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Classic share nodes icon for the toolbar trigger */
+function ShareIcon() {
+  return (
+    <svg
+      className="share-trigger__icon"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <circle cx="18" cy="5" r="2.5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="6" cy="12" r="2.5" stroke="currentColor" strokeWidth="2" />
+      <circle cx="18" cy="19" r="2.5" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M8.4 13.2l7.2 4.1M15.6 6.7l-7.2 4.1"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}

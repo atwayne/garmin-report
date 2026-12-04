@@ -141,8 +141,10 @@ function formatGroupLabel(
     return `${SHORT_MONTHS[start.getMonth()]} ${start.getDate()} – ${SHORT_MONTHS[end.getMonth()]} ${end.getDate()}`;
   }
 
+  // Month grain only appears within a single calendar year, so drop the year
+  // and keep the 3-letter abbrev so dense year charts don't truncate labels.
   if (grain === "month") {
-    return `${SHORT_MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+    return SHORT_MONTHS[start.getMonth()];
   }
 
   return String(start.getFullYear());

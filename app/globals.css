@@ -90,6 +90,14 @@ select {
   flex: 1 1 20rem;
 }
 
+.home__toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
 .home__content--chart {
   padding-top: 1.15rem;
 }
@@ -525,6 +533,278 @@ select {
   letter-spacing: 0.04em;
 }
 
+/* Share trigger sits with the view toggle in the toolbar */
+.share-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+}
+
+.share-trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent));
+}
+
+.share-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.share-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.share-trigger__icon {
+  flex-shrink: 0;
+}
+
+.share-trigger__label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Full-screen overlay for the screenshot-ready share card */
+.share-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: color-mix(in srgb, var(--bg) 35%, rgba(0, 0, 0, 0.55));
+  overflow: auto;
+}
+
+.share-dialog {
+  width: min(100%, 26.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.share-dialog__chrome {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.share-dialog__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.share-dialog__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.share-dialog__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.share-dialog__close {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.share-dialog__close:hover {
+  background: var(--row-hover);
+}
+
+.share-dialog__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Self-contained share card — themed for screenshot / social posts */
+.share-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at top right,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(
+      165deg,
+      var(--bg-elevated),
+      color-mix(in srgb, var(--bg-elevated) 82%, var(--bg-muted))
+    );
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  padding: 1.35rem 1.3rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.share-card__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.share-card__brand {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.share-card__range {
+  margin: 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.share-card__range-dates {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.share-card__metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.share-card__metric {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.8rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.share-card__metric-value {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.share-card__metric-label {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.share-card__chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.15rem;
+}
+
+.share-card__chart-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.share-card__chart-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.share-card__chart-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.share-card__bars {
+  display: flex;
+  align-items: end;
+  gap: 0.35rem;
+  min-height: 150px;
+  padding: 0.65rem 0.15rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.share-card__bar-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.share-card__bar-track {
+  width: 100%;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.share-card__bar {
+  width: 68%;
+  min-height: 2px;
+  border-radius: 7px 7px 3px 3px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 88%, white),
+    var(--accent)
+  );
+}
+
+.share-card__bar--empty {
+  height: 2px !important;
+  background: var(--bg-muted);
+}
+
+.share-card__bar-label {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.2;
+  max-width: 100%;
+  /* Abbreviated labels (Jan, Feb, …) should stay fully visible */
+  white-space: nowrap;
+}
+
+.share-card__footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.15rem;
+}
+
+.share-card__footer-mark {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 @media (max-width: 720px) {
   .app-header {
     flex-direction: column;
@@ -535,13 +815,22 @@ select {
     align-items: stretch;
   }
 
-  .view-mode {
+  .home__toolbar-actions {
     width: 100%;
+    justify-content: stretch;
+  }
+
+  .view-mode {
+    flex: 1;
     justify-content: stretch;
   }
 
   .view-mode__btn {
     flex: 1;
+  }
+
+  .share-trigger {
+    flex-shrink: 0;
   }
 
   .date-range {
@@ -558,5 +847,10 @@ select {
 
   .mileage-chart__bar-track {
     height: 150px;
+  }
+
+  .share-overlay {
+    align-items: flex-start;
+    padding: 1rem 0.85rem 2rem;
   }
 }

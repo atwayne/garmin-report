@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ActivityList } from "@/components/ActivityList";
 import { DateRangeControls } from "@/components/DateRangeControls";
 import { MileageChart } from "@/components/MileageChart";
+import { ShareReport } from "@/components/ShareReport";
 import { TotalsSummary } from "@/components/TotalsSummary";
 import { ViewModeToggle } from "@/components/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
@@ -114,7 +115,16 @@ function HomePageContent() {
             setTo(range.to);
           }}
         />
-        <ViewModeToggle value={viewMode} onChange={setViewMode} />
+        <div className="home__toolbar-actions">
+          <ViewModeToggle value={viewMode} onChange={setViewMode} />
+          <ShareReport
+            activities={activities}
+            totals={totals}
+            from={from}
+            to={to}
+            disabled={loading}
+          />
+        </div>
       </section>
 
       {viewMode === "list" ? (
