@@ -67,6 +67,16 @@ export type ActivityDetail = ActivitySummary & {
 /** Placeholder SQL for the IN (...) list of running types */
 const RUNNING_IN_CLAUSE = RUNNING_TYPE_KEYS.map(() => "?").join(", ");
 
+/** Optional race / distance filters layered on the date range */
+export type ActivityListFilters = {
+  /** When true, only activities with event_type = 'race' */
+  raceOnly?: boolean;
+  /** Inclusive minimum distance in meters */
+  minDistanceM?: number | null;
+  /** Inclusive maximum distance in meters */
+  maxDistanceM?: number | null;
+};
+
 /**
  * Fetch running activities in an inclusive calendar_date range,
  * plus aggregated totals for the same filter.
@@ -74,8 +84,32 @@ const RUNNING_IN_CLAUSE = RUNNING_TYPE_KEYS.map(() => "?").join(", ");
 export function listRunningActivities(
   from: string,
   to: string,
+  filters: ActivityListFilters = {},
 ): { activities: ActivitySummary[]; totals: ActivityTotals } {
   const db = getDb();
+
+  // Build optional WHERE fragments so totals stay aligned with the list
+  const conditions = [
+    `activity_type_key IN (${RUNNING_IN_CLAUSE})`,
+    "calendar_date >= ?",
+    "calendar_date <= ?",
+  ];
+  const params: (string | number)[] = [...RUNNING_TYPE_KEYS, from, to];
+
+  if (filters.raceOnly) {
+    conditions.push("event_type = ?");
+    params.push("race");
+  }
+
+  if (filters.minDistanceM != null && Number.isFinite(filters.minDistanceM)) {
+    conditions.push("distance_m >= ?");
+    params.push(filters.minDistanceM);
+  }
+
+  if (filters.maxDistanceM != null && Number.isFinite(filters.maxDistanceM)) {
+    conditions.push("distance_m <= ?");
+    params.push(filters.maxDistanceM);
+  }
 
   const rows = db
     .prepare(
@@ -94,13 +128,11 @@ export function listRunningActivities(
         elevation_gain_m AS elevationGainM,
         location_name AS locationName
       FROM activities
-      WHERE activity_type_key IN (${RUNNING_IN_CLAUSE})
-        AND calendar_date >= ?
-        AND calendar_date <= ?
+      WHERE ${conditions.join("\n        AND ")}
       ORDER BY calendar_date DESC, start_time_local DESC
       `,
     )
-    .all(...RUNNING_TYPE_KEYS, from, to) as ActivitySummary[];
+    .all(...params) as ActivitySummary[];
 
   return {
     activities: rows,

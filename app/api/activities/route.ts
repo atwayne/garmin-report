@@ -5,9 +5,18 @@ import {
 } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
 
+/** Parse a non-negative km query param into meters; null when absent/invalid */
+function parseDistanceKmParam(value: string | null): number | null {
+  if (value == null || value.trim() === "") return null;
+  const km = Number(value);
+  if (!Number.isFinite(km) || km < 0) return null;
+  return km * 1000;
+}
+
 /**
- * GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD
- * Returns running activities and totals for the inclusive date range.
+ * GET /api/activities?from=&to=&race=1&minKm=&maxKm=
+ * Returns running activities and totals for the inclusive date range,
+ * optionally filtered to races and/or a distance band (km).
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -23,11 +32,34 @@ export async function GET(request: NextRequest) {
   const rangeFrom = fromDate <= toDate ? fromDate : toDate;
   const rangeTo = fromDate <= toDate ? toDate : fromDate;
 
+  const raceOnly =
+    searchParams.get("race") === "1" || searchParams.get("race") === "true";
+  let minDistanceM = parseDistanceKmParam(searchParams.get("minKm"));
+  let maxDistanceM = parseDistanceKmParam(searchParams.get("maxKm"));
+
+  // Swap inverted distance bounds so the query still returns a sensible band
+  if (
+    minDistanceM != null &&
+    maxDistanceM != null &&
+    minDistanceM > maxDistanceM
+  ) {
+    const swap = minDistanceM;
+    minDistanceM = maxDistanceM;
+    maxDistanceM = swap;
+  }
+
   try {
-    const result = listRunningActivities(rangeFrom, rangeTo);
+    const result = listRunningActivities(rangeFrom, rangeTo, {
+      raceOnly,
+      minDistanceM,
+      maxDistanceM,
+    });
     return NextResponse.json({
       from: rangeFrom,
       to: rangeTo,
+      raceOnly,
+      minKm: minDistanceM != null ? minDistanceM / 1000 : null,
+      maxKm: maxDistanceM != null ? maxDistanceM / 1000 : null,
       ...result,
     });
   } catch (error) {
