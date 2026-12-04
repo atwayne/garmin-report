@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import {
   formatDate,
@@ -29,6 +36,19 @@ function barHeightPercent(distanceM: number, maxDistanceM: number): number {
   if (maxDistanceM <= 0 || distanceM <= 0) return 0;
   // Keep a visible stub for tiny values so zero-ish bars stay readable
   return Math.max(6, Math.round((distanceM / maxDistanceM) * 100));
+}
+
+/** Build a stable download filename from the selected date range */
+function shareImageFilename(from: string, to: string): string {
+  return `garmin-running-${from}-to-${to}.png`;
+}
+
+/** Trigger a browser download for a PNG data URL */
+function downloadPng(dataUrl: string, filename: string): void {
+  const link = document.createElement("a");
+  link.download = filename;
+  link.href = dataUrl;
+  link.click();
 }
 
 /** Compact non-interactive mileage bars for the share card */
@@ -73,6 +93,7 @@ function ShareCard({
   from,
   to,
   rangeTitle,
+  cardRef,
 }: {
   activities: ActivitySummary[];
   totals: ActivityTotals;
@@ -80,6 +101,8 @@ function ShareCard({
   to: string;
   /** Friendly guessed title such as "This year" */
   rangeTitle: string;
+  /** DOM node targeted by the PNG export */
+  cardRef: RefObject<HTMLElement | null>;
 }) {
   const { grain, groups } = useMemo(
     () => groupMileageByRange(activities, from, to),
@@ -97,7 +120,11 @@ function ShareCard({
   ];
 
   return (
-    <article className="share-card" aria-label="Shareable running summary">
+    <article
+      ref={cardRef}
+      className="share-card"
+      aria-label="Shareable running summary"
+    >
       <header className="share-card__header">
         <p className="share-card__brand">Garmin Running Report</p>
         <h2 className="share-card__range">{rangeTitle}</h2>
@@ -144,8 +171,13 @@ export function ShareReport({
   disabled = false,
 }: ShareReportProps) {
   const [open, setOpen] = useState(false);
+  // Idle → saving → saved/error feedback for the PNG export button
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">(
+    "idle",
+  );
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
   const canShare = !disabled && totals != null && totals.count > 0;
   // Shared by the dialog chrome and the screenshot card headline
   const rangeTitle = useMemo(
@@ -177,8 +209,34 @@ export function ShareReport({
   useEffect(() => {
     if (open) {
       closeRef.current?.focus();
+      // Reset export feedback whenever the dialog reopens
+      setSaveState("idle");
     }
   }, [open]);
+
+  /** Capture the share card DOM node and download it as a PNG */
+  async function handleSaveImage() {
+    if (!cardRef.current || saveState === "saving") return;
+
+    setSaveState("saving");
+    try {
+      // Lazy-load so the capture library stays out of the initial bundle
+      const { toPng } = await import("html-to-image");
+      // Wait a frame so layout/fonts settle before rasterizing
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      });
+
+      const dataUrl = await toPng(cardRef.current, {
+        pixelRatio: 2,
+        cacheBust: true,
+      });
+      downloadPng(dataUrl, shareImageFilename(from, to));
+      setSaveState("idle");
+    } catch {
+      setSaveState("error");
+    }
+  }
 
   return (
     <>
@@ -223,18 +281,33 @@ export function ShareReport({
                   Share · {rangeTitle}
                 </h2>
                 <p className="share-dialog__hint">
-                  Screenshot this card to post on social media.
+                  {saveState === "error"
+                    ? "Could not save the image. Try again."
+                    : "Save this card as an image to post on social media."}
                 </p>
               </div>
-              <button
-                ref={closeRef}
-                type="button"
-                className="share-dialog__close"
-                aria-label="Close share summary"
-                onClick={() => setOpen(false)}
-              >
-                Close
-              </button>
+              <div className="share-dialog__actions">
+                <button
+                  type="button"
+                  className="share-dialog__save"
+                  disabled={saveState === "saving"}
+                  aria-busy={saveState === "saving"}
+                  onClick={() => {
+                    void handleSaveImage();
+                  }}
+                >
+                  {saveState === "saving" ? "Saving…" : "Save image"}
+                </button>
+                <button
+                  ref={closeRef}
+                  type="button"
+                  className="share-dialog__close"
+                  aria-label="Close share summary"
+                  onClick={() => setOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
             </div>
 
             <ShareCard
@@ -243,6 +316,7 @@ export function ShareReport({
               from={from}
               to={to}
               rangeTitle={rangeTitle}
+              cardRef={cardRef}
             />
           </div>
         </div>

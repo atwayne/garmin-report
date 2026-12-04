@@ -614,20 +614,50 @@ select {
   font-size: 0.85rem;
 }
 
+/* Save + Close controls sit together opposite the dialog title */
+.share-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.share-dialog__save,
 .share-dialog__close {
-  background: var(--bg-elevated);
-  color: var(--text);
-  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.35rem 0.75rem;
   cursor: pointer;
   flex-shrink: 0;
+  font: inherit;
+}
+
+.share-dialog__save {
+  background: var(--accent);
+  color: var(--bg);
+  border: 1px solid var(--accent);
+}
+
+.share-dialog__save:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.share-dialog__save:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.share-dialog__close {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 
 .share-dialog__close:hover {
   background: var(--row-hover);
 }
 
+.share-dialog__save:focus-visible,
 .share-dialog__close:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
