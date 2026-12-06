@@ -60,9 +60,12 @@ export function toLocalDateString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Preset kinds for the date-range quick actions */
+export type QuickRangeKind = "today" | "week" | "month" | "year";
+
 /** Quick-action date ranges using the user's local calendar */
 export function getQuickRange(
-  kind: "today" | "month" | "year",
+  kind: QuickRangeKind,
   now: Date = new Date(),
 ): { from: string; to: string } {
   const to = toLocalDateString(now);
@@ -71,7 +74,14 @@ export function getQuickRange(
     return { from: to, to };
   }
 
+  if (kind === "week") {
+    // This week: Monday through today
+    const start = startOfWeekMonday(now);
+    return { from: toLocalDateString(start), to };
+  }
+
   if (kind === "month") {
+    // This month: 1st through today
     const start = new Date(now.getFullYear(), now.getMonth(), 1);
     return { from: toLocalDateString(start), to };
   }
@@ -79,6 +89,177 @@ export function getQuickRange(
   // This year: Jan 1 through today
   const start = new Date(now.getFullYear(), 0, 1);
   return { from: toLocalDateString(start), to };
+}
+
+/** Sunday (local) of the week containing `date` */
+function endOfWeekSunday(date: Date): Date {
+  const monday = startOfWeekMonday(date);
+  return new Date(
+    monday.getFullYear(),
+    monday.getMonth(),
+    monday.getDate() + 6,
+  );
+}
+
+/**
+ * Shift a quick-range selection by one unit in `direction`.
+ * Past periods use full days / Mon–Sun weeks / calendar years;
+ * landing on the current period snaps back to the partial "through today" range.
+ */
+export function shiftQuickRange(
+  kind: QuickRangeKind,
+  from: string,
+  direction: -1 | 1,
+  now: Date = new Date(),
+): { from: string; to: string } {
+  const fromParts = parseLocalDateParts(from);
+  if (!fromParts) {
+    return getQuickRange(kind, now);
+  }
+
+  const anchor = new Date(fromParts.year, fromParts.month - 1, fromParts.day);
+
+  if (kind === "today") {
+    anchor.setDate(anchor.getDate() + direction);
+    const value = toLocalDateString(anchor);
+    return { from: value, to: value };
+  }
+
+  if (kind === "week") {
+    const monday = startOfWeekMonday(anchor);
+    monday.setDate(monday.getDate() + direction * 7);
+    const nextFrom = toLocalDateString(monday);
+    const current = getQuickRange("week", now);
+
+    // Snap to the live "this week" partial range when we return to it
+    if (nextFrom === current.from) {
+      return current;
+    }
+
+    return { from: nextFrom, to: toLocalDateString(endOfWeekSunday(monday)) };
+  }
+
+  if (kind === "month") {
+    const monthStart = new Date(fromParts.year, fromParts.month - 1 + direction, 1);
+    const nextFrom = toLocalDateString(monthStart);
+    const current = getQuickRange("month", now);
+
+    // Snap to the live "this month" partial range when we return to it
+    if (nextFrom === current.from) {
+      return current;
+    }
+
+    return {
+      from: nextFrom,
+      to: toLocalDateString(endOfMonth(monthStart)),
+    };
+  }
+
+  // Year: full calendar year when browsing history; partial for the current year
+  const year = fromParts.year + direction;
+  if (year === now.getFullYear()) {
+    return getQuickRange("year", now);
+  }
+
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+}
+
+/** Whether prev/next can move from the current range for the active preset */
+export function canShiftQuickRange(
+  kind: QuickRangeKind,
+  from: string,
+  direction: -1 | 1,
+  now: Date = new Date(),
+): boolean {
+  // History is unbounded; the future is capped at the live current period
+  if (direction === -1) return true;
+
+  const fromParts = parseLocalDateParts(from);
+  if (!fromParts) return false;
+
+  const current = getQuickRange(kind, now);
+
+  if (kind === "today") {
+    return from < current.from;
+  }
+
+  if (kind === "week") {
+    const monday = startOfWeekMonday(
+      new Date(fromParts.year, fromParts.month - 1, fromParts.day),
+    );
+    return toLocalDateString(monday) < current.from;
+  }
+
+  if (kind === "month") {
+    const monthStart = new Date(fromParts.year, fromParts.month - 1, 1);
+    return toLocalDateString(monthStart) < current.from;
+  }
+
+  return fromParts.year < now.getFullYear();
+}
+
+/**
+ * Infer which quick-range preset matches `from`/`to`, including past
+ * full weeks and full calendar years browsed via prev/next.
+ */
+export function detectQuickRangeKind(
+  from: string,
+  to: string,
+  now: Date = new Date(),
+): QuickRangeKind | null {
+  for (const kind of ["today", "week", "month", "year"] as const) {
+    const range = getQuickRange(kind, now);
+    if (from === range.from && to === range.to) {
+      return kind;
+    }
+  }
+
+  const fromParts = parseLocalDateParts(from);
+  const toParts = parseLocalDateParts(to);
+  if (!fromParts || !toParts) return null;
+
+  // Any single day uses day-stepping
+  if (from === to) {
+    return "today";
+  }
+
+  // Full calendar year, e.g. 2025-01-01 → 2025-12-31
+  if (
+    fromParts.year === toParts.year &&
+    fromParts.month === 1 &&
+    fromParts.day === 1 &&
+    toParts.month === 12 &&
+    toParts.day === 31
+  ) {
+    return "year";
+  }
+
+  // Full calendar month, e.g. 2026-11-01 → 2026-11-30
+  if (fromParts.day === 1) {
+    const monthEndDay = endOfMonth(
+      new Date(fromParts.year, fromParts.month - 1, 1),
+    ).getDate();
+    if (
+      toParts.year === fromParts.year &&
+      toParts.month === fromParts.month &&
+      toParts.day === monthEndDay
+    ) {
+      return "month";
+    }
+  }
+
+  // Full Mon–Sun week
+  const monday = startOfWeekMonday(
+    new Date(fromParts.year, fromParts.month - 1, fromParts.day),
+  );
+  if (toLocalDateString(monday) === from) {
+    const sunday = endOfWeekSunday(monday);
+    if (to === toLocalDateString(sunday)) {
+      return "week";
+    }
+  }
+
+  return null;
 }
 
 /** 3-letter month names for share titles like "Nov 2026" */
@@ -182,6 +363,19 @@ export function guessShareRangeTitle(
     toParts.day === 31
   ) {
     return `Year ${fromParts.year}`;
+  }
+
+  // Any complete Mon–Sun week browsed via prev/next
+  if (fromParts && toParts) {
+    const monday = startOfWeekMonday(
+      new Date(fromParts.year, fromParts.month - 1, fromParts.day),
+    );
+    if (toLocalDateString(monday) === from) {
+      const sunday = endOfWeekSunday(monday);
+      if (to === toLocalDateString(sunday)) {
+        return `Week of ${SHORT_MONTHS[fromParts.month - 1]} ${fromParts.day}`;
+      }
+    }
   }
 
   // Any complete calendar month, e.g. 2026-11-01 → 2026-11-30 → "Nov 2026"

@@ -1,6 +1,13 @@
 "use client";
 
-import { getQuickRange } from "@/lib/format";
+import { useMemo } from "react";
+import {
+  canShiftQuickRange,
+  detectQuickRangeKind,
+  getQuickRange,
+  shiftQuickRange,
+  type QuickRangeKind,
+} from "@/lib/format";
 
 type DateRangeControlsProps = {
   from: string;
@@ -8,12 +15,30 @@ type DateRangeControlsProps = {
   onChange: (range: { from: string; to: string }) => void;
 };
 
-/** Date inputs plus Today / This month / This year quick actions */
+const PRESETS: { kind: QuickRangeKind; label: string }[] = [
+  { kind: "today", label: "Today" },
+  { kind: "week", label: "This week" },
+  { kind: "month", label: "This month" },
+  { kind: "year", label: "This year" },
+];
+
+/** Date inputs plus Today / This week / This month / This year with previous/next stepping */
 export function DateRangeControls({
   from,
   to,
   onChange,
 }: DateRangeControlsProps) {
+  // Infer the active unit from the current range so prev/next survive reloads
+  const activeKind = useMemo(
+    () => detectQuickRangeKind(from, to),
+    [from, to],
+  );
+
+  const canGoPrevious =
+    activeKind != null && canShiftQuickRange(activeKind, from, -1);
+  const canGoNext =
+    activeKind != null && canShiftQuickRange(activeKind, from, 1);
+
   return (
     <div className="date-range">
       <div className="date-range__fields">
@@ -38,24 +63,42 @@ export function DateRangeControls({
       <div className="date-range__quick" role="group" aria-label="Quick ranges">
         <button
           type="button"
-          className="btn"
-          onClick={() => onChange(getQuickRange("today"))}
+          className="btn date-range__step"
+          aria-label="Previous range"
+          disabled={!canGoPrevious}
+          onClick={() => {
+            if (!activeKind) return;
+            onChange(shiftQuickRange(activeKind, from, -1));
+          }}
         >
-          Today
+          ‹
         </button>
+
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.kind}
+            type="button"
+            className={
+              activeKind === preset.kind ? "btn btn--active" : "btn"
+            }
+            aria-pressed={activeKind === preset.kind}
+            onClick={() => onChange(getQuickRange(preset.kind))}
+          >
+            {preset.label}
+          </button>
+        ))}
+
         <button
           type="button"
-          className="btn"
-          onClick={() => onChange(getQuickRange("month"))}
+          className="btn date-range__step"
+          aria-label="Next range"
+          disabled={!canGoNext}
+          onClick={() => {
+            if (!activeKind) return;
+            onChange(shiftQuickRange(activeKind, from, 1));
+          }}
         >
-          This month
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => onChange(getQuickRange("year"))}
-        >
-          This year
+          ›
         </button>
       </div>
     </div>
