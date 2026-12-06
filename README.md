@@ -5,16 +5,19 @@ Next.js (App Router) TypeScript app that reads running activities from a local S
 ## Prerequisites
 
 - Node.js 20+
-- SQLite database at [`data/garmin.db`](data/garmin.db)
+- A Garmin SQLite database (default: [`data/garmin.db`](data/garmin.db))
 
 ## Setup
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+Set `GARMIN_DB_PATH` in `.env.local` to point at your SQLite file. `~` and absolute paths are supported; relative paths resolve from the repo root. On startup the server logs the resolved path.
 
 ## Features
 
