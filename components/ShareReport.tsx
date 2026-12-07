@@ -86,6 +86,139 @@ function ShareCardChart({ groups }: { groups: MileageGroup[] }) {
   );
 }
 
+/** Distance bands that tint thumbnail mosaic cells */
+const SHORT_RUN_MAX_M = 7_000;
+const LONG_RUN_MIN_M = 21_000;
+
+/** Map a run distance to the mosaic cell color tone */
+function distanceThumbTone(
+  distanceM: number | null | undefined,
+): "light" | "neutral" | "long" {
+  const meters = distanceM ?? 0;
+  if (meters < SHORT_RUN_MAX_M) return "light";
+  if (meters > LONG_RUN_MIN_M) return "long";
+  return "neutral";
+}
+
+/** Compact course SVG for one mosaic cell (no-op when missing) */
+function ShareThumbCellImage({ activityId }: { activityId: number }) {
+  const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const response = await fetch(
+          `/api/activities/${activityId}/thumbnail`,
+        );
+        if (!response.ok) {
+          if (!cancelled) setSvgMarkup(null);
+          return;
+        }
+        const markup = await response.text();
+        if (!cancelled) setSvgMarkup(markup);
+      } catch {
+        if (!cancelled) setSvgMarkup(null);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId]);
+
+  if (!svgMarkup) return null;
+
+  return (
+    <div
+      className="share-card__thumb-svg"
+      // Trusted SVG generated locally by garmin-data from FIT GPS points
+      dangerouslySetInnerHTML={{ __html: svgMarkup }}
+    />
+  );
+}
+
+/** One distance-tinted mosaic cell, optionally with a course thumbnail */
+function ShareThumbCell({ activity }: { activity: ActivitySummary }) {
+  const tone = distanceThumbTone(activity.distanceM);
+  const label = [
+    activity.activityName?.trim() || "Run",
+    formatDistanceKm(activity.distanceM),
+  ].join(" · ");
+
+  return (
+    <div
+      className={`share-card__thumb-cell share-card__thumb-cell--${tone}`}
+      title={label}
+      aria-label={label}
+    >
+      {activity.hasFitThumbnail ? (
+        <ShareThumbCellImage activityId={activity.activityId} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Column count + cell size for the right-side mosaic.
+ * Fewer runs get larger thumbnails; denser grids stay compact.
+ */
+function mosaicLayout(count: number): { columns: number; cellRem: number } {
+  if (count <= 0) return { columns: 1, cellRem: 2.25 };
+
+  // Small sets: larger cells, fewer columns
+  if (count <= 12) return { columns: count, cellRem: 2.35 };
+  if (count <= 24) return { columns: 6, cellRem: 2.1 };
+  if (count <= 50) return { columns: 8, cellRem: 1.85 };
+
+  // Larger sets: pack more cells per row with smaller thumbnails
+  if (count <= 72) return { columns: 16, cellRem: 1.35 };
+  if (count <= 120) return { columns: 20, cellRem: 1.35 };
+  return {
+    columns: Math.min(28, Math.max(20, Math.ceil(count / 4))),
+    cellRem: 1.35,
+  };
+}
+
+/** Chronological grid of distance-colored course thumbnails */
+function ShareThumbnailCells({
+  activities,
+}: {
+  activities: ActivitySummary[];
+}) {
+  // Oldest → newest so the mosaic reads left-to-right through the range
+  const ordered = useMemo(
+    () => [...activities].reverse(),
+    [activities],
+  );
+  const { columns, cellRem } = useMemo(
+    () => mosaicLayout(ordered.length),
+    [ordered.length],
+  );
+
+  if (ordered.length === 0) return null;
+
+  return (
+    <aside className="share-card__thumbs" aria-label="Run course thumbnails">
+      <div
+        className="share-card__thumbs-grid"
+        role="list"
+        style={{
+          gridTemplateColumns: `repeat(${columns}, ${cellRem}rem)`,
+        }}
+      >
+        {ordered.map((activity) => (
+          <div key={activity.activityId} role="listitem">
+            <ShareThumbCell activity={activity} />
+          </div>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
 /** Screenshot-friendly summary card using the active theme tokens */
 function ShareCard({
   activities,
@@ -133,27 +266,33 @@ function ShareCard({
         ) : null}
       </header>
 
-      <div className="share-card__metrics">
-        {metrics.map((item) => (
-          <div key={item.label} className="share-card__metric">
-            <span className="share-card__metric-value">{item.value}</span>
-            <span className="share-card__metric-label">{item.label}</span>
+      <div className="share-card__body">
+        <div className="share-card__main">
+          <div className="share-card__metrics">
+            {metrics.map((item) => (
+              <div key={item.label} className="share-card__metric">
+                <span className="share-card__metric-value">{item.value}</span>
+                <span className="share-card__metric-label">{item.label}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      <section className="share-card__chart" aria-label="Mileage chart">
-        <div className="share-card__chart-header">
-          <h3 className="share-card__chart-title">
-            Mileage by {grainLabel(grain)}
-          </h3>
-          <p className="share-card__chart-subtitle">
-            {formatDistanceKm(totals.totalDistanceM)} across {totals.count}{" "}
-            {totals.count === 1 ? "run" : "runs"}
-          </p>
+          <section className="share-card__chart" aria-label="Mileage chart">
+            <div className="share-card__chart-header">
+              <h3 className="share-card__chart-title">
+                Mileage by {grainLabel(grain)}
+              </h3>
+              <p className="share-card__chart-subtitle">
+                {formatDistanceKm(totals.totalDistanceM)} across {totals.count}{" "}
+                {totals.count === 1 ? "run" : "runs"}
+              </p>
+            </div>
+            {groups.length > 0 ? <ShareCardChart groups={groups} /> : null}
+          </section>
         </div>
-        {groups.length > 0 ? <ShareCardChart groups={groups} /> : null}
-      </section>
+
+        <ShareThumbnailCells activities={activities} />
+      </div>
 
       <footer className="share-card__footer">
         <span className="share-card__footer-mark">Running summary</span>

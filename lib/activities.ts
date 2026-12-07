@@ -32,6 +32,8 @@ export type ActivitySummary = {
   calories: number | null;
   elevationGainM: number | null;
   locationName: string | null;
+  /** True when a course-shape SVG exists on disk for this activity */
+  hasFitThumbnail: boolean;
 };
 
 /** Aggregated totals for a filtered date range */
@@ -78,8 +80,6 @@ export type ActivityDetail = ActivitySummary & {
   averagePower: number | null;
   steps: number | null;
   averageStrideLengthM: number | null;
-  /** True when a course-shape SVG exists on disk for this activity */
-  hasFitThumbnail: boolean;
   laps: ActivityLap[];
   /** Null when no workout plan or laps do not link to steps */
   workoutComparison: WorkoutComparison | null;
@@ -148,17 +148,30 @@ export function listRunningActivities(
         average_hr AS averageHr,
         calories AS calories,
         elevation_gain_m AS elevationGainM,
-        location_name AS locationName
+        location_name AS locationName,
+        fit_thumbnail_path AS fitThumbnailPath
       FROM activities
       WHERE ${conditions.join("\n        AND ")}
       ORDER BY calendar_date DESC, start_time_local DESC
       `,
     )
-    .all(...params) as ActivitySummary[];
+    .all(...params) as Array<
+      Omit<ActivitySummary, "hasFitThumbnail"> & {
+        fitThumbnailPath: string | null;
+      }
+    >;
+
+  // Keep absolute paths server-side; expose only a presence flag to clients
+  const activities: ActivitySummary[] = rows.map(
+    ({ fitThumbnailPath, ...activityFields }) => ({
+      ...activityFields,
+      hasFitThumbnail: Boolean(fitThumbnailPath?.trim()),
+    }),
+  );
 
   return {
-    activities: rows,
-    totals: computeTotals(rows),
+    activities,
+    totals: computeTotals(activities),
   };
 }
 
