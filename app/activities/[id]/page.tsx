@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { CoachAnalyse } from "@/components/CoachAnalyse";
 import type {
   ActivityDetail,
   ActivityLap,
@@ -348,6 +349,8 @@ function ActivityDetailContent() {
           ))}
         </div>
       </section>
+
+      <CoachAnalyse activityId={activity.activityId} />
 
       {activity.workoutComparison ? (
         <section className="panel">

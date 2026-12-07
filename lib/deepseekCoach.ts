@@ -1,0 +1,191 @@
+import type { ActivityDetail, ActivityLap } from "@/lib/activities";
+import {
+  formatCalories,
+  formatDate,
+  formatDistanceKm,
+  formatDuration,
+  formatElevation,
+  formatHr,
+  formatPace,
+  formatPaceRange,
+} from "@/lib/format";
+
+/** DeepSeek chat completions endpoint (OpenAI-compatible) */
+const DEEPSEEK_CHAT_URL = "https://api.deepseek.com/chat/completions";
+
+/** Prefer the fast Flash model for coach write-ups */
+const DEEPSEEK_MODEL = "deepseek-flash";
+
+/** Shape returned to the UI after a successful coach call */
+export type CoachAnalysisResult = {
+  analysis: string;
+  model: string;
+};
+
+/** Prefer stored FIT pace; fall back to distance/duration */
+function getLapPace(lap: ActivityLap): number | null {
+  if (lap.averagePaceSPerKm != null && lap.averagePaceSPerKm > 0) {
+    return lap.averagePaceSPerKm;
+  }
+  if (lap.distanceM && lap.distanceM > 0 && lap.durationS != null) {
+    return lap.durationS / (lap.distanceM / 1000);
+  }
+  return null;
+}
+
+/** Compact human-readable workout metrics for the coach prompt */
+export function buildWorkoutMetricsPrompt(activity: ActivityDetail): string {
+  const summaryLines = [
+    `Activity: ${activity.activityName ?? "Untitled run"}`,
+    `Date: ${formatDate(activity.calendarDate)}`,
+    `Type: ${activity.activityTypeKey ?? "running"}`,
+    `Event type: ${activity.eventType ?? "—"}`,
+    `Distance: ${formatDistanceKm(activity.distanceM)}`,
+    `Duration: ${formatDuration(activity.durationS)}`,
+    `Avg pace: ${formatPace(activity.averagePaceSPerKm)}`,
+    `Avg HR: ${formatHr(activity.averageHr)}`,
+    `Max HR: ${formatHr(activity.maxHr)}`,
+    `Calories: ${formatCalories(activity.calories)}`,
+    `Elevation gain: ${formatElevation(activity.elevationGainM)}`,
+    `Avg cadence: ${
+      activity.averageRunningCadence != null
+        ? `${Math.round(activity.averageRunningCadence)} spm`
+        : "—"
+    }`,
+    `VO2 max: ${
+      activity.vo2MaxValue != null ? activity.vo2MaxValue.toFixed(1) : "—"
+    }`,
+    `Training effect: ${activity.trainingEffectLabel ?? "—"}`,
+    `Aerobic TE: ${activity.aerobicTrainingEffect ?? "—"}`,
+    `Anaerobic TE: ${activity.anaerobicTrainingEffect ?? "—"}`,
+    `Avg power: ${activity.averagePower ?? "—"}`,
+    `Steps: ${activity.steps ?? "—"}`,
+    `Location: ${activity.locationName ?? "—"}`,
+  ];
+
+  const lapLines =
+    activity.laps.length === 0
+      ? ["No lap data."]
+      : activity.laps.map((lap) => {
+          const intensity = lap.intensity ?? "unknown";
+          return [
+            `Lap ${lap.lapIndex + 1}`,
+            `type=${intensity}`,
+            `dist=${formatDistanceKm(lap.distanceM)}`,
+            `time=${formatDuration(lap.durationS)}`,
+            `pace=${formatPace(getLapPace(lap))}`,
+            `avgHR=${formatHr(lap.averageHr)}`,
+            `maxHR=${formatHr(lap.maxHr)}`,
+            `cadence=${
+              lap.averageCadence != null ? Math.round(lap.averageCadence) : "—"
+            }`,
+            `elev=${formatElevation(lap.elevationGainM)}`,
+          ].join(" | ");
+        });
+
+  const comparison = activity.workoutComparison;
+  const planLines = !comparison
+    ? ["No structured workout plan linked."]
+    : [
+        `Workout plan: ${comparison.workoutName ?? "Unnamed workout"}`,
+        ...comparison.steps.map((step, index) => {
+          const label = step.name?.trim() || step.intensity || "step";
+          return [
+            `Step ${index + 1}`,
+            `type=${label}`,
+            `plannedDist=${formatDistanceKm(step.plannedDistanceM)}`,
+            `actualDist=${formatDistanceKm(step.actualDistanceM)}`,
+            `plannedPace=${formatPaceRange(
+              step.plannedPaceSPerKmLow,
+              step.plannedPaceSPerKmHigh,
+            )}`,
+            `actualPace=${formatPace(step.actualPaceSPerKm)}`,
+            `paceInTarget=${
+              step.paceInTarget == null
+                ? "n/a"
+                : step.paceInTarget
+                  ? "yes"
+                  : "no"
+            }`,
+          ].join(" | ");
+        }),
+      ];
+
+  return [
+    "Summary metrics:",
+    ...summaryLines,
+    "",
+    "Laps:",
+    ...lapLines,
+    "",
+    "Plan vs actual:",
+    ...planLines,
+  ].join("\n");
+}
+
+/**
+ * Ask DeepSeek for a running-coach analysis of the given activity metrics.
+ * Uses DEEPSEEK_API_KEY from the server environment (.env.local).
+ */
+export async function analyseActivityWithDeepseek(
+  activity: ActivityDetail,
+): Promise<CoachAnalysisResult> {
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("DEEPSEEK_API_KEY is not configured");
+  }
+
+  const metricsPrompt = buildWorkoutMetricsPrompt(activity);
+
+  const response = await fetch(DEEPSEEK_CHAT_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: DEEPSEEK_MODEL,
+      // Skip long reasoning for a snappier coach write-up
+      thinking: { type: "disabled" },
+      stream: false,
+      messages: [
+        {
+          role: "system",
+          content: [
+            "You are an experienced running coach.",
+            "Review the workout metrics and give concise, actionable feedback.",
+            "Cover overall effort, pacing, heart-rate response, and plan adherence when relevant.",
+            "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
+            "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
+          ].join(" "),
+        },
+        {
+          role: "user",
+          content: `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}`,
+        },
+      ],
+    }),
+  });
+
+  const payload = (await response.json()) as {
+    error?: { message?: string };
+    model?: string;
+    choices?: Array<{ message?: { content?: string | null } }>;
+  };
+
+  if (!response.ok) {
+    throw new Error(
+      payload.error?.message ?? `DeepSeek request failed (${response.status})`,
+    );
+  }
+
+  const analysis = payload.choices?.[0]?.message?.content?.trim();
+  if (!analysis) {
+    throw new Error("DeepSeek returned an empty coach response");
+  }
+
+  return {
+    analysis,
+    model: payload.model ?? DEEPSEEK_MODEL,
+  };
+}
