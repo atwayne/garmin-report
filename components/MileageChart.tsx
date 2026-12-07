@@ -92,7 +92,9 @@ export function MileageChart({
     return <p className="muted">Loading chart…</p>;
   }
 
-  if (!loading && activities.length === 0) {
+  // Keep multi-bucket charts (this week/month/year) even with zero runs so
+  // upcoming empty periods still appear as placeholder bars.
+  if (!loading && activities.length === 0 && groups.length <= 1) {
     return <p className="muted">No running activities in this date range.</p>;
   }
 
