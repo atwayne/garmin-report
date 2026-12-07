@@ -578,6 +578,24 @@ select {
   margin-bottom: 0.85rem;
 }
 
+.coach-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.coach-panel__saved-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
 .coach-response__meta {
   margin: 0 0 0.65rem;
   font-size: 0.82rem;

@@ -1,24 +1,93 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
 type CoachAnalyseProps = {
   activityId: number;
 };
 
+/** Prefer a readable local timestamp when the saved ISO string parses */
+function formatSavedAt(savedAt: string): string {
+  const date = new Date(savedAt);
+  if (Number.isNaN(date.getTime())) return savedAt;
+  return date.toLocaleString();
+}
+
 type AnalyseState =
+  | { status: "checking" }
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; analysis: string; model: string };
+  | { status: "saving"; analysis: string; model: string }
+  | { status: "error"; message: string; canAnalyse: boolean }
+  | {
+      status: "unsaved";
+      analysis: string;
+      model: string;
+      saveError?: string;
+    }
+  | {
+      status: "saved";
+      analysis: string;
+      model: string | null;
+      savedAt: string | null;
+    };
 
 /**
  * Analyse button + coach write-up panel for the activity detail page.
- * Calls the server route so DEEPSEEK_API_KEY never reaches the browser.
+ * Loads a saved markdown from garmin-data/coach when present; otherwise
+ * offers Analyse + Save. The API key stays server-side.
  */
 export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
-  const [state, setState] = useState<AnalyseState>({ status: "idle" });
+  const [state, setState] = useState<AnalyseState>({ status: "checking" });
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSaved() {
+      setState({ status: "checking" });
+
+      try {
+        const response = await fetch(`/api/activities/${activityId}/analyse`);
+        const data = (await response.json()) as {
+          exists?: boolean;
+          analysis?: string;
+          model?: string | null;
+          savedAt?: string | null;
+          error?: string;
+        };
+
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load coach analysis");
+        }
+
+        if (cancelled) return;
+
+        if (data.exists && data.analysis?.trim()) {
+          setState({
+            status: "saved",
+            analysis: data.analysis.trim(),
+            model: data.model ?? null,
+            savedAt: data.savedAt ?? null,
+          });
+          return;
+        }
+
+        setState({ status: "idle" });
+      } catch (err) {
+        if (cancelled) return;
+        const message =
+          err instanceof Error ? err.message : "Failed to load coach analysis";
+        // Still allow a fresh Analyse attempt if the lookup failed
+        setState({ status: "error", message, canAnalyse: true });
+      }
+    }
+
+    void loadSaved();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId]);
 
   async function handleAnalyse() {
     setState({ status: "loading" });
@@ -30,8 +99,20 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
       const data = (await response.json()) as {
         analysis?: string;
         model?: string;
+        savedAt?: string | null;
         error?: string;
       };
+
+      if (response.status === 409 && data.analysis?.trim()) {
+        // Another save appeared; treat as the canonical stored write-up
+        setState({
+          status: "saved",
+          analysis: data.analysis.trim(),
+          model: data.model ?? null,
+          savedAt: data.savedAt ?? null,
+        });
+        return;
+      }
 
       if (!response.ok) {
         throw new Error(data.error ?? "Failed to analyse workout");
@@ -42,35 +123,126 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
       }
 
       setState({
-        status: "ready",
+        status: "unsaved",
         analysis: data.analysis.trim(),
         model: data.model ?? "deepseek",
       });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to analyse workout";
-      setState({ status: "error", message });
+      setState({ status: "error", message, canAnalyse: true });
     }
   }
+
+  async function handleSave(analysis: string, model: string) {
+    setState({ status: "saving", analysis, model });
+
+    try {
+      const response = await fetch(`/api/activities/${activityId}/analyse`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ analysis, model }),
+      });
+      const data = (await response.json()) as {
+        analysis?: string;
+        model?: string | null;
+        savedAt?: string | null;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to save coach analysis");
+      }
+
+      setState({
+        status: "saved",
+        analysis: (data.analysis ?? analysis).trim(),
+        model: data.model ?? model,
+        savedAt: data.savedAt ?? null,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to save coach analysis";
+      // Keep the unsaved write-up so Save can be retried
+      setState({
+        status: "unsaved",
+        analysis,
+        model,
+        saveError: message,
+      });
+    }
+  }
+
+  const showAnalyse =
+    state.status === "idle" ||
+    (state.status === "error" && state.canAnalyse);
+
+  const analysisText =
+    state.status === "unsaved" ||
+    state.status === "saved" ||
+    state.status === "saving"
+      ? state.analysis
+      : null;
+
+  const modelLabel =
+    state.status === "unsaved" ||
+    state.status === "saving" ||
+    state.status === "saved"
+      ? state.model
+      : null;
 
   return (
     <section className="panel coach-panel">
       <div className="splits-header">
         <h3 className="splits-title">Coach analysis</h3>
-        <button
-          type="button"
-          className="btn btn--active"
-          onClick={() => void handleAnalyse()}
-          disabled={state.status === "loading"}
-        >
-          {state.status === "loading" ? "Analysing…" : "Analyse"}
-        </button>
+        <div className="coach-panel__actions">
+          {showAnalyse ? (
+            <button
+              type="button"
+              className="btn btn--active"
+              onClick={() => void handleAnalyse()}
+            >
+              Analyse
+            </button>
+          ) : null}
+
+          {state.status === "loading" ? (
+            <button type="button" className="btn btn--active" disabled>
+              Analysing…
+            </button>
+          ) : null}
+
+          {state.status === "unsaved" ? (
+            <button
+              type="button"
+              className="btn btn--active"
+              onClick={() => void handleSave(state.analysis, state.model)}
+            >
+              Save
+            </button>
+          ) : null}
+
+          {state.status === "saving" ? (
+            <button type="button" className="btn btn--active" disabled>
+              Saving…
+            </button>
+          ) : null}
+
+          {state.status === "saved" ? (
+            <span className="coach-panel__saved-badge">Saved</span>
+          ) : null}
+        </div>
       </div>
+
+      {state.status === "checking" ? (
+        <p className="muted">Checking for a saved coach analysis…</p>
+      ) : null}
 
       {state.status === "idle" ? (
         <p className="muted">
           Send this workout&apos;s metrics to DeepSeek for coach feedback on
-          pacing, effort, and next steps.
+          pacing, effort, and next steps. Save the result to keep it with your
+          FIT files.
         </p>
       ) : null}
 
@@ -82,12 +254,22 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
         <p className="error">{state.message}</p>
       ) : null}
 
-      {state.status === "ready" ? (
+      {state.status === "unsaved" && state.saveError ? (
+        <p className="error">{state.saveError}</p>
+      ) : null}
+
+      {analysisText ? (
         <div className="coach-response">
-          <p className="coach-response__meta muted">via {state.model}</p>
+          <p className="coach-response__meta muted">
+            {state.status === "saved" ? "Saved analysis" : "Unsaved analysis"}
+            {modelLabel ? ` · via ${modelLabel}` : ""}
+            {state.status === "saved" && state.savedAt
+              ? ` · ${formatSavedAt(state.savedAt)}`
+              : ""}
+          </p>
           {/* DeepSeek returns Markdown; render headings/lists/emphasis properly */}
           <div className="coach-response__body">
-            <ReactMarkdown>{state.analysis}</ReactMarkdown>
+            <ReactMarkdown>{analysisText}</ReactMarkdown>
           </div>
         </div>
       ) : null}
