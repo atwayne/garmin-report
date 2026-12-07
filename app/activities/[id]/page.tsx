@@ -62,6 +62,51 @@ function matchesLapTypeFilter(
   return (lap.intensity ?? "").toLowerCase() === filter;
 }
 
+/**
+ * Loads the course-shape SVG and inlines it so app theme tokens can override
+ * the file's prefers-color-scheme strokes (see garmin-data schema notes).
+ */
+function CourseThumbnail({ activityId }: { activityId: number }) {
+  const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const response = await fetch(
+          `/api/activities/${activityId}/thumbnail`,
+        );
+        if (!response.ok) {
+          if (!cancelled) setSvgMarkup(null);
+          return;
+        }
+        const markup = await response.text();
+        if (!cancelled) setSvgMarkup(markup);
+      } catch {
+        if (!cancelled) setSvgMarkup(null);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId]);
+
+  if (!svgMarkup) return null;
+
+  return (
+    <div
+      className="course-thumb"
+      role="img"
+      aria-label="Course shape"
+      // Trusted SVG generated locally by garmin-data from FIT GPS points
+      dangerouslySetInnerHTML={{ __html: svgMarkup }}
+    />
+  );
+}
+
 /** One plan-vs-actual comparison row (single executed interval) */
 function WorkoutCompareRow({
   step,
@@ -274,14 +319,25 @@ function ActivityDetailContent() {
       </Link>
 
       <section className="panel">
-        <h2 className="detail-title">
-          {activity.activityName ?? "Untitled run"}
-        </h2>
-        <p className="detail-meta">
-          {formatDate(activity.calendarDate)}
-          {activity.activityTypeKey ? ` · ${activity.activityTypeKey}` : ""}
-          {activity.startTimeLocal ? ` · ${activity.startTimeLocal}` : ""}
-        </p>
+        <div className="detail-header">
+          <div className="detail-header__text">
+            <h2 className="detail-title">
+              {activity.activityName ?? "Untitled run"}
+            </h2>
+            <p className="detail-meta">
+              {formatDate(activity.calendarDate)}
+              {activity.activityTypeKey
+                ? ` · ${activity.activityTypeKey}`
+                : ""}
+              {activity.startTimeLocal
+                ? ` · ${activity.startTimeLocal}`
+                : ""}
+            </p>
+          </div>
+          {activity.hasFitThumbnail ? (
+            <CourseThumbnail activityId={activity.activityId} />
+          ) : null}
+        </div>
 
         <div className="metrics-grid">
           {metrics.map((metric) => (

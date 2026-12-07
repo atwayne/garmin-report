@@ -515,14 +515,55 @@ select {
   font-size: 0.95rem;
 }
 
+/* Title + course silhouette side by side on the detail panel */
+.detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.detail-header__text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
 .detail-title {
   margin: 0 0 0.35rem;
   font-size: clamp(1.4rem, 2.4vw, 1.9rem);
 }
 
 .detail-meta {
-  margin: 0 0 1.25rem;
+  margin: 0;
   color: var(--text-muted);
+}
+
+/* Native SVG is 256×256; display at a readable detail size */
+.course-thumb {
+  width: min(11rem, 42vw);
+  height: min(11rem, 42vw);
+  flex: 0 0 auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.55rem;
+}
+
+.course-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* App theme (data-theme) overrides the SVG's prefers-color-scheme strokes */
+.course-thumb .course {
+  stroke: var(--text);
+}
+
+.course-thumb .mark {
+  stroke: var(--text-muted);
 }
 
 .metrics-grid {

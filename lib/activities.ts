@@ -78,6 +78,8 @@ export type ActivityDetail = ActivitySummary & {
   averagePower: number | null;
   steps: number | null;
   averageStrideLengthM: number | null;
+  /** True when a course-shape SVG exists on disk for this activity */
+  hasFitThumbnail: boolean;
   laps: ActivityLap[];
   /** Null when no workout plan or laps do not link to steps */
   workoutComparison: WorkoutComparison | null;
@@ -193,17 +195,24 @@ export function getRunningActivity(
         average_power AS averagePower,
         steps AS steps,
         average_stride_length_m AS averageStrideLengthM,
-        location_name AS locationName
+        location_name AS locationName,
+        fit_thumbnail_path AS fitThumbnailPath
       FROM activities
       WHERE activity_id = ?
         AND activity_type_key IN (${RUNNING_IN_CLAUSE})
       `,
     )
     .get(activityId, ...RUNNING_TYPE_KEYS) as
-    | Omit<ActivityDetail, "laps" | "workoutComparison">
+    | (Omit<ActivityDetail, "laps" | "workoutComparison" | "hasFitThumbnail"> & {
+        fitThumbnailPath: string | null;
+      })
     | undefined;
 
   if (!row) return null;
+
+  // Absolute path stays server-side; clients only get a presence flag
+  const { fitThumbnailPath, ...activityFields } = row;
+  const hasFitThumbnail = Boolean(fitThumbnailPath?.trim());
 
   // Executed laps from FIT analysis (activity_splits is deprecated)
   const laps = db
@@ -269,7 +278,32 @@ export function getRunningActivity(
     laps,
   );
 
-  return { ...row, laps, workoutComparison };
+  return { ...activityFields, hasFitThumbnail, laps, workoutComparison };
+}
+
+/**
+ * Resolve the on-disk course-shape SVG path for a running activity.
+ * Returns null when missing from SQLite or not a running activity.
+ */
+export function getRunningActivityFitThumbnailPath(
+  activityId: number,
+): string | null {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `
+      SELECT fit_thumbnail_path AS fitThumbnailPath
+      FROM activities
+      WHERE activity_id = ?
+        AND activity_type_key IN (${RUNNING_IN_CLAUSE})
+      `,
+    )
+    .get(activityId, ...RUNNING_TYPE_KEYS) as
+    | { fitThumbnailPath: string | null }
+    | undefined;
+
+  const pathValue = row?.fitThumbnailPath?.trim();
+  return pathValue ? pathValue : null;
 }
 
 /** Build totals from a list of activity summaries */
