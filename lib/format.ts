@@ -28,6 +28,18 @@ export function formatPace(secondsPerKm: number | null | undefined): string {
   return `${m}:${String(s).padStart(2, "0")} /km`;
 }
 
+/** Format a planned pace band; collapses to one value when low ≈ high */
+export function formatPaceRange(
+  low: number | null | undefined,
+  high: number | null | undefined,
+): string {
+  if (low == null && high == null) return "—";
+  if (low == null) return formatPace(high);
+  if (high == null) return formatPace(low);
+  if (Math.abs(low - high) < 0.5) return formatPace(low);
+  return `${formatPace(low).replace(" /km", "")}–${formatPace(high)}`;
+}
+
 /** Format heart rate with bpm suffix */
 export function formatHr(hr: number | null | undefined): string {
   if (hr == null || Number.isNaN(hr)) return "—";

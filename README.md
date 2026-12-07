@@ -40,4 +40,4 @@ Running activity types included: `running`, `track_running`, `trail_running`.
 ## API
 
 - `GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD` — list + totals
-- `GET /api/activities/[id]` — activity detail + FIT laps
+- `GET /api/activities/[id]` — activity detail + FIT laps (+ plan vs actual when linked)

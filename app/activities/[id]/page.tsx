@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import type { ActivityDetail, ActivityLap } from "@/lib/activities";
+import type {
+  ActivityDetail,
+  ActivityLap,
+  WorkoutStepComparison,
+} from "@/lib/activities";
 import {
   formatCalories,
   formatDate,
@@ -12,7 +16,9 @@ import {
   formatElevation,
   formatHr,
   formatPace,
+  formatPaceRange,
 } from "@/lib/format";
+import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
 
 /** "all" shows every lap; other values are lowercase FIT intensity keys */
 type LapTypeFilterId = "all" | string;
@@ -56,6 +62,42 @@ function matchesLapTypeFilter(
   return (lap.intensity ?? "").toLowerCase() === filter;
 }
 
+/** One plan-vs-actual comparison row (single executed interval) */
+function WorkoutCompareRow({
+  step,
+  displayIndex,
+}: {
+  step: WorkoutStepComparison;
+  /** 1-based index in the currently visible filtered list */
+  displayIndex: number;
+}) {
+  const typeLabel = step.name?.trim()
+    ? step.name
+    : formatLapIntensity(step.intensity);
+  const paceClass =
+    step.paceInTarget == null
+      ? undefined
+      : step.paceInTarget
+        ? "workout-compare__pace--in"
+        : "workout-compare__pace--out";
+
+  return (
+    <tr>
+      <td>{displayIndex}</td>
+      <td>{typeLabel}</td>
+      <td>{formatDistanceKm(step.plannedDistanceM)}</td>
+      <td>{formatDistanceKm(step.actualDistanceM)}</td>
+      <td>
+        {formatPaceRange(
+          step.plannedPaceSPerKmLow,
+          step.plannedPaceSPerKmHigh,
+        )}
+      </td>
+      <td className={paceClass}>{formatPace(step.actualPaceSPerKm)}</td>
+    </tr>
+  );
+}
+
 /** Detail page wrapper with Suspense for useSearchParams */
 export default function ActivityDetailPage() {
   return (
@@ -73,6 +115,8 @@ function ActivityDetailContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lapTypeFilter, setLapTypeFilter] = useState<LapTypeFilterId>("all");
+  /** When on, hide warmup / recovery / cooldown / other non-work steps */
+  const [intervalsOnly, setIntervalsOnly] = useState(true);
 
   // Preserve list filters when returning home
   const backHref = useMemo(() => {
@@ -105,6 +149,7 @@ function ActivityDetailContent() {
         if (!cancelled) {
           setActivity(data as ActivityDetail);
           setLapTypeFilter("all");
+          setIntervalsOnly(true);
         }
       } catch (err) {
         if (!cancelled) {
@@ -152,6 +197,13 @@ function ActivityDetailContent() {
     }
     return bestIndex;
   }, [activity]);
+
+  // Plan-vs-actual rows, optionally limited to interval/active work steps
+  const visibleWorkoutSteps = useMemo(() => {
+    const steps = activity?.workoutComparison?.steps ?? [];
+    if (!intervalsOnly) return steps;
+    return steps.filter((step) => isIntervalWorkIntensity(step.intensity));
+  }, [activity, intervalsOnly]);
 
   if (loading) {
     return <p className="muted">Loading activity…</p>;
@@ -240,6 +292,63 @@ function ActivityDetailContent() {
           ))}
         </div>
       </section>
+
+      {activity.workoutComparison ? (
+        <section className="panel">
+          <div className="splits-header">
+            <h3 className="splits-title">
+              {activity.workoutComparison.workoutName
+                ? `Plan vs actual · ${activity.workoutComparison.workoutName}`
+                : "Plan vs actual"}
+            </h3>
+            <label className="toggle">
+              <span className="toggle__label">Intervals only</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="toggle__input"
+                checked={intervalsOnly}
+                aria-checked={intervalsOnly}
+                onChange={(event) => setIntervalsOnly(event.target.checked)}
+              />
+              <span className="toggle__track" aria-hidden="true">
+                <span className="toggle__thumb" />
+              </span>
+            </label>
+          </div>
+          {visibleWorkoutSteps.length === 0 ? (
+            <p className="muted">
+              {intervalsOnly
+                ? "No interval steps to compare. Turn off “Intervals only” to see all matched steps."
+                : "No matched plan steps to compare."}
+            </p>
+          ) : (
+            <div className="activity-list-wrap">
+              <table className="splits-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Type</th>
+                    <th>Planned dist</th>
+                    <th>Actual dist</th>
+                    <th>Planned pace</th>
+                    <th>Actual pace</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleWorkoutSteps.map((step, index) => (
+                    <WorkoutCompareRow
+                      key={`${step.stepIndex}-${step.executionIndex}`}
+                      step={step}
+                      displayIndex={index + 1}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
 
       <section className="panel">
         <div className="splits-header">

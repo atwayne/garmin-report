@@ -7,7 +7,7 @@ type RouteContext = {
 
 /**
  * GET /api/activities/[id]
- * Returns one running activity with FIT laps, or 404.
+ * Returns one running activity with FIT laps and plan-vs-actual when linked, or 404.
  */
 export async function GET(_request: NextRequest, context: RouteContext) {
   const { id } = await context.params;

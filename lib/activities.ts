@@ -1,4 +1,13 @@
 import { getDb } from "./db";
+import {
+  buildWorkoutComparison,
+  type WorkoutComparison,
+  type WorkoutStep,
+  type WorkoutStepComparison,
+} from "./workoutCompare";
+
+// Re-export comparison types for API / UI consumers
+export type { WorkoutComparison, WorkoutStepComparison };
 
 /** Activity type keys treated as "running" for this report */
 export const RUNNING_TYPE_KEYS = [
@@ -52,9 +61,11 @@ export type ActivityLap = {
   elevationLossM: number | null;
   /** e.g. warmup / interval / recovery / cooldown / active */
   intensity: string | null;
+  /** Links executed lap → activity_workout_steps.step_index when present */
+  wktStepIndex: number | null;
 };
 
-/** Full activity detail including optional FIT laps */
+/** Full activity detail including optional FIT laps + plan comparison */
 export type ActivityDetail = ActivitySummary & {
   maxHr: number | null;
   maxSpeedMps: number | null;
@@ -68,6 +79,8 @@ export type ActivityDetail = ActivitySummary & {
   steps: number | null;
   averageStrideLengthM: number | null;
   laps: ActivityLap[];
+  /** Null when no workout plan or laps do not link to steps */
+  workoutComparison: WorkoutComparison | null;
 };
 
 /** Placeholder SQL for the IN (...) list of running types */
@@ -187,7 +200,7 @@ export function getRunningActivity(
       `,
     )
     .get(activityId, ...RUNNING_TYPE_KEYS) as
-    | Omit<ActivityDetail, "laps">
+    | Omit<ActivityDetail, "laps" | "workoutComparison">
     | undefined;
 
   if (!row) return null;
@@ -207,7 +220,8 @@ export function getRunningActivity(
         average_cadence AS averageCadence,
         elevation_gain_m AS elevationGainM,
         elevation_loss_m AS elevationLossM,
-        intensity AS intensity
+        intensity AS intensity,
+        wkt_step_index AS wktStepIndex
       FROM activity_fit_laps
       WHERE activity_id = ?
       ORDER BY lap_index ASC
@@ -215,7 +229,47 @@ export function getRunningActivity(
     )
     .all(activityId) as ActivityLap[];
 
-  return { ...row, laps };
+  // Workout header (name) when the activity was started from a structured plan
+  const workout = db
+    .prepare(
+      `
+      SELECT workout_name AS workoutName
+      FROM activity_workouts
+      WHERE activity_id = ?
+      ORDER BY workout_index ASC
+      LIMIT 1
+      `,
+    )
+    .get(activityId) as { workoutName: string | null } | undefined;
+
+  const workoutSteps = db
+    .prepare(
+      `
+      SELECT
+        step_index AS stepIndex,
+        name AS name,
+        intensity AS intensity,
+        duration_type AS durationType,
+        duration_value AS durationValue,
+        target_type AS targetType,
+        target_value AS targetValue,
+        target_value_low AS targetValueLow,
+        target_value_high AS targetValueHigh
+      FROM activity_workout_steps
+      WHERE activity_id = ?
+      ORDER BY workout_index ASC, step_index ASC
+      `,
+    )
+    .all(activityId) as WorkoutStep[];
+
+  // Only populated when FIT laps link to prescribed steps via wkt_step_index
+  const workoutComparison = buildWorkoutComparison(
+    workout?.workoutName ?? null,
+    workoutSteps,
+    laps,
+  );
+
+  return { ...row, laps, workoutComparison };
 }
 
 /** Build totals from a list of activity summaries */
