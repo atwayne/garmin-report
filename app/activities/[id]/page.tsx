@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import type { ActivityDetail } from "@/lib/activities";
+import type { ActivityDetail, ActivityLap } from "@/lib/activities";
 import {
   formatCalories,
   formatDate,
@@ -14,6 +14,48 @@ import {
   formatPace,
 } from "@/lib/format";
 
+/** "all" shows every lap; other values are lowercase FIT intensity keys */
+type LapTypeFilterId = "all" | string;
+
+/** Title-case FIT intensity labels for the laps table */
+function formatLapIntensity(intensity: string | null | undefined): string {
+  if (!intensity) return "—";
+  return intensity.charAt(0).toUpperCase() + intensity.slice(1).toLowerCase();
+}
+
+/** Prefer stored FIT pace; fall back to distance/duration */
+function getLapPace(lap: ActivityLap): number | null {
+  if (lap.averagePaceSPerKm != null && lap.averagePaceSPerKm > 0) {
+    return lap.averagePaceSPerKm;
+  }
+  if (lap.distanceM && lap.distanceM > 0 && lap.durationS != null) {
+    return lap.durationS / (lap.distanceM / 1000);
+  }
+  return null;
+}
+
+/** Unique intensity values present on this activity's laps, first-seen order */
+function uniqueLapIntensities(laps: ActivityLap[]): string[] {
+  const seen = new Set<string>();
+  const types: string[] = [];
+  for (const lap of laps) {
+    const intensity = lap.intensity?.trim().toLowerCase();
+    if (!intensity || seen.has(intensity)) continue;
+    seen.add(intensity);
+    types.push(intensity);
+  }
+  return types;
+}
+
+/** Whether a lap matches the active type filter */
+function matchesLapTypeFilter(
+  lap: ActivityLap,
+  filter: LapTypeFilterId,
+): boolean {
+  if (filter === "all") return true;
+  return (lap.intensity ?? "").toLowerCase() === filter;
+}
+
 /** Detail page wrapper with Suspense for useSearchParams */
 export default function ActivityDetailPage() {
   return (
@@ -23,13 +65,14 @@ export default function ActivityDetailPage() {
   );
 }
 
-/** Loads and renders a single running activity with splits */
+/** Loads and renders a single running activity with FIT laps */
 function ActivityDetailContent() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const [activity, setActivity] = useState<ActivityDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lapTypeFilter, setLapTypeFilter] = useState<LapTypeFilterId>("all");
 
   // Preserve list filters when returning home
   const backHref = useMemo(() => {
@@ -61,6 +104,7 @@ function ActivityDetailContent() {
 
         if (!cancelled) {
           setActivity(data as ActivityDetail);
+          setLapTypeFilter("all");
         }
       } catch (err) {
         if (!cancelled) {
@@ -79,6 +123,35 @@ function ActivityDetailContent() {
       cancelled = true;
     };
   }, [params.id]);
+
+  // Filter chips come only from intensities present on this activity
+  const lapTypeOptions = useMemo(() => {
+    if (!activity) return [] as string[];
+    return uniqueLapIntensities(activity.laps);
+  }, [activity]);
+
+  // Visible laps for the active type filter
+  const filteredLaps = useMemo(() => {
+    if (!activity) return [];
+    return activity.laps.filter((lap) =>
+      matchesLapTypeFilter(lap, lapTypeFilter),
+    );
+  }, [activity, lapTypeFilter]);
+
+  // Fastest lap across the whole activity (lowest positive pace)
+  const fastestLapIndex = useMemo(() => {
+    if (!activity) return null;
+    let bestIndex: number | null = null;
+    let bestPace = Number.POSITIVE_INFINITY;
+    for (const lap of activity.laps) {
+      const pace = getLapPace(lap);
+      if (pace != null && pace > 0 && pace < bestPace) {
+        bestPace = pace;
+        bestIndex = lap.lapIndex;
+      }
+    }
+    return bestIndex;
+  }, [activity]);
 
   if (loading) {
     return <p className="muted">Loading activity…</p>;
@@ -169,15 +242,52 @@ function ActivityDetailContent() {
       </section>
 
       <section className="panel">
-        <h3 className="splits-title">Splits</h3>
-        {activity.splits.length === 0 ? (
-          <p className="muted">No splits recorded for this activity.</p>
+        <div className="splits-header">
+          <h3 className="splits-title">Laps</h3>
+          {lapTypeOptions.length > 1 ? (
+            <div
+              className="splits-filters"
+              role="group"
+              aria-label="Filter laps by type"
+            >
+              <button
+                type="button"
+                className={
+                  lapTypeFilter === "all" ? "btn btn--active" : "btn"
+                }
+                aria-pressed={lapTypeFilter === "all"}
+                onClick={() => setLapTypeFilter("all")}
+              >
+                All
+              </button>
+              {lapTypeOptions.map((intensity) => {
+                const selected = intensity === lapTypeFilter;
+                return (
+                  <button
+                    key={intensity}
+                    type="button"
+                    className={selected ? "btn btn--active" : "btn"}
+                    aria-pressed={selected}
+                    onClick={() => setLapTypeFilter(intensity)}
+                  >
+                    {formatLapIntensity(intensity)}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+        {activity.laps.length === 0 ? (
+          <p className="muted">No lap data for this activity yet.</p>
+        ) : filteredLaps.length === 0 ? (
+          <p className="muted">No laps match this type filter.</p>
         ) : (
           <div className="activity-list-wrap">
             <table className="splits-table">
               <thead>
                 <tr>
                   <th>#</th>
+                  <th>Type</th>
                   <th>Distance</th>
                   <th>Duration</th>
                   <th>Pace</th>
@@ -188,29 +298,36 @@ function ActivityDetailContent() {
                 </tr>
               </thead>
               <tbody>
-                {activity.splits.map((split) => {
-                  // Derive pace from distance + duration when possible
-                  const pace =
-                    split.distanceM &&
-                    split.distanceM > 0 &&
-                    split.durationS != null
-                      ? split.durationS / (split.distanceM / 1000)
-                      : null;
+                {filteredLaps.map((lap) => {
+                  const pace = getLapPace(lap);
+                  const isFastest = lap.lapIndex === fastestLapIndex;
 
                   return (
-                    <tr key={split.splitIndex}>
-                      <td>{split.splitIndex + 1}</td>
-                      <td>{formatDistanceKm(split.distanceM)}</td>
-                      <td>{formatDuration(split.durationS)}</td>
-                      <td>{formatPace(pace)}</td>
-                      <td>{formatHr(split.averageHr)}</td>
-                      <td>{formatHr(split.maxHr)}</td>
+                    <tr
+                      key={lap.lapIndex}
+                      className={isFastest ? "splits-table__row--fastest" : undefined}
+                    >
+                      <td>{lap.lapIndex + 1}</td>
+                      <td>{formatLapIntensity(lap.intensity)}</td>
+                      <td>{formatDistanceKm(lap.distanceM)}</td>
+                      <td>{formatDuration(lap.durationS)}</td>
                       <td>
-                        {split.averageCadence != null
-                          ? Math.round(split.averageCadence)
+                        {formatPace(pace)}
+                        {isFastest ? (
+                          <span className="splits-table__fastest-badge">
+                            {" "}
+                            fastest
+                          </span>
+                        ) : null}
+                      </td>
+                      <td>{formatHr(lap.averageHr)}</td>
+                      <td>{formatHr(lap.maxHr)}</td>
+                      <td>
+                        {lap.averageCadence != null
+                          ? Math.round(lap.averageCadence)
                           : "—"}
                       </td>
-                      <td>{formatElevation(split.elevationGainM)}</td>
+                      <td>{formatElevation(lap.elevationGainM)}</td>
                     </tr>
                   );
                 })}

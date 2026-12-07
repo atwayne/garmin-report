@@ -38,19 +38,23 @@ export type ActivityTotals = {
   avgHr: number | null;
 };
 
-/** Split row for the detail page */
-export type ActivitySplit = {
-  splitIndex: number;
+/** FIT lap row for the detail page (from activity_fit_laps) */
+export type ActivityLap = {
+  lapIndex: number;
   distanceM: number | null;
   durationS: number | null;
-  elevationGainM: number | null;
   averageSpeedMps: number | null;
+  averagePaceSPerKm: number | null;
   averageHr: number | null;
   maxHr: number | null;
   averageCadence: number | null;
+  elevationGainM: number | null;
+  elevationLossM: number | null;
+  /** e.g. warmup / interval / recovery / cooldown / active */
+  intensity: string | null;
 };
 
-/** Full activity detail including optional splits */
+/** Full activity detail including optional FIT laps */
 export type ActivityDetail = ActivitySummary & {
   maxHr: number | null;
   maxSpeedMps: number | null;
@@ -63,7 +67,7 @@ export type ActivityDetail = ActivitySummary & {
   averagePower: number | null;
   steps: number | null;
   averageStrideLengthM: number | null;
-  splits: ActivitySplit[];
+  laps: ActivityLap[];
 };
 
 /** Placeholder SQL for the IN (...) list of running types */
@@ -143,7 +147,7 @@ export function listRunningActivities(
   };
 }
 
-/** Load one running activity and its splits; returns null if not found */
+/** Load one running activity and its FIT laps; returns null if not found */
 export function getRunningActivity(
   activityId: number,
 ): ActivityDetail | null {
@@ -183,31 +187,35 @@ export function getRunningActivity(
       `,
     )
     .get(activityId, ...RUNNING_TYPE_KEYS) as
-    | Omit<ActivityDetail, "splits">
+    | Omit<ActivityDetail, "laps">
     | undefined;
 
   if (!row) return null;
 
-  const splits = db
+  // Executed laps from FIT analysis (activity_splits is deprecated)
+  const laps = db
     .prepare(
       `
       SELECT
-        split_index AS splitIndex,
+        lap_index AS lapIndex,
         distance_m AS distanceM,
         duration_s AS durationS,
-        elevation_gain_m AS elevationGainM,
         average_speed_mps AS averageSpeedMps,
+        average_pace_s_per_km AS averagePaceSPerKm,
         average_hr AS averageHr,
         max_hr AS maxHr,
-        average_cadence AS averageCadence
-      FROM activity_splits
+        average_cadence AS averageCadence,
+        elevation_gain_m AS elevationGainM,
+        elevation_loss_m AS elevationLossM,
+        intensity AS intensity
+      FROM activity_fit_laps
       WHERE activity_id = ?
-      ORDER BY split_index ASC
+      ORDER BY lap_index ASC
       `,
     )
-    .all(activityId) as ActivitySplit[];
+    .all(activityId) as ActivityLap[];
 
-  return { ...row, splits };
+  return { ...row, laps };
 }
 
 /** Build totals from a list of activity summaries */

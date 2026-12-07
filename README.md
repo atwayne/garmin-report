@@ -23,7 +23,7 @@ Set `GARMIN_DB_PATH` in `.env.local` to point at your SQLite file. `~` and absol
 
 - Date range filter with **Today**, **This month**, and **This year** quick actions
 - Aggregated running totals (distance, duration, pace, HR, calories, elevation)
-- Activity list linking to detail pages (metrics + splits)
+- Activity list linking to detail pages (metrics + FIT laps)
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
 
 Running activity types included: `running`, `track_running`, `trail_running`.
@@ -40,4 +40,4 @@ Running activity types included: `running`, `track_running`, `trail_running`.
 ## API
 
 - `GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD` — list + totals
-- `GET /api/activities/[id]` — activity detail + splits
+- `GET /api/activities/[id]` — activity detail + FIT laps

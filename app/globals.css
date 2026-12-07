@@ -553,9 +553,25 @@ select {
   font-weight: 600;
 }
 
+.splits-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
 .splits-title {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: 1.1rem;
+}
+
+.splits-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
 }
 
 .splits-table {
@@ -577,6 +593,23 @@ select {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+/* Call out the overall fastest lap in the filtered table */
+.splits-table__row--fastest {
+  background: color-mix(in srgb, var(--accent-soft) 75%, transparent);
+}
+
+.splits-table__row--fastest td {
+  border-bottom-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+
+.splits-table__fastest-badge {
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 /* Advanced filters trigger sits with the view toggle in the toolbar */
