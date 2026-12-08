@@ -306,25 +306,3 @@ export function appendPlanMessage(
     createdAt,
   };
 }
-
-/** Return recent messages for LLM context (oldest → newest) */
-export function listRecentPlanMessages(limit = 20): PlanMessage[] {
-  const db = getPlanDb();
-  const rows = db
-    .prepare(
-      `SELECT id, role, content, created_at
-       FROM plan_messages
-       ORDER BY id DESC
-       LIMIT @limit`,
-    )
-    .all({ limit }) as PlanMessageRow[];
-
-  return rows
-    .reverse()
-    .map((message) => ({
-      id: message.id,
-      role: message.role,
-      content: message.content,
-      createdAt: message.created_at,
-    }));
-}

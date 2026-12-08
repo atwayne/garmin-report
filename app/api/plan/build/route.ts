@@ -5,7 +5,6 @@ import {
 } from "@/lib/deepseekPlan";
 import {
   appendPlanMessage,
-  listRecentPlanMessages,
   readSavedTrainingPlan,
   saveStructuredPlan,
 } from "@/lib/planDb";
@@ -109,13 +108,13 @@ export async function POST(request: NextRequest) {
         ? loadPlanRefreshContext(refreshOptions)
         : null;
 
-    const recentMessages = listRecentPlanMessages(20);
+    // Only send this request's note to the model — stored plan_messages are UI history
     const result = await buildTrainingPlanWithDeepseek({
       goal: saved.goal,
       preferences: saved.preferences,
       extraNotes: message,
       existingPlan,
-      messages: recentMessages,
+      messages: [],
       mode,
       context: refreshContext
         ? {
