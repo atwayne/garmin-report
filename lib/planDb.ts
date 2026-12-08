@@ -51,7 +51,9 @@ export function getPlanDb(): Database.Database {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
   const db = new Database(dbPath);
-  db.pragma("journal_mode = WAL");
+  // DELETE journaling keeps committed data in training_plan.db only (no -wal/-shm).
+  // WAL is a poor fit when this file is synced elsewhere without the sidecars.
+  db.pragma("journal_mode = DELETE");
   migratePlanDb(db);
 
   globalForPlanDb.trainingPlanDb = db;
