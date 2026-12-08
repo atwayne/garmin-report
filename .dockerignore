@@ -1,0 +1,12 @@
+# Secrets stay in the dashboard .env and are injected at runtime.
+.git
+node_modules
+.next
+out
+.env
+.env.*
+data
+*.db
+.DS_Store
+npm-debug.log*
+*.tsbuildinfo
