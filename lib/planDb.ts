@@ -1,0 +1,307 @@
+import Database from "better-sqlite3";
+import fs from "fs";
+import path from "path";
+import { resolveGarminDataRoot } from "@/lib/coachStorage";
+import {
+  EMPTY_PLAN_GOAL,
+  EMPTY_PLAN_PREFERENCES,
+  isWeekday,
+  type PlanGoal,
+  type PlanMessage,
+  type PlanPreferences,
+  type SavedTrainingPlan,
+  type StructuredTrainingPlan,
+  type Weekday,
+} from "@/lib/planTypes";
+
+// Re-export types used by callers that only import the DB module
+export type {
+  PlanGoal,
+  PlanMessage,
+  PlanPreferences,
+  SavedTrainingPlan,
+  StructuredTrainingPlan,
+} from "@/lib/planTypes";
+
+/** Filename for the writable training-plan database next to garmin.db */
+const PLAN_DB_FILENAME = "training_plan.db";
+
+// Reuse one writable connection across hot reloads
+const globalForPlanDb = globalThis as unknown as {
+  trainingPlanDb?: Database.Database;
+};
+
+/** Absolute path to training_plan.db beside the Garmin export */
+export function resolvePlanDbPath(): string {
+  return path.join(resolveGarminDataRoot(), PLAN_DB_FILENAME);
+}
+
+/** Ensure parent dir exists and open (or reuse) the writable plan DB */
+export function getPlanDb(): Database.Database {
+  if (globalForPlanDb.trainingPlanDb) {
+    return globalForPlanDb.trainingPlanDb;
+  }
+
+  const dbPath = resolvePlanDbPath();
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+  const db = new Database(dbPath);
+  db.pragma("journal_mode = WAL");
+  migratePlanDb(db);
+
+  globalForPlanDb.trainingPlanDb = db;
+  return db;
+}
+
+/** Create singleton plan + message tables when missing */
+function migratePlanDb(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS plan_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      event_name TEXT NOT NULL DEFAULT '',
+      event_date TEXT NOT NULL DEFAULT '',
+      target_time TEXT NOT NULL DEFAULT '',
+      training_days_json TEXT NOT NULL DEFAULT '[]',
+      long_run_day TEXT,
+      weekly_mileage_min_km REAL,
+      weekly_mileage_max_km REAL,
+      plan_json TEXT,
+      model TEXT,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS plan_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  // Seed the singleton row so UPDATEs always have a target
+  const existing = db
+    .prepare("SELECT id FROM plan_state WHERE id = 1")
+    .get() as { id: number } | undefined;
+  if (!existing) {
+    db.prepare("INSERT INTO plan_state (id) VALUES (1)").run();
+  }
+}
+
+type PlanStateRow = {
+  event_name: string;
+  event_date: string;
+  target_time: string;
+  training_days_json: string;
+  long_run_day: string | null;
+  weekly_mileage_min_km: number | null;
+  weekly_mileage_max_km: number | null;
+  plan_json: string | null;
+  model: string | null;
+  updated_at: string | null;
+};
+
+type PlanMessageRow = {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+};
+
+/** Parse training-day JSON from the DB into a validated weekday list */
+function parseTrainingDays(raw: string): Weekday[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (day): day is Weekday => typeof day === "string" && isWeekday(day),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Parse the structured plan JSON blob; null when empty or invalid */
+function parsePlanJson(raw: string | null): StructuredTrainingPlan | null {
+  if (!raw?.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as StructuredTrainingPlan;
+    if (!parsed || typeof parsed !== "object") return null;
+    if (!Array.isArray(parsed.phases) || !Array.isArray(parsed.upcomingDays)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** Load the singleton plan document (goal, prefs, plan, chat) */
+export function readSavedTrainingPlan(): SavedTrainingPlan {
+  const db = getPlanDb();
+  const row = db
+    .prepare(
+      `SELECT event_name, event_date, target_time, training_days_json,
+              long_run_day, weekly_mileage_min_km, weekly_mileage_max_km,
+              plan_json, model, updated_at
+       FROM plan_state WHERE id = 1`,
+    )
+    .get() as PlanStateRow | undefined;
+
+  const messageRows = db
+    .prepare(
+      `SELECT id, role, content, created_at
+       FROM plan_messages
+       ORDER BY id ASC`,
+    )
+    .all() as PlanMessageRow[];
+
+  if (!row) {
+    return {
+      goal: { ...EMPTY_PLAN_GOAL },
+      preferences: { ...EMPTY_PLAN_PREFERENCES, trainingDays: [] },
+      plan: null,
+      model: null,
+      updatedAt: null,
+      messages: [],
+    };
+  }
+
+  const longRunDay =
+    row.long_run_day && isWeekday(row.long_run_day) ? row.long_run_day : null;
+
+  return {
+    goal: {
+      eventName: row.event_name ?? "",
+      eventDate: row.event_date ?? "",
+      targetTime: row.target_time ?? "",
+    },
+    preferences: {
+      trainingDays: parseTrainingDays(row.training_days_json),
+      longRunDay,
+      weeklyMileageMinKm: row.weekly_mileage_min_km,
+      weeklyMileageMaxKm: row.weekly_mileage_max_km,
+    },
+    plan: parsePlanJson(row.plan_json),
+    model: row.model,
+    updatedAt: row.updated_at,
+    messages: messageRows.map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      createdAt: message.created_at,
+    })),
+  };
+}
+
+/** Persist the race goal fields on the singleton plan row */
+export function savePlanGoal(goal: PlanGoal): SavedTrainingPlan {
+  const db = getPlanDb();
+  const updatedAt = new Date().toISOString();
+  db.prepare(
+    `UPDATE plan_state
+     SET event_name = @eventName,
+         event_date = @eventDate,
+         target_time = @targetTime,
+         updated_at = @updatedAt
+     WHERE id = 1`,
+  ).run({
+    eventName: goal.eventName.trim(),
+    eventDate: goal.eventDate.trim(),
+    targetTime: goal.targetTime.trim(),
+    updatedAt,
+  });
+  return readSavedTrainingPlan();
+}
+
+/** Persist workout preferences on the singleton plan row */
+export function savePlanPreferences(
+  preferences: PlanPreferences,
+): SavedTrainingPlan {
+  const db = getPlanDb();
+  const updatedAt = new Date().toISOString();
+  db.prepare(
+    `UPDATE plan_state
+     SET training_days_json = @trainingDaysJson,
+         long_run_day = @longRunDay,
+         weekly_mileage_min_km = @weeklyMileageMinKm,
+         weekly_mileage_max_km = @weeklyMileageMaxKm,
+         updated_at = @updatedAt
+     WHERE id = 1`,
+  ).run({
+    trainingDaysJson: JSON.stringify(preferences.trainingDays),
+    longRunDay: preferences.longRunDay,
+    weeklyMileageMinKm: preferences.weeklyMileageMinKm,
+    weeklyMileageMaxKm: preferences.weeklyMileageMaxKm,
+    updatedAt,
+  });
+  return readSavedTrainingPlan();
+}
+
+/** Upsert the structured plan JSON + model after Build / Save */
+export function saveStructuredPlan(
+  plan: StructuredTrainingPlan,
+  model: string | null,
+): SavedTrainingPlan {
+  const db = getPlanDb();
+  const updatedAt = new Date().toISOString();
+  db.prepare(
+    `UPDATE plan_state
+     SET plan_json = @planJson,
+         model = @model,
+         updated_at = @updatedAt
+     WHERE id = 1`,
+  ).run({
+    planJson: JSON.stringify(plan),
+    model: model?.trim() || null,
+    updatedAt,
+  });
+  return readSavedTrainingPlan();
+}
+
+/** Append a chat / feedback turn and return the new row */
+export function appendPlanMessage(
+  role: "user" | "assistant",
+  content: string,
+): PlanMessage {
+  const db = getPlanDb();
+  const createdAt = new Date().toISOString();
+  const result = db
+    .prepare(
+      `INSERT INTO plan_messages (role, content, created_at)
+       VALUES (@role, @content, @createdAt)`,
+    )
+    .run({
+      role,
+      content: content.trim(),
+      createdAt,
+    });
+
+  return {
+    id: Number(result.lastInsertRowid),
+    role,
+    content: content.trim(),
+    createdAt,
+  };
+}
+
+/** Return recent messages for LLM context (oldest → newest) */
+export function listRecentPlanMessages(limit = 20): PlanMessage[] {
+  const db = getPlanDb();
+  const rows = db
+    .prepare(
+      `SELECT id, role, content, created_at
+       FROM plan_messages
+       ORDER BY id DESC
+       LIMIT @limit`,
+    )
+    .all({ limit }) as PlanMessageRow[];
+
+  return rows
+    .reverse()
+    .map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      createdAt: message.created_at,
+    }));
+}

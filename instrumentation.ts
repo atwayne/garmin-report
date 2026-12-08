@@ -9,5 +9,7 @@ export async function register() {
   }
 
   const { resolveDbPath } = await import("./lib/db");
+  const { resolvePlanDbPath } = await import("./lib/planDb");
   console.log(`Using SQLite database at ${resolveDbPath()}`);
+  console.log(`Using training plan database at ${resolvePlanDbPath()}`);
 }
