@@ -2,6 +2,10 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import {
+  HealthModule,
+  getDefaultHealthRange,
+} from "@/components/HealthModule";
 import { HomeModuleTabs } from "@/components/HomeModuleTabs";
 import { PlanModule } from "@/components/PlanModule";
 import {
@@ -25,12 +29,13 @@ export default function HomePage() {
   );
 }
 
-/** Module shell: Workouts + Plan stay mounted so switching tabs keeps state */
+/** Module shell: panels stay mounted so switching tabs keeps state */
 function HomePageContent() {
   const searchParams = useSearchParams();
-  const defaultRange = useMemo(() => getDefaultWorkoutRange(), []);
+  const defaultWorkoutRange = useMemo(() => getDefaultWorkoutRange(), []);
+  const defaultHealthRange = useMemo(() => getDefaultHealthRange(), []);
 
-  // Seed module + workout URL state once; modules keep their own state after that
+  // Seed module + date URL state once; modules keep their own state after that
   const initialModuleParam = searchParams.get("module");
   const initialModule: HomeModuleId =
     initialModuleParam && isHomeModuleId(initialModuleParam)
@@ -42,10 +47,27 @@ function HomePageContent() {
 
   const workoutSeeds = useMemo(
     () => ({
-      from: searchParams.get("from") || defaultRange.from,
-      to: searchParams.get("to") || defaultRange.to,
+      from: searchParams.get("from") || defaultWorkoutRange.from,
+      to: searchParams.get("to") || defaultWorkoutRange.to,
       view: readInitialView(searchParams),
       filters: readAdvancedFilters(searchParams),
+    }),
+    // Only seed from the URL on first render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const healthSeeds = useMemo(
+    () => ({
+      // When landing on Health, reuse URL from/to; otherwise start on this month
+      from:
+        initialModule === "health" && searchParams.get("from")
+          ? searchParams.get("from")!
+          : defaultHealthRange.from,
+      to:
+        initialModule === "health" && searchParams.get("to")
+          ? searchParams.get("to")!
+          : defaultHealthRange.to,
     }),
     // Only seed from the URL on first render
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,7 +80,7 @@ function HomePageContent() {
         <HomeModuleTabs value={activeModule} onChange={setActiveModule} />
       </nav>
 
-      {/* Keep both panels mounted; hide the inactive one to preserve state */}
+      {/* Keep panels mounted; hide the inactive ones to preserve state */}
       <div
         className="home__module-panel"
         role="tabpanel"
@@ -72,6 +94,20 @@ function HomePageContent() {
           initialTo={workoutSeeds.to}
           initialView={workoutSeeds.view}
           initialFilters={workoutSeeds.filters}
+        />
+      </div>
+
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id="home-module-panel-health"
+        aria-labelledby="home-module-tab-health"
+        hidden={activeModule !== "health"}
+      >
+        <HealthModule
+          homeModule={activeModule}
+          initialFrom={healthSeeds.from}
+          initialTo={healthSeeds.to}
         />
       </div>
 

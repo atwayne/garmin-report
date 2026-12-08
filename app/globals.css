@@ -77,7 +77,7 @@ select {
   padding: 1.5rem 1.25rem 3rem;
 }
 
-/* Homepage: top-level Workouts / Plan module tabs */
+/* Homepage: top-level Workouts / Health / Plan module tabs */
 .home__modules-nav {
   margin-bottom: 1rem;
 }
@@ -133,6 +133,83 @@ select {
 .plan-module__copy {
   margin: 0;
   max-width: 36rem;
+}
+
+/* Health module: stacked Recharts panels */
+.health-module {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.health-module__charts {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding-top: 1.15rem;
+  padding-bottom: 1.15rem;
+}
+
+.health-chart__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.health-chart__title {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.health-chart__subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.88rem;
+}
+
+.health-chart__latest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+  margin: 0;
+  text-align: right;
+}
+
+.health-chart__latest-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.health-chart__latest-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.health-chart__latest-meta {
+  font-size: 0.82rem;
+}
+
+.health-chart__status {
+  margin: 0.5rem 0 0;
+}
+
+.health-chart__plot {
+  width: 100%;
+  min-height: 240px;
+}
+
+.health-chart + .health-chart {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
 }
 
 /* Homepage: shared toolbar + adaptive content for list/chart */
@@ -1512,6 +1589,15 @@ select {
 
   .home__toolbar {
     align-items: stretch;
+  }
+
+  .health-chart__header {
+    flex-direction: column;
+  }
+
+  .health-chart__latest {
+    align-items: flex-start;
+    text-align: left;
   }
 
   .home__toolbar-actions {

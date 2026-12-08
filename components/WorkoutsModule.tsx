@@ -120,10 +120,11 @@ export function WorkoutsModule({
     return params.toString();
   }, [from, to, viewMode, advancedFilters, homeModule]);
 
-  // Keep the address bar in sync so detail back-links restore the range/view
+  // Only sync the address bar while Workouts is active (Health owns it otherwise)
   useEffect(() => {
+    if (homeModule !== "workouts") return;
     router.replace(`/?${queryString}`, { scroll: false });
-  }, [queryString, router]);
+  }, [homeModule, queryString, router]);
 
   const loadActivities = useCallback(
     async (

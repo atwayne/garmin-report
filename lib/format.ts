@@ -64,6 +64,36 @@ export function formatDate(calendarDate: string | null | undefined): string {
   return calendarDate;
 }
 
+/** Short axis label from YYYY-MM-DD (e.g. 12-08) */
+export function formatShortDate(
+  calendarDate: string | null | undefined,
+): string {
+  if (!calendarDate || calendarDate.length < 10) return "—";
+  return calendarDate.slice(5);
+}
+
+/** Format sleep seconds as hours with one decimal (e.g. 7.2 h) */
+export function formatSleepHours(
+  seconds: number | null | undefined,
+): string {
+  if (seconds == null || Number.isNaN(seconds) || seconds < 0) return "—";
+  return `${(seconds / 3600).toFixed(1)} h`;
+}
+
+/** Format an HRV millisecond value */
+export function formatHrvMs(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return `${Math.round(value)} ms`;
+}
+
+/** Format a body-battery integer level */
+export function formatBodyBattery(
+  value: number | null | undefined,
+): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return `${Math.round(value)}`;
+}
+
 /** Local-date helper: return YYYY-MM-DD for a Date */
 export function toLocalDateString(date: Date): string {
   const y = date.getFullYear();

@@ -1,5 +1,5 @@
 /** Top-level home page modules (tabs) */
-export type HomeModuleId = "workouts" | "plan";
+export type HomeModuleId = "workouts" | "health" | "plan";
 
 /** Module metadata for the tab UI */
 export type HomeModuleDefinition = {
@@ -10,6 +10,7 @@ export type HomeModuleDefinition = {
 /** Extensible map of available home modules */
 export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
   workouts: { id: "workouts", label: "Workouts" },
+  health: { id: "health", label: "Health" },
   plan: { id: "plan", label: "Plan" },
 };
 
