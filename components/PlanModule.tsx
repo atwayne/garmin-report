@@ -478,9 +478,14 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   }
 
   function openSettings() {
+    // Copy saved prefs into the draft; fall back to defaults for missing fields
     setDraftPrefs({
+      ...EMPTY_PLAN_PREFERENCES,
       ...preferences,
       trainingDays: [...preferences.trainingDays],
+      agentInstruction:
+        preferences.agentInstruction?.trim() ||
+        EMPTY_PLAN_PREFERENCES.agentInstruction,
     });
     setSettingsOpen(true);
   }
@@ -1154,6 +1159,25 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
                   />
                 </label>
               </div>
+
+              {/* Free-form principles injected into the plan agent system prompt */}
+              <label className="plan-settings__field plan-settings__field--instruction">
+                <span>Agent instruction</span>
+                <p className="plan-settings__hint muted">
+                  Coaching principles for plan build and refresh. Leave blank to
+                  restore the default.
+                </p>
+                <textarea
+                  rows={12}
+                  value={draftPrefs.agentInstruction}
+                  onChange={(event) =>
+                    setDraftPrefs((prev) => ({
+                      ...prev,
+                      agentInstruction: event.target.value,
+                    }))
+                  }
+                />
+              </label>
             </div>
 
             <div className="plan-settings__footer">

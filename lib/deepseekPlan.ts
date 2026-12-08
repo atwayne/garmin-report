@@ -1,5 +1,6 @@
 import {
   WEEKDAY_LABELS,
+  resolveAgentInstruction,
   type PlanBuildMode,
   type PlanGoal,
   type PlanMessage,
@@ -99,8 +100,12 @@ function buildJsonShapeInstructions(): string {
 /**
  * System prompt forces a strict JSON object so the response can be parsed.
  * Refresh mode keeps macro phases stable and retunes only the next 7 days.
+ * Athlete-customized agent instructions are appended as standing coaching principles.
  */
-function buildSystemPrompt(mode: PlanBuildMode): string {
+function buildSystemPrompt(
+  mode: PlanBuildMode,
+  agentInstruction: string,
+): string {
   const commonRules = [
     "- upcomingDays must contain exactly 7 entries starting from today (local calendar), one per day.",
     "- Respect training days vs rest days from the athlete preferences.",
@@ -108,6 +113,13 @@ function buildSystemPrompt(mode: PlanBuildMode): string {
     "- Stay near the preferred weekly mileage across the 7 days.",
     "- Use concise workout descriptions athletes can execute (pace as min'sec per km when relevant).",
     "- Rest days still appear in upcomingDays with type \"rest\" and a clear title/description.",
+  ];
+
+  // Standing principles from Workout preferences (or the built-in default)
+  const coachingPrinciples = [
+    "",
+    "Athlete-customized coaching principles (follow these while producing the plan):",
+    resolveAgentInstruction(agentInstruction),
   ];
 
   if (mode === "refresh") {
@@ -126,6 +138,7 @@ function buildSystemPrompt(mode: PlanBuildMode): string {
       "- If a hard/quality session appears in recent recorded workouts, do not prescribe another hard session on the same or next day unless the athlete explicitly asks.",
       "- Mention briefly in summary what changed in the upcoming week.",
       ...commonRules,
+      ...coachingPrinciples,
     ].join("\n");
   }
 
@@ -139,6 +152,7 @@ function buildSystemPrompt(mode: PlanBuildMode): string {
     "Rules:",
     "- phases must cover from today through the race date (inclusive), contiguous, non-overlapping.",
     ...commonRules,
+    ...coachingPrinciples,
   ].join("\n");
 }
 
@@ -346,6 +360,9 @@ export async function buildTrainingPlanWithDeepseek(input: {
 
   const mode = input.mode ?? "build";
   const userPrompt = buildPlanUserPrompt({ ...input, mode });
+  const agentInstruction = resolveAgentInstruction(
+    input.preferences.agentInstruction,
+  );
 
   const response = await fetch(DEEPSEEK_CHAT_URL, {
     method: "POST",
@@ -361,7 +378,7 @@ export async function buildTrainingPlanWithDeepseek(input: {
       // Force a JSON object so parsing stays reliable
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: buildSystemPrompt(mode) },
+        { role: "system", content: buildSystemPrompt(mode, agentInstruction) },
         { role: "user", content: userPrompt },
       ],
     }),

@@ -655,8 +655,8 @@ select {
 }
 
 .plan-settings {
-  width: min(100%, 28rem);
-  max-height: min(92vh, 40rem);
+  width: min(100%, 36rem);
+  max-height: min(92vh, 48rem);
   display: flex;
   flex-direction: column;
   background: var(--bg-elevated);
@@ -752,13 +752,25 @@ select {
 }
 
 .plan-settings__field input,
-.plan-settings__field select {
+.plan-settings__field select,
+.plan-settings__field textarea {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.45rem 0.6rem;
   font: inherit;
+}
+
+.plan-settings__field textarea {
+  min-height: 12rem;
+  resize: vertical;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.plan-settings__field--instruction .plan-settings__hint {
+  margin-bottom: 0;
 }
 
 .plan-settings__mileage {

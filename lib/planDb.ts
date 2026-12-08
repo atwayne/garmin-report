@@ -6,6 +6,7 @@ import {
   EMPTY_PLAN_GOAL,
   EMPTY_PLAN_PREFERENCES,
   isWeekday,
+  resolveAgentInstruction,
   type PlanGoal,
   type PlanMessage,
   type PlanPreferences,
@@ -53,6 +54,19 @@ export function getPlanDb(): Database.Database {
   return db;
 }
 
+/** Add a column when an older training_plan.db is missing it */
+function ensurePlanStateColumn(
+  db: Database.Database,
+  column: string,
+  definition: string,
+): void {
+  const columns = db.prepare("PRAGMA table_info(plan_state)").all() as Array<{
+    name: string;
+  }>;
+  if (columns.some((entry) => entry.name === column)) return;
+  db.exec(`ALTER TABLE plan_state ADD COLUMN ${column} ${definition}`);
+}
+
 /** Create singleton plan + message tables when missing */
 function migratePlanDb(db: Database.Database): void {
   db.exec(`
@@ -65,6 +79,7 @@ function migratePlanDb(db: Database.Database): void {
       long_run_day TEXT,
       weekly_mileage_min_km REAL,
       weekly_mileage_max_km REAL,
+      agent_instruction TEXT,
       plan_json TEXT,
       model TEXT,
       updated_at TEXT
@@ -77,6 +92,9 @@ function migratePlanDb(db: Database.Database): void {
       created_at TEXT NOT NULL
     );
   `);
+
+  // Older DBs created before agent_instruction still need the column
+  ensurePlanStateColumn(db, "agent_instruction", "TEXT");
 
   // Seed the singleton row so UPDATEs always have a target
   const existing = db
@@ -95,6 +113,7 @@ type PlanStateRow = {
   long_run_day: string | null;
   weekly_mileage_min_km: number | null;
   weekly_mileage_max_km: number | null;
+  agent_instruction: string | null;
   plan_json: string | null;
   model: string | null;
   updated_at: string | null;
@@ -142,7 +161,7 @@ export function readSavedTrainingPlan(): SavedTrainingPlan {
     .prepare(
       `SELECT event_name, event_date, target_time, training_days_json,
               long_run_day, weekly_mileage_min_km, weekly_mileage_max_km,
-              plan_json, model, updated_at
+              agent_instruction, plan_json, model, updated_at
        FROM plan_state WHERE id = 1`,
     )
     .get() as PlanStateRow | undefined;
@@ -180,6 +199,8 @@ export function readSavedTrainingPlan(): SavedTrainingPlan {
       longRunDay,
       weeklyMileageMinKm: row.weekly_mileage_min_km,
       weeklyMileageMaxKm: row.weekly_mileage_max_km,
+      // Blank / missing DB value falls back to the built-in default
+      agentInstruction: resolveAgentInstruction(row.agent_instruction),
     },
     plan: parsePlanJson(row.plan_json),
     model: row.model,
@@ -225,6 +246,7 @@ export function savePlanPreferences(
          long_run_day = @longRunDay,
          weekly_mileage_min_km = @weeklyMileageMinKm,
          weekly_mileage_max_km = @weeklyMileageMaxKm,
+         agent_instruction = @agentInstruction,
          updated_at = @updatedAt
      WHERE id = 1`,
   ).run({
@@ -232,6 +254,7 @@ export function savePlanPreferences(
     longRunDay: preferences.longRunDay,
     weeklyMileageMinKm: preferences.weeklyMileageMinKm,
     weeklyMileageMaxKm: preferences.weeklyMileageMaxKm,
+    agentInstruction: resolveAgentInstruction(preferences.agentInstruction),
     updatedAt,
   });
   return readSavedTrainingPlan();

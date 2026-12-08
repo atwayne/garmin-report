@@ -3,13 +3,14 @@ import { savePlanPreferences } from "@/lib/planDb";
 import {
   isPlanPreferencesReady,
   isWeekday,
+  resolveAgentInstruction,
   type PlanPreferences,
   type Weekday,
 } from "@/lib/planTypes";
 
 /**
  * PUT /api/plan/preferences
- * Saves training-day / long-run / weekly-mileage preferences.
+ * Saves training-day / long-run / weekly-mileage / agent-instruction preferences.
  */
 export async function PUT(request: NextRequest) {
   try {
@@ -37,11 +38,17 @@ export async function PUT(request: NextRequest) {
         ? body.weeklyMileageMaxKm
         : null;
 
+    // Blank instruction falls back to the built-in default principles
+    const agentInstruction = resolveAgentInstruction(
+      typeof body.agentInstruction === "string" ? body.agentInstruction : "",
+    );
+
     const preferences: PlanPreferences = {
       trainingDays,
       longRunDay,
       weeklyMileageMinKm,
       weeklyMileageMaxKm,
+      agentInstruction,
     };
 
     if (!isPlanPreferencesReady(preferences)) {

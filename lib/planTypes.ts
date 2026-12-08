@@ -31,6 +31,21 @@ export type PlanGoal = {
   targetTime: string;
 };
 
+/**
+ * Default coaching principles injected into the plan agent system prompt.
+ * Athletes can customize this text in Workout preferences.
+ */
+export const DEFAULT_AGENT_INSTRUCTION = `Your primary responsibility is to maximize the effectiveness of the entire training cycle, not to make every individual week comfortable. Think in terms of cumulative training load, progressive physiological adaptation, and phase-specific objectives. Never make an isolated adjustment without evaluating its consequences for the overall training plan.
+
+- Every quality workout must have a clearly defined physiological objective.
+- Avoid introducing workouts solely for variety or because they commonly appear in marathon training plans.
+- Maintain consistency in the weekly training structure wherever possible.
+- Quality sessions should complement each other rather than compete for recovery resources.
+- Consider the interaction between consecutive workouts, particularly the accumulated stress from threshold, VO2max, marathon-pace, and long-run sessions.
+- Each phase must have distinct training objectives and appropriate workout characteristics.
+- Do not reduce mileage simply because a week contains challenging workouts; evaluate total training stress before making adjustments.
+- Evaluate whether the accumulated training stimulus is sufficient for the target marathon performance.`;
+
 /** Workout-day preferences that shape the LLM prompt */
 export type PlanPreferences = {
   /** Days the athlete wants to train (other days are rest) */
@@ -41,6 +56,8 @@ export type PlanPreferences = {
   weeklyMileageMinKm: number | null;
   /** Preferred weekly mileage upper bound in km */
   weeklyMileageMaxKm: number | null;
+  /** Free-form coaching principles for the plan agent (system prompt) */
+  agentInstruction: string;
 };
 
 /** High-level training phase returned by the LLM */
@@ -144,7 +161,17 @@ export const EMPTY_PLAN_PREFERENCES: PlanPreferences = {
   longRunDay: null,
   weeklyMileageMinKm: null,
   weeklyMileageMaxKm: null,
+  agentInstruction: DEFAULT_AGENT_INSTRUCTION,
 };
+
+/**
+ * Normalize stored / form agent instruction text.
+ * Blank values fall back to the built-in default principles.
+ */
+export function resolveAgentInstruction(value: string | null | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : DEFAULT_AGENT_INSTRUCTION;
+}
 
 /** Type guard for weekday values from JSON / form state */
 export function isWeekday(value: string): value is Weekday {
