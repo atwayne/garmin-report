@@ -1,4 +1,9 @@
-import { getDb } from "./db";
+import {
+  getDb,
+  joinAssetPath,
+  resolveFitsDir,
+  resolveFitThumbnailsDir,
+} from "./db";
 import {
   buildWorkoutComparison,
   type WorkoutComparison,
@@ -161,7 +166,7 @@ export function listRunningActivities(
       }
     >;
 
-  // Keep absolute paths server-side; expose only a presence flag to clients
+  // Filename stays server-side; expose only a presence flag to clients
   const activities: ActivitySummary[] = rows.map(
     ({ fitThumbnailPath, ...activityFields }) => ({
       ...activityFields,
@@ -223,7 +228,7 @@ export function getRunningActivity(
 
   if (!row) return null;
 
-  // Absolute path stays server-side; clients only get a presence flag
+  // Filename stays server-side; clients only get a presence flag
   const { fitThumbnailPath, ...activityFields } = row;
   const hasFitThumbnail = Boolean(fitThumbnailPath?.trim());
 
@@ -296,6 +301,7 @@ export function getRunningActivity(
 
 /**
  * Resolve the on-disk course-shape SVG path for a running activity.
+ * DB stores filename only; join with GARMIN_FIT_THUMBNAILS_DIR.
  * Returns null when missing from SQLite or not a running activity.
  */
 export function getRunningActivityFitThumbnailPath(
@@ -315,8 +321,32 @@ export function getRunningActivityFitThumbnailPath(
     | { fitThumbnailPath: string | null }
     | undefined;
 
-  const pathValue = row?.fitThumbnailPath?.trim();
-  return pathValue ? pathValue : null;
+  return joinAssetPath(resolveFitThumbnailsDir(), row?.fitThumbnailPath);
+}
+
+/**
+ * Resolve the on-disk FIT file path for a running activity.
+ * DB stores filename only; join with GARMIN_FITS_DIR.
+ * Returns null when missing from SQLite or not a running activity.
+ */
+export function getRunningActivityFitPath(
+  activityId: number,
+): string | null {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `
+      SELECT fit_path AS fitPath
+      FROM activities
+      WHERE activity_id = ?
+        AND activity_type_key IN (${RUNNING_IN_CLAUSE})
+      `,
+    )
+    .get(activityId, ...RUNNING_TYPE_KEYS) as
+    | { fitPath: string | null }
+    | undefined;
+
+  return joinAssetPath(resolveFitsDir(), row?.fitPath);
 }
 
 /** Build totals from a list of activity summaries */

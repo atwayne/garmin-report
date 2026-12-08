@@ -9,6 +9,7 @@ import {
   formatPace,
   formatPaceRange,
 } from "@/lib/format";
+import { appendLlmLog } from "@/lib/planDb";
 
 /** DeepSeek chat completions endpoint (OpenAI-compatible) */
 const DEEPSEEK_CHAT_URL = "https://api.deepseek.com/chat/completions";
@@ -163,6 +164,21 @@ export async function analyseActivityWithDeepseek(
 
   const metricsPrompt = buildWorkoutMetricsPrompt(activity);
   const extraPrompt = buildExtraContextPrompt(context);
+  const systemPrompt = [
+    "You are an experienced running coach.",
+    "Review the workout metrics and give concise, actionable feedback.",
+    "Cover overall effort, pacing, heart-rate response, and plan adherence when relevant.",
+    "When recent workouts, sleep/HRV, or today's plan are provided, use them for context on freshness and intent.",
+    "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
+    "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
+  ].join(" ");
+  const userPrompt = `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}${extraPrompt}`;
+  // Readable audit text for the LLM history page
+  const requestLog = [
+    `[system]\n${systemPrompt}`,
+    "",
+    `[user]\n${userPrompt}`,
+  ].join("\n");
 
   const response = await fetch(DEEPSEEK_CHAT_URL, {
     method: "POST",
@@ -176,21 +192,8 @@ export async function analyseActivityWithDeepseek(
       thinking: { type: "disabled" },
       stream: false,
       messages: [
-        {
-          role: "system",
-          content: [
-            "You are an experienced running coach.",
-            "Review the workout metrics and give concise, actionable feedback.",
-            "Cover overall effort, pacing, heart-rate response, and plan adherence when relevant.",
-            "When recent workouts, sleep/HRV, or today's plan are provided, use them for context on freshness and intent.",
-            "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
-            "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
-          ].join(" "),
-        },
-        {
-          role: "user",
-          content: `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}${extraPrompt}`,
-        },
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
       ],
     }),
   });
@@ -202,15 +205,36 @@ export async function analyseActivityWithDeepseek(
   };
 
   if (!response.ok) {
-    throw new Error(
-      payload.error?.message ?? `DeepSeek request failed (${response.status})`,
-    );
+    const errorMessage =
+      payload.error?.message ?? `DeepSeek request failed (${response.status})`;
+    // Persist the failed exchange so history stays complete
+    appendLlmLog({
+      source: "coach",
+      model: payload.model ?? DEEPSEEK_MODEL,
+      request: requestLog,
+      error: errorMessage,
+    });
+    throw new Error(errorMessage);
   }
 
   const analysis = payload.choices?.[0]?.message?.content?.trim();
   if (!analysis) {
-    throw new Error("DeepSeek returned an empty coach response");
+    const errorMessage = "DeepSeek returned an empty coach response";
+    appendLlmLog({
+      source: "coach",
+      model: payload.model ?? DEEPSEEK_MODEL,
+      request: requestLog,
+      error: errorMessage,
+    });
+    throw new Error(errorMessage);
   }
+
+  appendLlmLog({
+    source: "coach",
+    model: payload.model ?? DEEPSEEK_MODEL,
+    request: requestLog,
+    response: analysis,
+  });
 
   return {
     analysis,

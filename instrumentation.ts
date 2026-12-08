@@ -8,8 +8,16 @@ export async function register() {
     return;
   }
 
-  const { resolveDbPath } = await import("./lib/db");
+  const {
+    resolveDbPath,
+    resolveFitsDir,
+    resolveFitThumbnailsDir,
+  } = await import("./lib/db");
   const { resolvePlanDbPath } = await import("./lib/planDb");
   console.log(`Using SQLite database at ${resolveDbPath()}`);
   console.log(`Using training plan database at ${resolvePlanDbPath()}`);
+  console.log(`Using FIT files directory at ${resolveFitsDir()}`);
+  console.log(
+    `Using FIT thumbnails directory at ${resolveFitThumbnailsDir()}`,
+  );
 }

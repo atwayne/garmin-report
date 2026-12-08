@@ -17,7 +17,11 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Set `GARMIN_DB_PATH` in `.env.local` to point at your SQLite file. `~` and absolute paths are supported; relative paths resolve from the repo root. On startup the server logs the resolved path.
+Set these in `.env.local` (`~` and absolute paths are supported; relative paths resolve from the repo root). On startup the server logs the resolved paths:
+
+- `GARMIN_DB_PATH` — SQLite file
+- `GARMIN_FITS_DIR` — folder joined with `activities.fit_path` filenames (default `~/OneDrive/marathon/garmin-data/fits`)
+- `GARMIN_FIT_THUMBNAILS_DIR` — folder joined with `activities.fit_thumbnail_path` filenames (default `~/OneDrive/marathon/garmin-data/fit_thumbnails`)
 
 ## Features
 

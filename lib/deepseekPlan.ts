@@ -1,3 +1,4 @@
+import { appendLlmLog } from "@/lib/planDb";
 import {
   WEEKDAY_LABELS,
   resolveAgentInstruction,
@@ -363,6 +364,13 @@ export async function buildTrainingPlanWithDeepseek(input: {
   const agentInstruction = resolveAgentInstruction(
     input.preferences.agentInstruction,
   );
+  const systemPrompt = buildSystemPrompt(mode, agentInstruction);
+  // Readable audit text for the LLM history page
+  const requestLog = [
+    `[system]\n${systemPrompt}`,
+    "",
+    `[user]\n${userPrompt}`,
+  ].join("\n");
 
   const response = await fetch(DEEPSEEK_CHAT_URL, {
     method: "POST",
@@ -378,7 +386,7 @@ export async function buildTrainingPlanWithDeepseek(input: {
       // Force a JSON object so parsing stays reliable
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: buildSystemPrompt(mode, agentInstruction) },
+        { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
     }),
@@ -391,15 +399,37 @@ export async function buildTrainingPlanWithDeepseek(input: {
   };
 
   if (!response.ok) {
-    throw new Error(
-      payload.error?.message ?? `DeepSeek request failed (${response.status})`,
-    );
+    const errorMessage =
+      payload.error?.message ?? `DeepSeek request failed (${response.status})`;
+    // Persist the failed exchange so history stays complete
+    appendLlmLog({
+      source: "plan",
+      model: payload.model ?? DEEPSEEK_MODEL,
+      request: requestLog,
+      error: errorMessage,
+    });
+    throw new Error(errorMessage);
   }
 
   const rawContent = payload.choices?.[0]?.message?.content?.trim();
   if (!rawContent) {
-    throw new Error("DeepSeek returned an empty plan response");
+    const errorMessage = "DeepSeek returned an empty plan response";
+    appendLlmLog({
+      source: "plan",
+      model: payload.model ?? DEEPSEEK_MODEL,
+      request: requestLog,
+      error: errorMessage,
+    });
+    throw new Error(errorMessage);
   }
+
+  // Log successful plan call before parse so parse errors still leave a trail
+  appendLlmLog({
+    source: "plan",
+    model: payload.model ?? DEEPSEEK_MODEL,
+    request: requestLog,
+    response: rawContent,
+  });
 
   const parsed = parseStructuredTrainingPlan(rawContent);
   const plan = preservePhasesOnRefresh(parsed, input.existingPlan, mode);

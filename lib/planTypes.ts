@@ -216,3 +216,20 @@ export function isPlanReadyToBuild(
 ): boolean {
   return isPlanGoalReady(goal) && isPlanPreferencesReady(prefs);
 }
+
+/** Which feature triggered an LLM call (audit log) */
+export type LlmLogSource = "plan" | "coach";
+
+/** One persisted LLM request/response pair for the history page */
+export type LlmLogEntry = {
+  id: number;
+  source: LlmLogSource;
+  model: string | null;
+  /** Full prompt / messages text sent to the model */
+  request: string;
+  /** Raw model response content when the call succeeded */
+  response: string | null;
+  /** Error message when the call failed before a usable response */
+  error: string | null;
+  createdAt: string;
+};

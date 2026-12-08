@@ -7,6 +7,8 @@ import {
   EMPTY_PLAN_PREFERENCES,
   isWeekday,
   resolveAgentInstruction,
+  type LlmLogEntry,
+  type LlmLogSource,
   type PlanGoal,
   type PlanMessage,
   type PlanPreferences,
@@ -17,6 +19,8 @@ import {
 
 // Re-export types used by callers that only import the DB module
 export type {
+  LlmLogEntry,
+  LlmLogSource,
   PlanGoal,
   PlanMessage,
   PlanPreferences,
@@ -89,6 +93,17 @@ function migratePlanDb(db: Database.Database): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
       content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    -- Full LLM request/response audit log (plan build + coach analyse)
+    CREATE TABLE IF NOT EXISTS llm_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL CHECK (source IN ('plan', 'coach')),
+      model TEXT,
+      request TEXT NOT NULL,
+      response TEXT,
+      error TEXT,
       created_at TEXT NOT NULL
     );
   `);
@@ -305,4 +320,72 @@ export function appendPlanMessage(
     content: content.trim(),
     createdAt,
   };
+}
+
+type LlmLogRow = {
+  id: number;
+  source: LlmLogSource;
+  model: string | null;
+  request: string;
+  response: string | null;
+  error: string | null;
+  created_at: string;
+};
+
+/** Persist one LLM exchange (success or failure) for the readonly history page */
+export function appendLlmLog(input: {
+  source: LlmLogSource;
+  model?: string | null;
+  request: string;
+  response?: string | null;
+  error?: string | null;
+}): LlmLogEntry {
+  const db = getPlanDb();
+  const createdAt = new Date().toISOString();
+  const result = db
+    .prepare(
+      `INSERT INTO llm_logs (source, model, request, response, error, created_at)
+       VALUES (@source, @model, @request, @response, @error, @createdAt)`,
+    )
+    .run({
+      source: input.source,
+      model: input.model?.trim() || null,
+      request: input.request,
+      response: input.response ?? null,
+      error: input.error?.trim() || null,
+      createdAt,
+    });
+
+  return {
+    id: Number(result.lastInsertRowid),
+    source: input.source,
+    model: input.model?.trim() || null,
+    request: input.request,
+    response: input.response ?? null,
+    error: input.error?.trim() || null,
+    createdAt,
+  };
+}
+
+/** Newest-first LLM audit log for the history page */
+export function listLlmLogs(limit = 200): LlmLogEntry[] {
+  const db = getPlanDb();
+  const rows = db
+    .prepare(
+      `SELECT id, source, model, request, response, error, created_at
+       FROM llm_logs
+       ORDER BY id DESC
+       LIMIT @limit`,
+    )
+    .all({ limit }) as LlmLogRow[];
+
+  return rows.map((row) => ({
+    id: row.id,
+    source: row.source,
+    model: row.model,
+    request: row.request,
+    response: row.response,
+    error: row.error,
+    createdAt: row.created_at,
+  }));
 }

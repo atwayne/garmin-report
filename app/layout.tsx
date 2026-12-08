@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { LlmHistoryButton } from "@/components/LlmHistoryButton";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import "./globals.css";
@@ -52,7 +53,10 @@ export default function RootLayout({
                   Distance, pace, and effort from your local Garmin database
                 </p>
               </div>
-              <ThemeSwitcher />
+              <div className="app-header__actions">
+                <LlmHistoryButton />
+                <ThemeSwitcher />
+              </div>
             </header>
             {children}
           </div>

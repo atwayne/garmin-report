@@ -9,7 +9,7 @@ type RouteContext = {
 
 /**
  * GET /api/activities/[id]/thumbnail
- * Serves the course-shape SVG from garmin-data's fit_thumbnail_path.
+ * Serves the course-shape SVG: DB filename + GARMIN_FIT_THUMBNAILS_DIR.
  */
 export async function GET(_request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
