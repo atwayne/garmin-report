@@ -750,7 +750,43 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
             </div>
 
             <div className="plan-result__section">
-              <h3 className="plan-result__heading">Upcoming days</h3>
+              {/* Heading + quick refresh (same action as bottom “Refresh upcoming 7 days”) */}
+              <div className="plan-result__heading-row">
+                <h3 className="plan-result__heading">Upcoming days</h3>
+                <button
+                  type="button"
+                  className="plan-days__refresh"
+                  disabled={busy !== "idle" || !readyToBuild}
+                  aria-label={
+                    refreshing
+                      ? "Refreshing upcoming days"
+                      : "Refresh upcoming 7 days"
+                  }
+                  title="Refresh upcoming 7 days"
+                  onClick={() => void handleRefreshUpcoming()}
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                    className={
+                      refreshing
+                        ? "plan-days__refresh-icon plan-days__refresh-icon--spin"
+                        : "plan-days__refresh-icon"
+                    }
+                  >
+                    <path
+                      d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
               <ul className="plan-days">
                 {(upcomingDaysExpanded
                   ? plan.upcomingDays
