@@ -253,6 +253,18 @@ select {
   letter-spacing: -0.01em;
 }
 
+/* Phases and upcoming week share one row on desktop */
+.plan-result__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1rem 1.25rem;
+  align-items: start;
+}
+
+.plan-result__section {
+  min-width: 0;
+}
+
 .plan-phases,
 .plan-days {
   list-style: none;
@@ -271,10 +283,43 @@ select {
   background: var(--bg);
 }
 
+/* Highlight the phase / day that matches today's local calendar date */
+.plan-phases__item--current,
+.plan-days__item--today {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.plan-phases__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+}
+
 .plan-phases__name,
 .plan-days__title {
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.plan-phases__item--current .plan-phases__name,
+.plan-days__item--today .plan-days__date {
+  color: var(--accent);
+}
+
+.plan-phases__current-badge,
+.plan-days__today-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg-elevated) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 6px;
+  padding: 0.12rem 0.45rem;
 }
 
 .plan-phases__dates,
@@ -318,6 +363,109 @@ select {
 .plan-days__description {
   font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: 0.88rem;
+}
+
+/* Icon button under the folded upcoming-days list */
+.plan-days__expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  margin: 0.55rem auto 0;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.plan-days__expand:hover {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.plan-days__expand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.plan-days__expand-icon {
+  display: block;
+  transition: transform 0.15s ease;
+}
+
+.plan-days__expand-icon--up {
+  transform: rotate(180deg);
+}
+
+/* Completed activities: last three days, possibly several runs per day */
+.plan-completed {
+  margin: 0;
+}
+
+.plan-completed__range {
+  margin: -0.25rem 0 0.65rem;
+  font-size: 0.85rem;
+}
+
+.plan-completed__days,
+.plan-completed__activities {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.plan-completed__day {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.plan-completed__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.plan-completed__date {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-weight: 600;
+}
+
+.plan-completed__count {
+  font-size: 0.78rem;
+}
+
+.plan-completed__activities {
+  gap: 0.45rem;
+}
+
+.plan-completed__activity {
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-muted) 55%, transparent);
+}
+
+.plan-completed__name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.plan-completed__detail {
+  margin-top: 0.15rem;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 0.88rem;
+  line-height: 1.4;
 }
 
 /* Chat / feedback composer */
@@ -400,6 +548,41 @@ select {
   font-size: 0.8rem;
   color: var(--accent);
   font-weight: 600;
+}
+
+.plan-chat__save-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+/* Optional Garmin context for a light upcoming-week refresh */
+.plan-refresh {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.plan-refresh__legend {
+  padding: 0 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.plan-refresh__hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.plan-refresh__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
 }
 
 /* Preferences modal */
@@ -538,6 +721,11 @@ select {
 @media (max-width: 640px) {
   .plan-settings__days,
   .plan-settings__mileage {
+    grid-template-columns: 1fr;
+  }
+
+  /* Stack phases / upcoming week on narrow screens */
+  .plan-result__columns {
     grid-template-columns: 1fr;
   }
 }
@@ -1125,6 +1313,35 @@ select {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+
+/* Optional health / recent-work / plan context before Analyse */
+.coach-context {
+  margin: 0 0 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.coach-context__legend {
+  padding: 0 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.coach-context__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.coach-context__hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .coach-panel__saved-badge {

@@ -22,6 +22,13 @@ export type CoachAnalysisResult = {
   model: string;
 };
 
+/** Optional Garmin / plan context attached to a coach analysis request */
+export type CoachAnalyseExtraContext = {
+  workoutsText?: string | null;
+  healthText?: string | null;
+  planText?: string | null;
+};
+
 /** Prefer stored FIT pace; fall back to distance/duration */
 function getLapPace(lap: ActivityLap): number | null {
   if (lap.averagePaceSPerKm != null && lap.averagePaceSPerKm > 0) {
@@ -123,12 +130,31 @@ export function buildWorkoutMetricsPrompt(activity: ActivityDetail): string {
   ].join("\n");
 }
 
+/** Append optional health / recent-work / plan blocks under the metrics */
+function buildExtraContextPrompt(
+  context?: CoachAnalyseExtraContext | null,
+): string {
+  if (!context) return "";
+  const blocks: string[] = [];
+  if (context.healthText?.trim()) {
+    blocks.push(context.healthText.trim());
+  }
+  if (context.workoutsText?.trim()) {
+    blocks.push(context.workoutsText.trim());
+  }
+  if (context.planText?.trim()) {
+    blocks.push(context.planText.trim());
+  }
+  return blocks.length > 0 ? `\n\n${blocks.join("\n\n")}` : "";
+}
+
 /**
  * Ask DeepSeek for a running-coach analysis of the given activity metrics.
  * Uses DEEPSEEK_API_KEY from the server environment (.env.local).
  */
 export async function analyseActivityWithDeepseek(
   activity: ActivityDetail,
+  context?: CoachAnalyseExtraContext | null,
 ): Promise<CoachAnalysisResult> {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   if (!apiKey) {
@@ -136,6 +162,7 @@ export async function analyseActivityWithDeepseek(
   }
 
   const metricsPrompt = buildWorkoutMetricsPrompt(activity);
+  const extraPrompt = buildExtraContextPrompt(context);
 
   const response = await fetch(DEEPSEEK_CHAT_URL, {
     method: "POST",
@@ -155,13 +182,14 @@ export async function analyseActivityWithDeepseek(
             "You are an experienced running coach.",
             "Review the workout metrics and give concise, actionable feedback.",
             "Cover overall effort, pacing, heart-rate response, and plan adherence when relevant.",
+            "When recent workouts, sleep/HRV, or today's plan are provided, use them for context on freshness and intent.",
             "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
             "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
           ].join(" "),
         },
         {
           role: "user",
-          content: `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}`,
+          content: `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}${extraPrompt}`,
         },
       ],
     }),

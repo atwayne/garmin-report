@@ -1,5 +1,6 @@
 import {
   WEEKDAY_LABELS,
+  type PlanBuildMode,
   type PlanGoal,
   type PlanMessage,
   type PlanPreferences,
@@ -7,12 +8,20 @@ import {
   type PlanPhase,
   type StructuredTrainingPlan,
 } from "@/lib/planTypes";
+import { localIsoDate } from "@/lib/planRefreshContext";
 
 /** DeepSeek chat completions endpoint (OpenAI-compatible) */
 const DEEPSEEK_CHAT_URL = "https://api.deepseek.com/chat/completions";
 
 /** Prefer the fast Flash model for plan generation */
 const DEEPSEEK_MODEL = "deepseek-flash";
+
+/** Optional Garmin history blocks attached to a refresh prompt */
+export type PlanPromptContext = {
+  workoutsText?: string | null;
+  sleepText?: string | null;
+  hrvText?: string | null;
+};
 
 /** Shape returned to the API after a successful plan call */
 export type PlanBuildResult = {
@@ -23,11 +32,7 @@ export type PlanBuildResult = {
 
 /** Today's local calendar date as YYYY-MM-DD for the prompt window */
 function todayIsoDate(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return localIsoDate();
 }
 
 /** Human-readable goal line matching the UI copy */
@@ -62,16 +67,9 @@ function formatMessageHistory(messages: PlanMessage[]): string {
     .join("\n\n");
 }
 
-/**
- * System prompt forces a strict JSON object so the response can be parsed.
- * Keep property names stable — the parser validates against this contract.
- */
-function buildSystemPrompt(): string {
+/** Shared JSON contract for both full builds and 7-day refreshes */
+function buildJsonShapeInstructions(): string {
   return [
-    "You are an experienced running coach designing a marathon / race training plan.",
-    "Respond with a single JSON object only. Do not wrap it in markdown fences.",
-    "Do not include any keys other than those defined below.",
-    "",
     "Required JSON shape:",
     "{",
     '  "summary": string,  // 1-3 sentence overview of the plan approach',
@@ -95,15 +93,52 @@ function buildSystemPrompt(): string {
     "    }",
     "  ]",
     "}",
-    "",
-    "Rules:",
-    "- phases must cover from today through the race date (inclusive), contiguous, non-overlapping.",
+  ].join("\n");
+}
+
+/**
+ * System prompt forces a strict JSON object so the response can be parsed.
+ * Refresh mode keeps macro phases stable and retunes only the next 7 days.
+ */
+function buildSystemPrompt(mode: PlanBuildMode): string {
+  const commonRules = [
     "- upcomingDays must contain exactly 7 entries starting from today (local calendar), one per day.",
     "- Respect training days vs rest days from the athlete preferences.",
     "- Put the long run on the preferred long-run day when that day falls in the 7-day window.",
     "- Stay near the preferred weekly mileage across the 7 days.",
     "- Use concise workout descriptions athletes can execute (pace as min'sec per km when relevant).",
     "- Rest days still appear in upcomingDays with type \"rest\" and a clear title/description.",
+  ];
+
+  if (mode === "refresh") {
+    return [
+      "You are an experienced running coach refreshing the athlete's near-term week.",
+      "Respond with a single JSON object only. Do not wrap it in markdown fences.",
+      "Do not include any keys other than those defined below.",
+      "",
+      buildJsonShapeInstructions(),
+      "",
+      "Rules:",
+      "- This is a light refresh, NOT a periodization rewrite.",
+      "- Keep the existing phases exactly as given (same names, dates, and focus).",
+      "- Only retune upcomingDays for the next 7 days based on recent recorded work and optional recovery data.",
+      "- Typical case: a quality session scheduled for tomorrow was already completed early — redistribute load, avoid stacking hard days, and do not invent a new phase structure.",
+      "- If a hard/quality session appears in recent recorded workouts, do not prescribe another hard session on the same or next day unless the athlete explicitly asks.",
+      "- Mention briefly in summary what changed in the upcoming week.",
+      ...commonRules,
+    ].join("\n");
+  }
+
+  return [
+    "You are an experienced running coach designing a marathon / race training plan.",
+    "Respond with a single JSON object only. Do not wrap it in markdown fences.",
+    "Do not include any keys other than those defined below.",
+    "",
+    buildJsonShapeInstructions(),
+    "",
+    "Rules:",
+    "- phases must cover from today through the race date (inclusive), contiguous, non-overlapping.",
+    ...commonRules,
   ].join("\n");
 }
 
@@ -114,10 +149,14 @@ export function buildPlanUserPrompt(input: {
   extraNotes: string;
   existingPlan: StructuredTrainingPlan | null;
   messages: PlanMessage[];
+  mode?: PlanBuildMode;
+  context?: PlanPromptContext;
 }): string {
   const today = todayIsoDate();
+  const mode = input.mode ?? "build";
   const sections = [
     `Today's date: ${today}`,
+    `Mode: ${mode === "refresh" ? "refresh upcoming 7 days (keep phases)" : "build or refine full plan"}`,
     `Goal: ${formatGoalLine(input.goal)}`,
     "",
     "Preferences:",
@@ -132,12 +171,31 @@ export function buildPlanUserPrompt(input: {
     sections.push("", "Recent feedback history:", formatMessageHistory(input.messages));
   }
 
+  const context = input.context;
+  if (context?.workoutsText) {
+    sections.push("", context.workoutsText);
+  }
+  if (context?.sleepText) {
+    sections.push("", context.sleepText);
+  }
+  if (context?.hrvText) {
+    sections.push("", context.hrvText);
+  }
+
   if (input.existingPlan) {
-    sections.push(
-      "",
-      "Existing plan JSON to refine (preserve good structure; apply feedback):",
-      JSON.stringify(input.existingPlan),
-    );
+    if (mode === "refresh") {
+      sections.push(
+        "",
+        "Existing plan JSON. Keep phases unchanged; rewrite only upcomingDays for the next 7 days:",
+        JSON.stringify(input.existingPlan),
+      );
+    } else {
+      sections.push(
+        "",
+        "Existing plan JSON to refine (preserve good structure; apply feedback):",
+        JSON.stringify(input.existingPlan),
+      );
+    }
   } else {
     sections.push(
       "",
@@ -248,7 +306,28 @@ export function parseStructuredTrainingPlan(
 }
 
 /**
- * Ask DeepSeek to build or refine a structured training plan as JSON.
+ * For refresh mode, keep the saved phase skeleton so a light week tweak
+ * cannot rewrite periodization even if the model drifts.
+ */
+function preservePhasesOnRefresh(
+  generated: StructuredTrainingPlan,
+  existingPlan: StructuredTrainingPlan | null,
+  mode: PlanBuildMode,
+): StructuredTrainingPlan {
+  if (mode !== "refresh" || !existingPlan?.phases.length) {
+    return generated;
+  }
+
+  return {
+    // Prefer the refresh summary (what changed this week)
+    summary: generated.summary || existingPlan.summary,
+    phases: existingPlan.phases,
+    upcomingDays: generated.upcomingDays,
+  };
+}
+
+/**
+ * Ask DeepSeek to build, refine, or lightly refresh a structured plan as JSON.
  * Uses DEEPSEEK_API_KEY from the server environment (.env.local).
  */
 export async function buildTrainingPlanWithDeepseek(input: {
@@ -257,13 +336,16 @@ export async function buildTrainingPlanWithDeepseek(input: {
   extraNotes: string;
   existingPlan: StructuredTrainingPlan | null;
   messages: PlanMessage[];
+  mode?: PlanBuildMode;
+  context?: PlanPromptContext;
 }): Promise<PlanBuildResult> {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("DEEPSEEK_API_KEY is not configured");
   }
 
-  const userPrompt = buildPlanUserPrompt(input);
+  const mode = input.mode ?? "build";
+  const userPrompt = buildPlanUserPrompt({ ...input, mode });
 
   const response = await fetch(DEEPSEEK_CHAT_URL, {
     method: "POST",
@@ -279,7 +361,7 @@ export async function buildTrainingPlanWithDeepseek(input: {
       // Force a JSON object so parsing stays reliable
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: buildSystemPrompt() },
+        { role: "system", content: buildSystemPrompt(mode) },
         { role: "user", content: userPrompt },
       ],
     }),
@@ -302,7 +384,8 @@ export async function buildTrainingPlanWithDeepseek(input: {
     throw new Error("DeepSeek returned an empty plan response");
   }
 
-  const plan = parseStructuredTrainingPlan(rawContent);
+  const parsed = parseStructuredTrainingPlan(rawContent);
+  const plan = preservePhasesOnRefresh(parsed, input.existingPlan, mode);
   return {
     plan,
     model: payload.model ?? DEEPSEEK_MODEL,

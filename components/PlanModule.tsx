@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toLocalDateString } from "@/lib/format";
+import type { RecentWorkoutSummary } from "@/lib/formatRecentWorkouts";
+import type { HomeModuleId } from "@/lib/homeModule";
 import {
+  DEFAULT_PLAN_REFRESH_OPTIONS,
   EMPTY_PLAN_GOAL,
   EMPTY_PLAN_PREFERENCES,
   WEEKDAYS,
@@ -11,10 +16,77 @@ import {
   isPlanReadyToBuild,
   type PlanGoal,
   type PlanMessage,
+  type PlanPhase,
   type PlanPreferences,
+  type PlanRefreshContextOptions,
   type StructuredTrainingPlan,
   type Weekday,
 } from "@/lib/planTypes";
+
+type PlanModuleProps = {
+  /** Active home module — used to gate URL sync */
+  homeModule: HomeModuleId;
+};
+
+/** GET /api/plan/completed payload */
+type CompletedActivitiesApi = {
+  from: string;
+  to: string;
+  activities: RecentWorkoutSummary[];
+  error?: string;
+};
+
+/** One calendar day bucket for the completed-activities list */
+type CompletedDayGroup = {
+  date: string;
+  dayOfWeek: string;
+  activities: RecentWorkoutSummary[];
+};
+
+/** Local weekday label for a YYYY-MM-DD calendar date */
+function weekdayLabelForDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return "";
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    weekday: "long",
+  });
+}
+
+/**
+ * Group recent workout summaries by calendar date (newest first).
+ * Multiple activities on the same day stay in start-time order from the API.
+ */
+function groupCompletedByDate(
+  activities: RecentWorkoutSummary[],
+): CompletedDayGroup[] {
+  const groups: CompletedDayGroup[] = [];
+  const indexByDate = new Map<string, number>();
+
+  for (const activity of activities) {
+    const date = activity.calendarDate ?? "unknown-date";
+    const existing = indexByDate.get(date);
+    if (existing != null) {
+      groups[existing].activities.push(activity);
+      continue;
+    }
+    indexByDate.set(date, groups.length);
+    groups.push({
+      date,
+      dayOfWeek: date === "unknown-date" ? "" : weekdayLabelForDate(date),
+      activities: [activity],
+    });
+  }
+
+  return groups;
+}
+
+/**
+ * True when today's local calendar date falls inside the phase window
+ * (inclusive YYYY-MM-DD bounds; lexicographic compare is safe for ISO dates).
+ */
+function isCurrentPhase(phase: PlanPhase, today: string): boolean {
+  return phase.startDate <= today && today <= phase.endDate;
+}
 
 /** API payload shape for GET /api/plan */
 type PlanApiState = {
@@ -61,11 +133,15 @@ function toggleTrainingDay(
   return days.filter((weekday) => weekday !== day);
 }
 
+/** How many upcoming days stay visible before the expand control */
+const UPCOMING_DAYS_COLLAPSED = 4;
+
 /**
  * Coach / training plan module: goal bar, preferences popup, chat refine,
  * and structured plan display backed by SQLite + DeepSeek.
  */
-export function PlanModule() {
+export function PlanModule({ homeModule }: PlanModuleProps) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [goal, setGoal] = useState<PlanGoal>({ ...EMPTY_PLAN_GOAL });
   const [preferences, setPreferences] = useState<PlanPreferences>({
@@ -84,15 +160,42 @@ export function PlanModule() {
     ...EMPTY_PLAN_PREFERENCES,
     trainingDays: [],
   });
-  const [busy, setBusy] = useState<"idle" | "saving-goal" | "saving-prefs" | "building" | "saving-plan">("idle");
+  const [busy, setBusy] = useState<
+    "idle" | "saving-goal" | "saving-prefs" | "building" | "refreshing" | "saving-plan"
+  >("idle");
+
+  // Keep module=plan in the address bar while Plan is the active tab
+  useEffect(() => {
+    if (homeModule !== "plan") return;
+    router.replace("/?module=plan", { scroll: false });
+  }, [homeModule, router]);
   const [error, setError] = useState<string | null>(null);
   const [unsavedPlan, setUnsavedPlan] = useState(false);
   /** True after a structured plan has been written to SQLite at least once */
   const [planPersisted, setPlanPersisted] = useState(false);
+  /** Optional Garmin history toggles for a light 7-day refresh */
+  const [refreshOptions, setRefreshOptions] = useState<PlanRefreshContextOptions>({
+    ...DEFAULT_PLAN_REFRESH_OPTIONS,
+  });
+  /** Running activities from the last three local calendar days */
+  const [completedActivities, setCompletedActivities] = useState<
+    RecentWorkoutSummary[]
+  >([]);
+  const [completedRange, setCompletedRange] = useState<{
+    from: string;
+    to: string;
+  } | null>(null);
+  const [completedLoading, setCompletedLoading] = useState(true);
+  const [completedError, setCompletedError] = useState<string | null>(null);
+  /** Upcoming week list starts folded to four days; expand reveals the rest */
+  const [upcomingDaysExpanded, setUpcomingDaysExpanded] = useState(false);
 
   const settingsTitleId = useId();
   const chatEndRef = useRef<HTMLDivElement>(null);
   const settingsCloseRef = useRef<HTMLButtonElement>(null);
+  /** Always point at the latest draft so Save persists the refreshed plan */
+  const planRef = useRef<StructuredTrainingPlan | null>(null);
+  const modelRef = useRef<string | null>(null);
 
   /** Apply a full API payload into local UI state */
   function applyApiState(
@@ -154,6 +257,46 @@ export function PlanModule() {
       cancelled = true;
     };
   }, []);
+
+  // Load last-three-days completed runs for the completed activities section
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadCompleted() {
+      setCompletedLoading(true);
+      setCompletedError(null);
+      try {
+        const response = await fetch("/api/plan/completed");
+        const data = (await response.json()) as CompletedActivitiesApi;
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load completed activities");
+        }
+        if (cancelled) return;
+        setCompletedActivities(data.activities ?? []);
+        setCompletedRange({ from: data.from, to: data.to });
+      } catch (err) {
+        if (cancelled) return;
+        setCompletedError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load completed activities",
+        );
+      } finally {
+        if (!cancelled) setCompletedLoading(false);
+      }
+    }
+
+    void loadCompleted();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Keep refs aligned with state for save-after-refresh
+  useEffect(() => {
+    planRef.current = plan;
+    modelRef.current = model;
+  }, [plan, model]);
 
   // Keep the chat scroller pinned to the latest message
   useEffect(() => {
@@ -247,6 +390,9 @@ export function PlanModule() {
         body: JSON.stringify({
           message: message || undefined,
           save: false,
+          mode: "build",
+          // Prefer the on-screen draft when refining an unsaved plan
+          plan: plan ?? undefined,
         }),
       });
       const data = (await response.json()) as PlanApiState;
@@ -254,6 +400,8 @@ export function PlanModule() {
         throw new Error(data.error ?? "Failed to build plan");
       }
       applyApiState(data, { markUnsaved: true });
+      planRef.current = data.plan;
+      modelRef.current = data.model;
       setChatInput("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to build plan");
@@ -262,15 +410,60 @@ export function PlanModule() {
     }
   }
 
-  async function handleSavePlan() {
+  /**
+   * Retune only the upcoming 7 days from recent recorded work / recovery,
+   * keeping the saved phase structure intact.
+   */
+  async function handleRefreshUpcoming() {
     if (!plan) return;
+    setBusy("refreshing");
+    setError(null);
+    const message = chatInput.trim();
+    try {
+      const response = await fetch("/api/plan/build", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: message || undefined,
+          save: false,
+          mode: "refresh",
+          // Keep phases from the current on-screen plan (saved or draft)
+          plan,
+          includeWorkouts: refreshOptions.includeWorkouts,
+          includeSleep: refreshOptions.includeSleep,
+          includeHrv: refreshOptions.includeHrv,
+        }),
+      });
+      const data = (await response.json()) as PlanApiState;
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to refresh upcoming days");
+      }
+      applyApiState(data, { markUnsaved: true });
+      // Keep refs current immediately so Save can persist this draft
+      planRef.current = data.plan;
+      modelRef.current = data.model;
+      setChatInput("");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to refresh upcoming days",
+      );
+    } finally {
+      setBusy("idle");
+    }
+  }
+
+  async function handleSavePlan() {
+    // Prefer refs so a just-refreshed draft is what lands in SQLite
+    const planToSave = planRef.current ?? plan;
+    const modelToSave = modelRef.current ?? model;
+    if (!planToSave) return;
     setBusy("saving-plan");
     setError(null);
     try {
       const response = await fetch("/api/plan", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, model }),
+        body: JSON.stringify({ plan: planToSave, model: modelToSave }),
       });
       const data = (await response.json()) as PlanApiState;
       if (!response.ok) {
@@ -299,11 +492,16 @@ export function PlanModule() {
 
   const readyToBuild = isPlanReadyToBuild(goal, preferences);
   const building = busy === "building";
+  const refreshing = busy === "refreshing";
+  const planBusy = building || refreshing;
   const prefsDraftReady = isPlanPreferencesReady(draftPrefs);
   const goalDraftReady = isPlanGoalReady({
     ...draftGoal,
     targetTime: normalizeTargetTime(draftGoal.targetTime),
   });
+  // Local today so the phase list can highlight the active window
+  const today = toLocalDateString(new Date());
+  const completedGroups = groupCompletedByDate(completedActivities);
 
   if (loading) {
     return (
@@ -455,49 +653,182 @@ export function PlanModule() {
             {!unsavedPlan && updatedAt ? ` · ${formatSavedAt(updatedAt)}` : ""}
           </div>
 
+          {/* Recent recorded runs: last three days, multiple per day allowed */}
+          <div className="plan-result__section plan-completed">
+            <h3 className="plan-result__heading">Completed activities</h3>
+            {completedRange ? (
+              <p className="plan-completed__range muted">
+                {completedRange.from} → {completedRange.to}
+              </p>
+            ) : null}
+            {completedLoading ? (
+              <p className="muted">Loading recent activities…</p>
+            ) : completedError ? (
+              <p className="error">{completedError}</p>
+            ) : completedGroups.length === 0 ? (
+              <p className="muted">
+                No recorded running workouts in the last three days.
+              </p>
+            ) : (
+              <ul className="plan-completed__days">
+                {completedGroups.map((group) => (
+                  <li key={group.date} className="plan-completed__day">
+                    <div className="plan-completed__when">
+                      <span className="plan-completed__date">{group.date}</span>
+                      {group.dayOfWeek ? (
+                        <span className="plan-completed__dow muted">
+                          {group.dayOfWeek}
+                        </span>
+                      ) : null}
+                      {group.date === today ? (
+                        <span className="plan-days__today-badge">Today</span>
+                      ) : null}
+                      {group.activities.length > 1 ? (
+                        <span className="plan-completed__count muted">
+                          {group.activities.length} activities
+                        </span>
+                      ) : null}
+                    </div>
+                    <ul className="plan-completed__activities">
+                      {group.activities.map((activity) => (
+                        <li
+                          key={activity.activityId}
+                          className="plan-completed__activity"
+                        >
+                          <div className="plan-completed__name">
+                            {activity.activityName}
+                          </div>
+                          <div className="plan-completed__detail">
+                            {activity.detail}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           {plan.summary ? (
             <p className="plan-result__summary">{plan.summary}</p>
           ) : null}
 
-          <div className="plan-result__section">
-            <h3 className="plan-result__heading">Phases</h3>
-            <ul className="plan-phases">
-              {plan.phases.map((phase) => (
-                <li key={`${phase.name}-${phase.startDate}`} className="plan-phases__item">
-                  <div className="plan-phases__name">{phase.name}</div>
-                  <div className="plan-phases__dates muted">
-                    {phase.startDate} → {phase.endDate}
-                  </div>
-                  {phase.focus ? (
-                    <div className="plan-phases__focus">{phase.focus}</div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {/* Phases + near-term week side by side on wider viewports */}
+          <div className="plan-result__columns">
+            <div className="plan-result__section">
+              <h3 className="plan-result__heading">Phases</h3>
+              <ul className="plan-phases">
+                {plan.phases.map((phase) => {
+                  const current = isCurrentPhase(phase, today);
+                  return (
+                    <li
+                      key={`${phase.name}-${phase.startDate}`}
+                      className={
+                        current
+                          ? "plan-phases__item plan-phases__item--current"
+                          : "plan-phases__item"
+                      }
+                      aria-current={current ? "true" : undefined}
+                    >
+                      <div className="plan-phases__name-row">
+                        <div className="plan-phases__name">{phase.name}</div>
+                        {current ? (
+                          <span className="plan-phases__current-badge">Current</span>
+                        ) : null}
+                      </div>
+                      <div className="plan-phases__dates muted">
+                        {phase.startDate} → {phase.endDate}
+                      </div>
+                      {phase.focus ? (
+                        <div className="plan-phases__focus">{phase.focus}</div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
-          <div className="plan-result__section">
-            <h3 className="plan-result__heading">Upcoming 7 days</h3>
-            <ul className="plan-days">
-              {plan.upcomingDays.map((day) => (
-                <li key={day.date} className="plan-days__item">
-                  <div className="plan-days__when">
-                    <span className="plan-days__date">{day.date}</span>
-                    <span className="plan-days__dow muted">{day.dayOfWeek}</span>
-                    <span className={`plan-days__type plan-days__type--${day.type.toLowerCase()}`}>
-                      {day.type}
-                    </span>
-                  </div>
-                  <div className="plan-days__title">{day.title}</div>
-                  <div className="plan-days__description">{day.description}</div>
-                  <div className="plan-days__extra muted">
-                    {day.distanceKm != null ? `${day.distanceKm} km` : null}
-                    {day.distanceKm != null && day.notes ? " · " : null}
-                    {day.notes}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div className="plan-result__section">
+              <h3 className="plan-result__heading">Upcoming days</h3>
+              <ul className="plan-days">
+                {(upcomingDaysExpanded
+                  ? plan.upcomingDays
+                  : plan.upcomingDays.slice(0, UPCOMING_DAYS_COLLAPSED)
+                ).map((day) => {
+                  const isToday = day.date === today;
+                  return (
+                    <li
+                      key={day.date}
+                      className={
+                        isToday
+                          ? "plan-days__item plan-days__item--today"
+                          : "plan-days__item"
+                      }
+                      aria-current={isToday ? "date" : undefined}
+                    >
+                      <div className="plan-days__when">
+                        <span className="plan-days__date">{day.date}</span>
+                        <span className="plan-days__dow muted">{day.dayOfWeek}</span>
+                        {isToday ? (
+                          <span className="plan-days__today-badge">Today</span>
+                        ) : null}
+                        <span className={`plan-days__type plan-days__type--${day.type.toLowerCase()}`}>
+                          {day.type}
+                        </span>
+                      </div>
+                      <div className="plan-days__title">{day.title}</div>
+                      <div className="plan-days__description">{day.description}</div>
+                      <div className="plan-days__extra muted">
+                        {day.distanceKm != null ? `${day.distanceKm} km` : null}
+                        {day.distanceKm != null && day.notes ? " · " : null}
+                        {day.notes}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {/* Fold/expand when the week has more days than the collapsed preview */}
+              {plan.upcomingDays.length > UPCOMING_DAYS_COLLAPSED ? (
+                <button
+                  type="button"
+                  className="plan-days__expand"
+                  aria-expanded={upcomingDaysExpanded}
+                  aria-label={
+                    upcomingDaysExpanded
+                      ? "Show fewer upcoming days"
+                      : "Show all upcoming days"
+                  }
+                  title={
+                    upcomingDaysExpanded
+                      ? "Show fewer days"
+                      : `Show ${plan.upcomingDays.length - UPCOMING_DAYS_COLLAPSED} more days`
+                  }
+                  onClick={() => setUpcomingDaysExpanded((prev) => !prev)}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                    className={
+                      upcomingDaysExpanded
+                        ? "plan-days__expand-icon plan-days__expand-icon--up"
+                        : "plan-days__expand-icon"
+                    }
+                  >
+                    <path
+                      d="M6 9l6 6 6-6"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : (
@@ -537,14 +868,71 @@ export function PlanModule() {
             rows={3}
             placeholder={
               plan
-                ? "e.g. Make Tuesday easier and push long run to 28km…"
+                ? "e.g. Finished tomorrow's quality session early — ease the next hard day…"
                 : "e.g. I prefer morning workouts and hate track sessions…"
             }
             value={chatInput}
             onChange={(event) => setChatInput(event.target.value)}
-            disabled={building}
+            disabled={planBusy}
           />
         </div>
+
+        {/* Light week refresh: optional Garmin context without rewriting phases */}
+        {plan ? (
+          <fieldset className="plan-refresh">
+            <legend className="plan-refresh__legend">
+              Refresh upcoming 7 days
+            </legend>
+            <p className="plan-refresh__hint muted">
+              Retune the near-term week from recent training without a big phase
+              adjustment. Choose what Garmin history to send to the coach.
+            </p>
+            <div className="plan-refresh__options">
+              <label className="filter-check">
+                <input
+                  type="checkbox"
+                  checked={refreshOptions.includeWorkouts}
+                  disabled={planBusy}
+                  onChange={(event) =>
+                    setRefreshOptions((prev) => ({
+                      ...prev,
+                      includeWorkouts: event.target.checked,
+                    }))
+                  }
+                />
+                Recorded workouts (last 7 days)
+              </label>
+              <label className="filter-check">
+                <input
+                  type="checkbox"
+                  checked={refreshOptions.includeSleep}
+                  disabled={planBusy}
+                  onChange={(event) =>
+                    setRefreshOptions((prev) => ({
+                      ...prev,
+                      includeSleep: event.target.checked,
+                    }))
+                  }
+                />
+                Sleep data
+              </label>
+              <label className="filter-check">
+                <input
+                  type="checkbox"
+                  checked={refreshOptions.includeHrv}
+                  disabled={planBusy}
+                  onChange={(event) =>
+                    setRefreshOptions((prev) => ({
+                      ...prev,
+                      includeHrv: event.target.checked,
+                    }))
+                  }
+                />
+                HRV data
+              </label>
+            </div>
+          </fieldset>
+        ) : null}
 
         <div className="plan-chat__actions">
           {readyToBuild ? (
@@ -564,6 +952,17 @@ export function PlanModule() {
             </button>
           ) : null}
 
+          {readyToBuild && plan ? (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy !== "idle"}
+              onClick={() => void handleRefreshUpcoming()}
+            >
+              {refreshing ? "Refreshing…" : "Refresh upcoming 7 days"}
+            </button>
+          ) : null}
+
           {unsavedPlan && plan ? (
             <button
               type="button"
@@ -574,8 +973,8 @@ export function PlanModule() {
               {busy === "saving-plan"
                 ? "Saving…"
                 : planPersisted
-                  ? "Update plan"
-                  : "Save plan"}
+                  ? "Update plan in SQLite"
+                  : "Save plan to SQLite"}
             </button>
           ) : null}
 
@@ -583,6 +982,12 @@ export function PlanModule() {
             <span className="plan-chat__saved-badge">Saved in SQLite</span>
           ) : null}
         </div>
+
+        {unsavedPlan && plan ? (
+          <p className="plan-chat__save-hint muted">
+            Review the refreshed week, then save to write it into SQLite.
+          </p>
+        ) : null}
       </div>
 
       {/* Preferences popup */}

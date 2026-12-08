@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import {
+  DEFAULT_COACH_ANALYSE_OPTIONS,
+  type CoachAnalyseContextOptions,
+} from "@/lib/planTypes";
 
 type CoachAnalyseProps = {
   activityId: number;
@@ -40,6 +44,9 @@ type AnalyseState =
  */
 export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
   const [state, setState] = useState<AnalyseState>({ status: "checking" });
+  // Optional Garmin / plan context sent with Analyse
+  const [contextOptions, setContextOptions] =
+    useState<CoachAnalyseContextOptions>(DEFAULT_COACH_ANALYSE_OPTIONS);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +102,12 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
     try {
       const response = await fetch(`/api/activities/${activityId}/analyse`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          includeHealth: contextOptions.includeHealth,
+          includeWorkouts: contextOptions.includeWorkouts,
+          includePlan: contextOptions.includePlan,
+        }),
       });
       const data = (await response.json()) as {
         analysis?: string;
@@ -177,6 +190,9 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
     state.status === "idle" ||
     (state.status === "error" && state.canAnalyse);
 
+  const showContextOptions =
+    showAnalyse || state.status === "loading";
+
   const analysisText =
     state.status === "unsaved" ||
     state.status === "saved" ||
@@ -244,6 +260,58 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
           pacing, effort, and next steps. Save the result to keep it with your
           FIT files.
         </p>
+      ) : null}
+
+      {/* Optional context attached before sending to the LLM */}
+      {showContextOptions ? (
+        <fieldset className="coach-context" disabled={state.status === "loading"}>
+          <legend className="coach-context__legend">Include before sending</legend>
+          <div className="coach-context__options">
+            <label className="filter-check">
+              <input
+                type="checkbox"
+                checked={contextOptions.includeHealth}
+                onChange={(event) =>
+                  setContextOptions((prev) => ({
+                    ...prev,
+                    includeHealth: event.target.checked,
+                  }))
+                }
+              />
+              Health data
+            </label>
+            <label className="filter-check">
+              <input
+                type="checkbox"
+                checked={contextOptions.includeWorkouts}
+                onChange={(event) =>
+                  setContextOptions((prev) => ({
+                    ...prev,
+                    includeWorkouts: event.target.checked,
+                  }))
+                }
+              />
+              Previous workouts
+            </label>
+            <label className="filter-check">
+              <input
+                type="checkbox"
+                checked={contextOptions.includePlan}
+                onChange={(event) =>
+                  setContextOptions((prev) => ({
+                    ...prev,
+                    includePlan: event.target.checked,
+                  }))
+                }
+              />
+              Plan
+            </label>
+          </div>
+          <p className="coach-context__hint muted">
+            Health data (sleep + HRV) and previous workouts cover the last 3 days.
+            Plan adds that day&apos;s prescription from the plan module.
+          </p>
+        </fieldset>
       ) : null}
 
       {state.status === "loading" ? (

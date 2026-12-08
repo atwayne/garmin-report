@@ -14,10 +14,7 @@ import type {
   DailyHrv,
   DailySleep,
 } from "@/lib/health";
-import {
-  DEFAULT_HOME_MODULE,
-  type HomeModuleId,
-} from "@/lib/homeModule";
+import { type HomeModuleId } from "@/lib/homeModule";
 
 type HealthResponse = {
   from: string;
@@ -62,14 +59,12 @@ export function HealthModule({
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams({ from, to });
-    // Keep the active module in the URL so Health survives refresh
-    if (homeModule !== DEFAULT_HOME_MODULE) {
-      params.set("module", homeModule);
-    }
+    // Always keep the active module in the URL so tab switches survive refresh
+    params.set("module", "health");
     return params.toString();
-  }, [from, to, homeModule]);
+  }, [from, to]);
 
-  // Only the active module writes the address bar (avoids fighting Workouts)
+  // Only the active module writes the address bar (avoids fighting other tabs)
   useEffect(() => {
     if (homeModule !== "health") return;
     router.replace(`/?${queryString}`, { scroll: false });

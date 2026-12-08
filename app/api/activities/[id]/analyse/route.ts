@@ -5,6 +5,11 @@ import {
   writeCoachAnalysis,
 } from "@/lib/coachStorage";
 import { analyseActivityWithDeepseek } from "@/lib/deepseekCoach";
+import {
+  loadCoachAnalyseContext,
+  localIsoDate,
+} from "@/lib/planRefreshContext";
+import type { CoachAnalyseContextOptions } from "@/lib/planTypes";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -15,6 +20,11 @@ function parseActivityId(id: string): number | null {
   const activityId = Number(id);
   if (!Number.isFinite(activityId) || activityId <= 0) return null;
   return activityId;
+}
+
+/** Coerce a JSON body flag into a boolean (missing → false) */
+function readFlag(value: unknown): boolean {
+  return value === true;
 }
 
 /**
@@ -57,8 +67,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 /**
  * POST /api/activities/[id]/analyse
  * Generates a new DeepSeek coach write-up when none is saved yet.
+ * Optional body flags attach previous-3-day health/workouts and today's plan.
  */
-export async function POST(_request: NextRequest, context: RouteContext) {
+export async function POST(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
   const activityId = parseActivityId(id);
 
@@ -86,7 +97,34 @@ export async function POST(_request: NextRequest, context: RouteContext) {
       );
     }
 
-    const result = await analyseActivityWithDeepseek(activity);
+    const body = (await request.json().catch(() => ({}))) as {
+      includeHealth?: unknown;
+      includeWorkouts?: unknown;
+      includePlan?: unknown;
+    };
+    const options: CoachAnalyseContextOptions = {
+      includeHealth: readFlag(body.includeHealth),
+      includeWorkouts: readFlag(body.includeWorkouts),
+      includePlan: readFlag(body.includePlan),
+    };
+
+    // Anchor previous-3-day context on the activity date when available
+    const anchorDate = activity.calendarDate?.trim() || localIsoDate();
+    const loaded =
+      options.includeHealth || options.includeWorkouts || options.includePlan
+        ? loadCoachAnalyseContext(options, anchorDate, activityId)
+        : null;
+
+    const result = await analyseActivityWithDeepseek(
+      activity,
+      loaded
+        ? {
+            workoutsText: loaded.workoutsText,
+            healthText: loaded.healthText,
+            planText: loaded.planText,
+          }
+        : null,
+    );
     return NextResponse.json(result);
   } catch (error) {
     const message =

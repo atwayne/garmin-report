@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   HealthModule,
   getDefaultHealthRange,
@@ -31,6 +31,7 @@ export default function HomePage() {
 
 /** Module shell: panels stay mounted so switching tabs keeps state */
 function HomePageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const defaultWorkoutRange = useMemo(() => getDefaultWorkoutRange(), []);
   const defaultHealthRange = useMemo(() => getDefaultHealthRange(), []);
@@ -44,6 +45,15 @@ function HomePageContent() {
 
   const [activeModule, setActiveModule] =
     useState<HomeModuleId>(initialModule);
+
+  /** Keep `module` in the address bar in sync for every tab switch */
+  const handleModuleChange = (moduleId: HomeModuleId) => {
+    setActiveModule(moduleId);
+    // Read the live query string so we preserve the current module's params
+    const params = new URLSearchParams(window.location.search);
+    params.set("module", moduleId);
+    router.replace(`/?${params.toString()}`, { scroll: false });
+  };
 
   const workoutSeeds = useMemo(
     () => ({
@@ -77,7 +87,7 @@ function HomePageContent() {
   return (
     <main className="home">
       <nav className="home__modules-nav" aria-label="Modules">
-        <HomeModuleTabs value={activeModule} onChange={setActiveModule} />
+        <HomeModuleTabs value={activeModule} onChange={handleModuleChange} />
       </nav>
 
       {/* Keep panels mounted; hide the inactive ones to preserve state */}
@@ -118,7 +128,7 @@ function HomePageContent() {
         aria-labelledby="home-module-tab-plan"
         hidden={activeModule !== "plan"}
       >
-        <PlanModule />
+        <PlanModule homeModule={activeModule} />
       </div>
     </main>
   );

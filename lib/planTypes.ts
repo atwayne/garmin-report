@@ -88,6 +88,49 @@ export type SavedTrainingPlan = {
   messages: PlanMessage[];
 };
 
+/**
+ * Optional Garmin history the athlete can attach when refreshing
+ * the upcoming 7-day prescription (without a full phase rebuild).
+ */
+export type PlanRefreshContextOptions = {
+  /** Include recorded running workouts from the last 7 days */
+  includeWorkouts: boolean;
+  /** Include overnight sleep metrics from the last 7 days */
+  includeSleep: boolean;
+  /** Include HRV metrics from the last 7 days */
+  includeHrv: boolean;
+};
+
+/** Default refresh toggles: workouts on, recovery signals off */
+export const DEFAULT_PLAN_REFRESH_OPTIONS: PlanRefreshContextOptions = {
+  includeWorkouts: true,
+  includeSleep: false,
+  includeHrv: false,
+};
+
+/**
+ * Optional context the athlete can attach when requesting a coach
+ * analysis for a single activity detail page.
+ */
+export type CoachAnalyseContextOptions = {
+  /** Include sleep + HRV from the previous three days */
+  includeHealth: boolean;
+  /** Include recorded workouts from the previous three days */
+  includeWorkouts: boolean;
+  /** Include today's prescription from the plan module */
+  includePlan: boolean;
+};
+
+/** Default analyse toggles: attach health, recent workouts, and today's plan */
+export const DEFAULT_COACH_ANALYSE_OPTIONS: CoachAnalyseContextOptions = {
+  includeHealth: true,
+  includeWorkouts: true,
+  includePlan: true,
+};
+
+/** Build vs near-term refresh (keep phases, retune upcoming days) */
+export type PlanBuildMode = "build" | "refresh";
+
 /** Empty goal used before the user saves anything */
 export const EMPTY_PLAN_GOAL: PlanGoal = {
   eventName: "",

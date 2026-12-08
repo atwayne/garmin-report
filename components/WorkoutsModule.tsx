@@ -14,10 +14,7 @@ import { TotalsSummary } from "@/components/TotalsSummary";
 import { ViewModeToggle } from "@/components/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
-import {
-  DEFAULT_HOME_MODULE,
-  type HomeModuleId,
-} from "@/lib/homeModule";
+import { type HomeModuleId } from "@/lib/homeModule";
 import {
   DEFAULT_VIEW_MODE,
   isViewModeId,
@@ -112,15 +109,13 @@ export function WorkoutsModule({
     if (viewMode !== DEFAULT_VIEW_MODE) {
       params.set("view", viewMode);
     }
-    // Keep the active module in the URL so Plan/Workouts survive refresh
-    if (homeModule !== DEFAULT_HOME_MODULE) {
-      params.set("module", homeModule);
-    }
+    // Always keep the active module in the URL so tab switches survive refresh
+    params.set("module", "workouts");
     appendAdvancedFilters(params, advancedFilters);
     return params.toString();
-  }, [from, to, viewMode, advancedFilters, homeModule]);
+  }, [from, to, viewMode, advancedFilters]);
 
-  // Only sync the address bar while Workouts is active (Health owns it otherwise)
+  // Only sync the address bar while Workouts is active (other modules own it otherwise)
   useEffect(() => {
     if (homeModule !== "workouts") return;
     router.replace(`/?${queryString}`, { scroll: false });
