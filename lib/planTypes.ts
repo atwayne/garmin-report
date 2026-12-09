@@ -77,6 +77,7 @@ export type PlanDayWorkout = {
   /** Structured workout text, e.g. 5*8min@4'00 w/3min Recovery */
   description: string;
   distanceKm: number | null;
+  /** Concise workout-specific purpose from the coach LLM; null when omitted */
   notes: string | null;
 };
 

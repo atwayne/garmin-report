@@ -820,11 +820,16 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
                       </div>
                       <div className="plan-days__title">{day.title}</div>
                       <div className="plan-days__description">{day.description}</div>
-                      <div className="plan-days__extra muted">
-                        {day.distanceKm != null ? `${day.distanceKm} km` : null}
-                        {day.distanceKm != null && day.notes ? " · " : null}
-                        {day.notes}
-                      </div>
+                      {/* Distance only — omit the row when unset so empty days stay clean */}
+                      {day.distanceKm != null ? (
+                        <div className="plan-days__extra muted">
+                          {day.distanceKm} km
+                        </div>
+                      ) : null}
+                      {/* Coach purpose for this workout; skip when the LLM left notes null */}
+                      {day.notes ? (
+                        <div className="plan-days__notes muted">{day.notes}</div>
+                      ) : null}
                     </li>
                   );
                 })}

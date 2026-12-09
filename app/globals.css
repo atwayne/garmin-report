@@ -500,10 +500,16 @@ select {
 .plan-phases__dates,
 .plan-phases__focus,
 .plan-days__description,
-.plan-days__extra {
+.plan-days__extra,
+.plan-days__notes {
   margin-top: 0.2rem;
   font-size: 0.9rem;
   line-height: 1.4;
+}
+
+/* Workout purpose from the plan LLM (optional; absent when notes is null) */
+.plan-days__notes {
+  font-style: italic;
 }
 
 .plan-days__when {

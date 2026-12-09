@@ -91,7 +91,8 @@ function buildJsonShapeInstructions(): string {
     '      "title": string,       // short label, e.g. Intervals',
     "      \"description\": string, // workout prescription, e.g. 5*8min@4'00 w/3min Recovery",
     '      "distanceKm": number | null,',
-    '      "notes": string | null',
+    // Purpose text shown under each upcoming workout in the UI
+    '      "notes": string | null  // concise workout-specific purpose (why this session), not a generic reuse',
     "    }",
     "  ]",
     "}",
@@ -114,6 +115,8 @@ function buildSystemPrompt(
     "- Stay near the preferred weekly mileage across the 7 days.",
     "- Use concise workout descriptions athletes can execute (pace as min'sec per km when relevant).",
     "- Rest days still appear in upcomingDays with type \"rest\" and a clear title/description.",
+    // Ask the model for a purpose line the UI can show under each workout
+    '- For each non-rest upcoming day, set notes to one concise sentence explaining the purpose of that specific workout (e.g. "Short, high-intensity intervals help build your aerobic power and may improve VO₂ max."). Tailor notes to the workout; do not reuse the same generic note. Rest days may use null notes.',
   ];
 
   // Standing principles from Workout preferences (or the built-in default)
