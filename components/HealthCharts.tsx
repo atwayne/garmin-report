@@ -5,6 +5,7 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  ComposedChart,
   Legend,
   Line,
   LineChart,
@@ -108,10 +109,11 @@ type HrvChartProps = {
   loading?: boolean;
 };
 
-/** Overnight HRV trend with weekly average reference */
+/** Overnight HRV trend with weekly average and balanced range band */
 export function HealthHrvChart({ rows, loading }: HrvChartProps) {
   const theme = useChartTheme();
 
+  // Map rows; balancedBand is a [low, high] tuple for Recharts ranged Area
   const data = useMemo(
     () =>
       rows.map((row) => ({
@@ -122,6 +124,10 @@ export function HealthHrvChart({ rows, loading }: HrvChartProps) {
         status: row.status,
         balancedLow: row.balancedLow,
         balancedUpper: row.balancedUpper,
+        balancedBand:
+          row.balancedLow != null && row.balancedUpper != null
+            ? ([row.balancedLow, row.balancedUpper] as [number, number])
+            : null,
       })),
     [rows],
   );
@@ -143,7 +149,7 @@ export function HealthHrvChart({ rows, loading }: HrvChartProps) {
             HRV
           </h3>
           <p className="health-chart__subtitle muted">
-            Last-night average with weekly trend
+            Last-night average with weekly trend and balanced band
           </p>
         </div>
         <p className="health-chart__latest">
@@ -167,7 +173,7 @@ export function HealthHrvChart({ rows, loading }: HrvChartProps) {
       {!loading && !empty ? (
         <div className="health-chart__plot">
           <ResponsiveContainer width="100%" height={240}>
-            <LineChart
+            <ComposedChart
               data={data}
               margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             >
@@ -204,6 +210,14 @@ export function HealthHrvChart({ rows, loading }: HrvChartProps) {
                   return point?.date ?? "";
                 }}
                 formatter={(value, name) => {
+                  // Ranged band tooltip shows upper/lower bounds
+                  if (name === "balancedBand" && Array.isArray(value)) {
+                    const [low, high] = value as [number, number];
+                    return [
+                      `${Math.round(low)}–${Math.round(high)} ms`,
+                      "Balanced band",
+                    ];
+                  }
                   const label =
                     name === "lastNightAvg" ? "Last night" : "Weekly avg";
                   return [formatHrvMs(Number(value)), label];
@@ -211,9 +225,26 @@ export function HealthHrvChart({ rows, loading }: HrvChartProps) {
               />
               <Legend
                 wrapperStyle={{ fontSize: 12, color: theme.textMuted }}
-                formatter={(value) =>
-                  value === "lastNightAvg" ? "Last night" : "Weekly avg"
-                }
+                formatter={(value) => {
+                  if (value === "balancedBand") return "Balanced band";
+                  if (value === "lastNightAvg") return "Last night";
+                  return "Weekly avg";
+                }}
+              />
+              {/* Light filled band drawn first so HRV lines sit above it */}
+              <Area
+                type="monotone"
+                dataKey="balancedBand"
+                name="balancedBand"
+                stroke={theme.accent}
+                strokeOpacity={0.35}
+                strokeWidth={1}
+                fill={theme.accentSoft}
+                fillOpacity={0.9}
+                connectNulls
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
               />
               <Line
                 type="monotone"
@@ -235,7 +266,7 @@ export function HealthHrvChart({ rows, loading }: HrvChartProps) {
                 activeDot={{ r: 4 }}
                 connectNulls
               />
-            </LineChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       ) : null}
