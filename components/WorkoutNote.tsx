@@ -1,0 +1,162 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type WorkoutNoteProps = {
+  activityId: number;
+};
+
+type NoteState =
+  | { status: "loading" }
+  | { status: "ready"; draft: string; saved: string }
+  | { status: "saving"; draft: string; saved: string }
+  | { status: "error"; message: string; draft: string; saved: string };
+
+/**
+ * Editable athlete note on the activity detail page.
+ * Persists to training_plan.db and feeds coach analysis prompts.
+ */
+export function WorkoutNote({ activityId }: WorkoutNoteProps) {
+  const [state, setState] = useState<NoteState>({ status: "loading" });
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setState({ status: "loading" });
+      setSaveError(null);
+
+      try {
+        const response = await fetch(`/api/activities/${activityId}/note`);
+        const data = (await response.json()) as {
+          note?: string | null;
+          error?: string;
+        };
+
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load workout note");
+        }
+
+        if (cancelled) return;
+
+        const note = data.note?.trim() ?? "";
+        setState({ status: "ready", draft: note, saved: note });
+      } catch (err) {
+        if (cancelled) return;
+        const message =
+          err instanceof Error ? err.message : "Failed to load workout note";
+        setState({ status: "error", message, draft: "", saved: "" });
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId]);
+
+  async function handleSave() {
+    if (state.status !== "ready" && state.status !== "error") return;
+
+    const draft = state.draft;
+    setSaveError(null);
+    setState({ status: "saving", draft, saved: state.saved });
+
+    try {
+      const response = await fetch(`/api/activities/${activityId}/note`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: draft }),
+      });
+      const data = (await response.json()) as {
+        note?: string | null;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to save workout note");
+      }
+
+      const saved = data.note?.trim() ?? "";
+      setState({ status: "ready", draft: saved, saved });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to save workout note";
+      setSaveError(message);
+      setState({
+        status: "ready",
+        draft,
+        saved: state.saved,
+      });
+    }
+  }
+
+  const draft =
+    state.status === "loading" ? "" : state.draft;
+  const saved =
+    state.status === "loading" ? "" : state.saved;
+  const dirty = draft !== saved;
+  const busy = state.status === "loading" || state.status === "saving";
+
+  return (
+    <section className="panel workout-note-panel">
+      <div className="splits-header">
+        <h3 className="splits-title">Workout note</h3>
+        <div className="workout-note__actions">
+          {dirty || state.status === "saving" ? (
+            <button
+              type="button"
+              className="btn btn--active"
+              onClick={() => void handleSave()}
+              disabled={busy}
+            >
+              {state.status === "saving" ? "Saving…" : "Save"}
+            </button>
+          ) : saved ? (
+            <span className="coach-panel__saved-badge">Saved</span>
+          ) : null}
+        </div>
+      </div>
+
+      {state.status === "loading" ? (
+        <p className="muted">Loading note…</p>
+      ) : null}
+
+      {state.status === "error" && !draft ? (
+        <p className="error">{state.message}</p>
+      ) : null}
+
+      {state.status !== "loading" ? (
+        <>
+          <label className="workout-note__label" htmlFor="workout-note-input">
+            How did this workout feel? Pain, fatigue, or other observations.
+          </label>
+          <textarea
+            id="workout-note-input"
+            className="workout-note__input"
+            rows={4}
+            placeholder="e.g. Legs heavy after yesterday's long run; mild tightness on the left calf…"
+            value={draft}
+            disabled={busy}
+            onChange={(event) =>
+              setState((prev) => {
+                if (prev.status === "loading") return prev;
+                return {
+                  status: prev.status === "saving" ? "saving" : "ready",
+                  draft: event.target.value,
+                  saved: prev.saved,
+                };
+              })
+            }
+          />
+          <p className="workout-note__hint muted">
+            Saved notes are included when you request coach analysis for this
+            workout or when recent workouts are attached as context.
+          </p>
+          {saveError ? <p className="error">{saveError}</p> : null}
+        </>
+      ) : null}
+    </section>
+  );
+}

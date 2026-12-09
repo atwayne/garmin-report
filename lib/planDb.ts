@@ -160,6 +160,13 @@ function migratePlanDb(db: Database.Database): void {
       notes TEXT,
       updated_at TEXT NOT NULL
     );
+
+    -- Athlete notes attached to individual Garmin activities (coach context)
+    CREATE TABLE IF NOT EXISTS activity_notes (
+      activity_id INTEGER PRIMARY KEY,
+      note TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Older DBs created before agent_instruction still need the column
@@ -590,4 +597,83 @@ export function listLlmLogs(limit = 200): LlmLogEntry[] {
     error: row.error,
     createdAt: row.created_at,
   }));
+}
+
+type ActivityNoteRow = {
+  activity_id: number;
+  note: string;
+  updated_at: string;
+};
+
+/** Saved athlete note for one activity, or null when none exists */
+export function getActivityNote(activityId: number): string | null {
+  const db = getPlanDb();
+  const row = db
+    .prepare(
+      `SELECT note FROM activity_notes WHERE activity_id = ?`,
+    )
+    .get(activityId) as Pick<ActivityNoteRow, "note"> | undefined;
+  const note = row?.note?.trim();
+  return note ? note : null;
+}
+
+/**
+ * Batch-load athlete notes for many activities (e.g. recent-workout prompts).
+ * Missing ids are omitted from the map.
+ */
+export function getActivityNotes(
+  activityIds: number[],
+): Map<number, string> {
+  const result = new Map<number, string>();
+  if (activityIds.length === 0) return result;
+
+  const db = getPlanDb();
+  const placeholders = activityIds.map(() => "?").join(", ");
+  const rows = db
+    .prepare(
+      `SELECT activity_id, note
+       FROM activity_notes
+       WHERE activity_id IN (${placeholders})`,
+    )
+    .all(...activityIds) as Array<Pick<ActivityNoteRow, "activity_id" | "note">>;
+
+  for (const row of rows) {
+    const note = row.note?.trim();
+    if (note) result.set(row.activity_id, note);
+  }
+  return result;
+}
+
+/**
+ * Upsert or clear an athlete note for one activity.
+ * Empty / whitespace-only notes delete the row so workouts without notes stay clean.
+ */
+export function setActivityNote(
+  activityId: number,
+  note: string,
+): { note: string | null; updatedAt: string | null } {
+  const db = getPlanDb();
+  const trimmed = note.trim();
+
+  if (!trimmed) {
+    db.prepare(`DELETE FROM activity_notes WHERE activity_id = ?`).run(
+      activityId,
+    );
+    return { note: null, updatedAt: null };
+  }
+
+  const updatedAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO activity_notes (activity_id, note, updated_at)
+     VALUES (@activityId, @note, @updatedAt)
+     ON CONFLICT(activity_id) DO UPDATE SET
+       note = excluded.note,
+       updated_at = excluded.updated_at`,
+  ).run({
+    activityId,
+    note: trimmed,
+    updatedAt,
+  });
+
+  return { note: trimmed, updatedAt };
 }

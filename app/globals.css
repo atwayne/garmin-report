@@ -1520,6 +1520,51 @@ select {
   margin-bottom: 1.25rem;
 }
 
+/* Athlete note on the activity detail page (feeds coach analysis) */
+.workout-note-panel .splits-header {
+  margin-bottom: 0.85rem;
+}
+
+.workout-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.workout-note__label {
+  display: block;
+  margin: 0 0 0.45rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.workout-note__input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+  min-height: 5.5rem;
+}
+
+.workout-note__input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.workout-note__hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
 /* DeepSeek coach write-up under the activity metrics */
 .coach-panel .splits-header {
   margin-bottom: 0.85rem;

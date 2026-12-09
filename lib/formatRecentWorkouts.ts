@@ -3,6 +3,7 @@ import {
   type ActivityLap,
 } from "@/lib/activities";
 import { getDb } from "@/lib/db";
+import { getActivityNotes } from "@/lib/planDb";
 import {
   isIntervalWorkIntensity,
   WORKOUT_DURATION_TYPES,
@@ -80,9 +81,19 @@ export function formatRecentWorkouts(
     return `No recorded running workouts between ${from} and ${to}.`;
   }
 
+  // Attach saved athlete notes so multi-workout coach/plan prompts keep feel context
+  const notesByActivity = getActivityNotes(
+    summaries.map((summary) => summary.activityId),
+  );
+
   return [
     `Recorded running workouts ${from} → ${to} (${summaries.length}):`,
-    ...summaries.map((summary) => summary.line),
+    ...summaries.map((summary) => {
+      const note = notesByActivity.get(summary.activityId);
+      if (!note) return summary.line;
+      // Keep the compact bullet, then a nested athlete-note line
+      return `${summary.line}\n  Athlete note: ${note}`;
+    }),
   ].join("\n");
 }
 

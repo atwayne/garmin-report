@@ -5,6 +5,7 @@ import {
   writeCoachAnalysis,
 } from "@/lib/coachStorage";
 import { analyseActivityWithDeepseek } from "@/lib/deepseekCoach";
+import { getActivityNote } from "@/lib/planDb";
 import {
   loadCoachAnalyseContext,
   localIsoDate,
@@ -115,16 +116,15 @@ export async function POST(request: NextRequest, context: RouteContext) {
         ? loadCoachAnalyseContext(options, anchorDate, activityId)
         : null;
 
-    const result = await analyseActivityWithDeepseek(
-      activity,
-      loaded
-        ? {
-            workoutsText: loaded.workoutsText,
-            healthText: loaded.healthText,
-            planText: loaded.planText,
-          }
-        : null,
-    );
+    // Always attach a saved athlete note when present (optional context flags do not gate it)
+    const athleteNote = getActivityNote(activityId);
+
+    const result = await analyseActivityWithDeepseek(activity, {
+      workoutsText: loaded?.workoutsText ?? null,
+      healthText: loaded?.healthText ?? null,
+      planText: loaded?.planText ?? null,
+      athleteNote,
+    });
     return NextResponse.json(result);
   } catch (error) {
     const message =

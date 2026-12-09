@@ -28,6 +28,8 @@ export type CoachAnalyseExtraContext = {
   workoutsText?: string | null;
   healthText?: string | null;
   planText?: string | null;
+  /** Athlete note saved on this workout (feelings, pain, observations) */
+  athleteNote?: string | null;
 };
 
 /** Prefer stored FIT pace; fall back to distance/duration */
@@ -42,7 +44,10 @@ function getLapPace(lap: ActivityLap): number | null {
 }
 
 /** Compact human-readable workout metrics for the coach prompt */
-export function buildWorkoutMetricsPrompt(activity: ActivityDetail): string {
+export function buildWorkoutMetricsPrompt(
+  activity: ActivityDetail,
+  athleteNote?: string | null,
+): string {
   const summaryLines = [
     `Activity: ${activity.activityName ?? "Untitled run"}`,
     `Date: ${formatDate(activity.calendarDate)}`,
@@ -119,6 +124,11 @@ export function buildWorkoutMetricsPrompt(activity: ActivityDetail): string {
         }),
       ];
 
+  // Athlete observations when saved on the detail page
+  const noteLines = athleteNote?.trim()
+    ? ["", "Athlete note:", athleteNote.trim()]
+    : [];
+
   return [
     "Summary metrics:",
     ...summaryLines,
@@ -128,6 +138,7 @@ export function buildWorkoutMetricsPrompt(activity: ActivityDetail): string {
     "",
     "Plan vs actual:",
     ...planLines,
+    ...noteLines,
   ].join("\n");
 }
 
@@ -162,12 +173,16 @@ export async function analyseActivityWithDeepseek(
     throw new Error("DEEPSEEK_API_KEY is not configured");
   }
 
-  const metricsPrompt = buildWorkoutMetricsPrompt(activity);
+  const metricsPrompt = buildWorkoutMetricsPrompt(
+    activity,
+    context?.athleteNote,
+  );
   const extraPrompt = buildExtraContextPrompt(context);
   const systemPrompt = [
     "You are an experienced running coach.",
     "Review the workout metrics and give concise, actionable feedback.",
     "Cover overall effort, pacing, heart-rate response, and plan adherence when relevant.",
+    "When an athlete note is provided, treat it as first-hand context on feel, pain, or fatigue.",
     "When recent workouts, sleep/HRV, or today's plan are provided, use them for context on freshness and intent.",
     "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
     "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
