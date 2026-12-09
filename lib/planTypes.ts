@@ -22,12 +22,21 @@ export const WEEKDAY_LABELS: Record<Weekday, string> = {
   sunday: "Sunday",
 };
 
-/** Race / event goal for the overall training plan */
+/** Race / event goal for the overall training plan (linked Events module row) */
 export type PlanGoal = {
+  /** Selected race event id; null when no target event is linked yet */
+  eventId: number | null;
   eventName: string;
   /** ISO date YYYY-MM-DD */
   eventDate: string;
-  /** Target finish time as H:MM:SS or HH:MM:SS */
+  /** Race distance in km from the linked event; null when unset */
+  distanceKm: number | null;
+  /**
+   * "time" = chase a finish time; "finish" = complete without a time goal.
+   * Null when no event is linked.
+   */
+  goalType: "time" | "finish" | null;
+  /** Target finish time as H:MM:SS; empty when finish-only or unset */
   targetTime: string;
 };
 
@@ -151,8 +160,11 @@ export type PlanBuildMode = "build" | "refresh";
 
 /** Empty goal used before the user saves anything */
 export const EMPTY_PLAN_GOAL: PlanGoal = {
+  eventId: null,
   eventName: "",
   eventDate: "",
+  distanceKm: null,
+  goalType: null,
   targetTime: "",
 };
 
@@ -179,13 +191,22 @@ export function isWeekday(value: string): value is Weekday {
   return (WEEKDAYS as readonly string[]).includes(value);
 }
 
-/** True when the race goal fields are filled enough to build a plan */
+/** True when a linked race event is selected and usable for plan builds */
 export function isPlanGoalReady(goal: PlanGoal): boolean {
-  return (
-    goal.eventName.trim().length > 0 &&
-    /^\d{4}-\d{2}-\d{2}$/.test(goal.eventDate.trim()) &&
-    isValidTargetTime(goal.targetTime)
-  );
+  if (goal.eventId == null) return false;
+  if (goal.eventName.trim().length === 0) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(goal.eventDate.trim())) return false;
+  if (
+    goal.distanceKm == null ||
+    !(goal.distanceKm > 0) ||
+    !Number.isFinite(goal.distanceKm)
+  ) {
+    return false;
+  }
+  // Finish-only races do not require a target clock time
+  if (goal.goalType === "finish") return true;
+  if (goal.goalType === "time") return isValidTargetTime(goal.targetTime);
+  return false;
 }
 
 /** Accept H:MM:SS or HH:MM:SS finish times */

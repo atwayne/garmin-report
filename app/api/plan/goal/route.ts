@@ -1,38 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { savePlanGoal } from "@/lib/planDb";
-import {
-  isPlanGoalReady,
-  type PlanGoal,
-} from "@/lib/planTypes";
+import { savePlanGoalFromEventId } from "@/lib/planDb";
+import { isPlanGoalReady } from "@/lib/planTypes";
 
 /**
  * PUT /api/plan/goal
- * Saves the fixed race goal line (event name, date, target time).
+ * Links the training plan to an existing Events module race (by eventId).
  */
 export async function PUT(request: NextRequest) {
   try {
-    const body = (await request.json()) as Partial<PlanGoal>;
-    const goal: PlanGoal = {
-      eventName: typeof body.eventName === "string" ? body.eventName : "",
-      eventDate: typeof body.eventDate === "string" ? body.eventDate : "",
-      targetTime: typeof body.targetTime === "string" ? body.targetTime : "",
-    };
+    const body = (await request.json()) as { eventId?: unknown };
+    const eventId =
+      typeof body.eventId === "number" && Number.isInteger(body.eventId)
+        ? body.eventId
+        : Number.NaN;
 
-    if (!isPlanGoalReady(goal)) {
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return NextResponse.json(
+        { error: "Goal requires a valid eventId from the Events module" },
+        { status: 400 },
+      );
+    }
+
+    const saved = savePlanGoalFromEventId(eventId);
+    if (!isPlanGoalReady(saved.goal)) {
       return NextResponse.json(
         {
           error:
-            "Goal needs an event name, YYYY-MM-DD date, and H:MM:SS target time",
+            "Linked event is incomplete — set distance and a finish goal on the event first",
         },
         { status: 400 },
       );
     }
 
-    const saved = savePlanGoal(goal);
     return NextResponse.json(saved);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to save plan goal";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const status = message === "Event not found" ? 404 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }

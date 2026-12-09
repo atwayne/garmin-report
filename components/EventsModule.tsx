@@ -1,0 +1,505 @@
+"use client";
+
+import { useEffect, useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  DISTANCE_PRESETS,
+  EMPTY_RACE_EVENT_INPUT,
+  formatEventDistanceKm,
+  isRaceEventInputReady,
+  type EventGoalType,
+  type RaceEvent,
+  type RaceEventInput,
+} from "@/lib/eventTypes";
+import type { HomeModuleId } from "@/lib/homeModule";
+
+type EventsModuleProps = {
+  /** Active home module — used to gate URL sync */
+  homeModule: HomeModuleId;
+};
+
+/** GET /api/events payload */
+type EventsApiResponse = {
+  events?: RaceEvent[];
+  error?: string;
+};
+
+/** Normalize HTML time (HH:MM or HH:MM:SS) into H:MM:SS for storage */
+function normalizeTargetTime(value: string): string {
+  const trimmed = value.trim();
+  if (/^\d{1,2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+  return trimmed;
+}
+
+/** Convert stored H:MM:SS into HH:MM:SS for <input type="time" step="1"> */
+function toTimeInputValue(value: string | null | undefined): string {
+  const trimmed = (value ?? "").trim();
+  const match = trimmed.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (!match) return trimmed;
+  return `${match[1].padStart(2, "0")}:${match[2]}:${match[3]}`;
+}
+
+/** Build a ready-to-save payload from draft form state */
+function toSavePayload(draft: RaceEventInput): RaceEventInput {
+  const goalType = draft.goalType;
+  return {
+    name: draft.name.trim(),
+    eventDate: draft.eventDate.trim(),
+    distanceKm: draft.distanceKm,
+    goalType,
+    targetTime:
+      goalType === "time"
+        ? normalizeTargetTime(draft.targetTime ?? "")
+        : null,
+  };
+}
+
+/**
+ * Events module: create and manage upcoming races used by the Plan module.
+ * Plan-target events lock date/distance and block deletion.
+ */
+export function EventsModule({ homeModule }: EventsModuleProps) {
+  const router = useRouter();
+  const formTitleId = useId();
+
+  const [events, setEvents] = useState<RaceEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"idle" | "saving" | "deleting">("idle");
+
+  /** null = creating; number = editing that event id */
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [draft, setDraft] = useState<RaceEventInput>({
+    ...EMPTY_RACE_EVENT_INPUT,
+  });
+  /** Which distance preset chip is selected; "custom" when typing freely */
+  const [distanceMode, setDistanceMode] = useState<string>("marathon");
+
+  // Keep module=events in the address bar while Events is the active tab
+  useEffect(() => {
+    if (homeModule !== "events") return;
+    router.replace("/?module=events", { scroll: false });
+  }, [homeModule, router]);
+
+  /** Fetch the full event list from SQLite (used on mount and after saves) */
+  async function refreshEvents() {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/events");
+      const data = (await response.json()) as EventsApiResponse;
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to load events");
+      }
+      setEvents(data.events ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load events");
+      setEvents([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Load events once on mount (async work lives inside the effect)
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadEvents() {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await fetch("/api/events");
+        const data = (await response.json()) as EventsApiResponse;
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load events");
+        }
+        if (cancelled) return;
+        setEvents(data.events ?? []);
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load events");
+        setEvents([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void loadEvents();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Open the form for a new race */
+  function startCreate() {
+    setEditingId(null);
+    setDraft({ ...EMPTY_RACE_EVENT_INPUT });
+    setDistanceMode("marathon");
+    setFormOpen(true);
+    setError(null);
+  }
+
+  /** Open the form populated from an existing event */
+  function startEdit(event: RaceEvent) {
+    setEditingId(event.id);
+    setDraft({
+      name: event.name,
+      eventDate: event.eventDate,
+      distanceKm: event.distanceKm,
+      goalType: event.goalType,
+      targetTime: event.targetTime ?? "",
+    });
+    // Match a preset chip when the stored km lines up
+    const preset = DISTANCE_PRESETS.find(
+      (entry) => Math.abs(entry.km - event.distanceKm) < 0.001,
+    );
+    setDistanceMode(preset?.id ?? "custom");
+    setFormOpen(true);
+    setError(null);
+  }
+
+  function cancelForm() {
+    setFormOpen(false);
+    setEditingId(null);
+    setDraft({ ...EMPTY_RACE_EVENT_INPUT });
+  }
+
+  /** Apply a distance preset chip or switch to custom input */
+  function selectDistancePreset(presetId: string, km: number) {
+    setDistanceMode(presetId);
+    setDraft((prev) => ({ ...prev, distanceKm: km }));
+  }
+
+  async function handleSave() {
+    const payload = toSavePayload(draft);
+    if (!isRaceEventInputReady(payload)) return;
+
+    setBusy("saving");
+    setError(null);
+    try {
+      const isEdit = editingId != null;
+      const response = await fetch(
+        isEdit ? `/api/events/${editingId}` : "/api/events",
+        {
+          method: isEdit ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      const data = (await response.json()) as {
+        event?: RaceEvent;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to save event");
+      }
+      cancelForm();
+      await refreshEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save event");
+    } finally {
+      setBusy("idle");
+    }
+  }
+
+  async function handleDelete(event: RaceEvent) {
+    if (event.isPlanTarget) return;
+    const confirmed = window.confirm(
+      `Delete “${event.name}” on ${event.eventDate}? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setBusy("deleting");
+    setError(null);
+    try {
+      const response = await fetch(`/api/events/${event.id}`, {
+        method: "DELETE",
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to delete event");
+      }
+      // Close the form if we were editing the deleted row
+      if (editingId === event.id) cancelForm();
+      await refreshEvents();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete event");
+    } finally {
+      setBusy("idle");
+    }
+  }
+
+  const editingEvent =
+    editingId != null ? events.find((event) => event.id === editingId) : null;
+  const locksPlanTarget = editingEvent?.isPlanTarget === true;
+  const savePayload = toSavePayload(draft);
+  const draftReady = isRaceEventInputReady(savePayload);
+
+  if (loading) {
+    return (
+      <section
+        className="panel events-module"
+        aria-labelledby="home-module-tab-events"
+      >
+        <p className="muted">Loading events…</p>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className="panel events-module"
+      aria-labelledby="home-module-tab-events"
+    >
+      <div className="events-module__header">
+        <div>
+          <h2 className="events-module__title">Events</h2>
+          <p className="events-module__copy muted">
+            Track upcoming races and use them as the target when building a
+            training plan.
+          </p>
+        </div>
+        {!formOpen ? (
+          <button
+            type="button"
+            className="btn btn--active"
+            onClick={startCreate}
+            disabled={busy !== "idle"}
+          >
+            Add event
+          </button>
+        ) : null}
+      </div>
+
+      {error ? <p className="error events-module__error">{error}</p> : null}
+
+      {formOpen ? (
+        <div className="events-form" role="form" aria-labelledby={formTitleId}>
+          <h3 id={formTitleId} className="events-form__title">
+            {editingId != null ? "Edit event" : "New event"}
+          </h3>
+          {locksPlanTarget ? (
+            <p className="events-form__lock muted">
+              This event is the plan target — date and distance are locked. You
+              can still update the name and target time.
+            </p>
+          ) : null}
+
+          <label className="events-form__field">
+            <span className="events-form__label">Name</span>
+            <input
+              className="events-form__input"
+              type="text"
+              placeholder="Wuxi Marathon"
+              value={draft.name}
+              onChange={(event) =>
+                setDraft((prev) => ({ ...prev, name: event.target.value }))
+              }
+            />
+          </label>
+
+          <label className="events-form__field">
+            <span className="events-form__label">Date</span>
+            <input
+              className="events-form__input events-form__input--date"
+              type="date"
+              value={draft.eventDate}
+              disabled={locksPlanTarget}
+              onChange={(event) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  eventDate: event.target.value,
+                }))
+              }
+            />
+          </label>
+
+          <div className="events-form__field">
+            <span className="events-form__label">Distance</span>
+            <div className="events-form__presets" role="group" aria-label="Distance presets">
+              {DISTANCE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={
+                    distanceMode === preset.id
+                      ? "events-form__preset events-form__preset--active"
+                      : "events-form__preset"
+                  }
+                  disabled={locksPlanTarget}
+                  onClick={() => selectDistancePreset(preset.id, preset.km)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={
+                  distanceMode === "custom"
+                    ? "events-form__preset events-form__preset--active"
+                    : "events-form__preset"
+                }
+                disabled={locksPlanTarget}
+                onClick={() => setDistanceMode("custom")}
+              >
+                Custom
+              </button>
+            </div>
+            {distanceMode === "custom" ? (
+              <label className="events-form__custom-distance">
+                <span className="events-form__label">Custom (km)</span>
+                <input
+                  className="events-form__input events-form__input--distance"
+                  type="number"
+                  min={0.1}
+                  step={0.1}
+                  placeholder="km"
+                  disabled={locksPlanTarget}
+                  value={Number.isFinite(draft.distanceKm) ? draft.distanceKm : ""}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setDraft((prev) => ({
+                      ...prev,
+                      distanceKm: Number.isFinite(value) ? value : Number.NaN,
+                    }));
+                  }}
+                />
+              </label>
+            ) : (
+              <p className="events-form__distance-readout muted">
+                {formatEventDistanceKm(draft.distanceKm)}
+                {DISTANCE_PRESETS.some(
+                  (preset) => Math.abs(preset.km - draft.distanceKm) < 0.001,
+                )
+                  ? ` · ${draft.distanceKm} km`
+                  : ""}
+              </p>
+            )}
+          </div>
+
+          <fieldset className="events-form__fieldset">
+            <legend className="events-form__label">Goal</legend>
+            <label className="events-form__radio">
+              <input
+                type="radio"
+                name="event-goal-type"
+                checked={draft.goalType === "time"}
+                onChange={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    goalType: "time" satisfies EventGoalType,
+                    targetTime: prev.targetTime || "",
+                  }))
+                }
+              />
+              <span>Finish with a target time</span>
+            </label>
+            {draft.goalType === "time" ? (
+              <label className="events-form__field events-form__field--indent">
+                <span className="events-form__label">Target time</span>
+                <input
+                  className="events-form__input events-form__input--time"
+                  type="time"
+                  step={1}
+                  value={toTimeInputValue(draft.targetTime)}
+                  onChange={(event) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      targetTime: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+            ) : null}
+            <label className="events-form__radio">
+              <input
+                type="radio"
+                name="event-goal-type"
+                checked={draft.goalType === "finish"}
+                onChange={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    goalType: "finish",
+                    targetTime: null,
+                  }))
+                }
+              />
+              <span>Finish (no target time)</span>
+            </label>
+          </fieldset>
+
+          <div className="events-form__actions">
+            <button
+              type="button"
+              className="btn btn--active"
+              disabled={busy !== "idle" || !draftReady}
+              onClick={() => void handleSave()}
+            >
+              {busy === "saving" ? "Saving…" : "Save event"}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy !== "idle"}
+              onClick={cancelForm}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {events.length === 0 && !formOpen ? (
+        <p className="events-module__empty muted">
+          No events yet. Add a race to use it as your training plan target.
+        </p>
+      ) : (
+        <ul className="events-list">
+          {events.map((event) => (
+            <li key={event.id} className="events-list__item">
+              <div className="events-list__body">
+                <div className="events-list__title-row">
+                  <h3 className="events-list__name">{event.name}</h3>
+                  {event.isPlanTarget ? (
+                    <span className="events-list__badge">Plan target</span>
+                  ) : null}
+                </div>
+                <p className="events-list__meta muted">
+                  {event.eventDate} · {formatEventDistanceKm(event.distanceKm)}
+                  {" · "}
+                  {event.goalType === "time" && event.targetTime
+                    ? `target ${event.targetTime}`
+                    : "finish"}
+                </p>
+              </div>
+              <div className="events-list__actions">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy !== "idle"}
+                  onClick={() => startEdit(event)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy !== "idle" || event.isPlanTarget}
+                  title={
+                    event.isPlanTarget
+                      ? "Unlink this event from the plan before deleting"
+                      : "Delete event"
+                  }
+                  onClick={() => void handleDelete(event)}
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

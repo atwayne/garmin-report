@@ -28,6 +28,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - Date range filter with **Today**, **This month**, and **This year** quick actions
 - Aggregated running totals (distance, duration, pace, HR, calories, elevation)
 - Activity list linking to detail pages (metrics + FIT laps)
+- **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
 
 Running activity types included: `running`, `track_running`, `trail_running`.
@@ -46,3 +47,5 @@ Running activity types included: `running`, `track_running`, `trail_running`.
 - `GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD` — list + totals
 - `GET /api/activities/[id]` — activity detail + FIT laps (+ plan vs actual when linked)
 - `GET /api/plan/days?from=YYYY-MM-DD&to=YYYY-MM-DD` — historical day prescriptions (date-keyed; survives the rolling 7-day window)
+- `GET/POST /api/events` — list / create race events
+- `GET/PUT/DELETE /api/events/[id]` — read / update / delete a race event (plan target locks date, distance, and delete)

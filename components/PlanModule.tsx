@@ -2,6 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  formatEventDistanceKm,
+  formatEventSummary,
+  type RaceEvent,
+} from "@/lib/eventTypes";
 import { toLocalDateString } from "@/lib/format";
 import type { RecentWorkoutSummary } from "@/lib/formatRecentWorkouts";
 import type { HomeModuleId } from "@/lib/homeModule";
@@ -106,21 +111,6 @@ function formatSavedAt(savedAt: string): string {
   return date.toLocaleString();
 }
 
-/** Normalize HTML time (HH:MM or HH:MM:SS) into H:MM:SS for storage */
-function normalizeTargetTime(value: string): string {
-  const trimmed = value.trim();
-  if (/^\d{1,2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
-  return trimmed;
-}
-
-/** Convert stored H:MM:SS into HH:MM:SS for <input type="time" step="1"> */
-function toTimeInputValue(value: string): string {
-  const trimmed = value.trim();
-  const match = trimmed.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
-  if (!match) return trimmed;
-  return `${match[1].padStart(2, "0")}:${match[2]}:${match[3]}`;
-}
-
 /** Toggle a weekday in the training-days checklist */
 function toggleTrainingDay(
   days: Weekday[],
@@ -154,7 +144,11 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   const [messages, setMessages] = useState<PlanMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [editingGoal, setEditingGoal] = useState(false);
-  const [draftGoal, setDraftGoal] = useState<PlanGoal>({ ...EMPTY_PLAN_GOAL });
+  /** Event id chosen in the goal picker (from the Events module) */
+  const [draftEventId, setDraftEventId] = useState<number | null>(null);
+  /** Race calendar for the plan-goal selector */
+  const [events, setEvents] = useState<RaceEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draftPrefs, setDraftPrefs] = useState<PlanPreferences>({
     ...EMPTY_PLAN_PREFERENCES,
@@ -239,10 +233,10 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
         }
         if (cancelled) return;
         applyApiState(data, { markPersisted: data.plan != null });
-        // Open goal editor when nothing is saved yet so the form is obvious
+        // Open goal editor when nothing is linked yet so the picker is obvious
         if (!isPlanGoalReady(data.goal)) {
           setEditingGoal(true);
-          setDraftGoal(data.goal);
+          setDraftEventId(data.goal.eventId);
         }
       } catch (err) {
         if (cancelled) return;
@@ -257,6 +251,40 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       cancelled = true;
     };
   }, []);
+
+  // Refresh the Events list whenever the goal picker opens
+  useEffect(() => {
+    if (!editingGoal) return;
+    let cancelled = false;
+
+    async function loadEvents() {
+      setEventsLoading(true);
+      try {
+        const response = await fetch("/api/events");
+        const data = (await response.json()) as {
+          events?: RaceEvent[];
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load events");
+        }
+        if (cancelled) return;
+        setEvents(data.events ?? []);
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : "Failed to load events",
+        );
+      } finally {
+        if (!cancelled) setEventsLoading(false);
+      }
+    }
+
+    void loadEvents();
+    return () => {
+      cancelled = true;
+    };
+  }, [editingGoal]);
 
   // Load last-three-days completed runs for the completed activities section
   useEffect(() => {
@@ -324,18 +352,14 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   }, [settingsOpen]);
 
   async function handleSaveGoal() {
+    if (draftEventId == null) return;
     setBusy("saving-goal");
     setError(null);
     try {
-      const payload: PlanGoal = {
-        eventName: draftGoal.eventName.trim(),
-        eventDate: draftGoal.eventDate.trim(),
-        targetTime: normalizeTargetTime(draftGoal.targetTime),
-      };
       const response = await fetch("/api/plan/goal", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ eventId: draftEventId }),
       });
       const data = (await response.json()) as PlanApiState;
       if (!response.ok) {
@@ -491,7 +515,7 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   }
 
   function startEditGoal() {
-    setDraftGoal({ ...goal });
+    setDraftEventId(goal.eventId);
     setEditingGoal(true);
   }
 
@@ -500,13 +524,14 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   const refreshing = busy === "refreshing";
   const planBusy = building || refreshing;
   const prefsDraftReady = isPlanPreferencesReady(draftPrefs);
-  const goalDraftReady = isPlanGoalReady({
-    ...draftGoal,
-    targetTime: normalizeTargetTime(draftGoal.targetTime),
-  });
+  const goalDraftReady = draftEventId != null;
   // Local today so the phase list can highlight the active window
   const today = toLocalDateString(new Date());
   const completedGroups = groupCompletedByDate(completedActivities);
+  const selectedDraftEvent =
+    draftEventId != null
+      ? events.find((event) => event.id === draftEventId)
+      : null;
 
   if (loading) {
     return (
@@ -528,8 +553,8 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
         <div>
           <h2 className="plan-module__title">Plan</h2>
           <p className="plan-module__copy muted">
-            Set a race goal and preferences, then build a structured coach plan
-            you can refine with feedback.
+            Pick a race from Events, set preferences, then build a structured
+            coach plan you can refine with feedback.
           </p>
         </div>
         <button
@@ -562,51 +587,48 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
         </button>
       </div>
 
-      {/* Fixed goal line: Training for XXXX on XXXX, target XXX */}
+      {/* Linked race goal: select an event from the Events module */}
       <div className="plan-goal">
         {editingGoal ? (
-          <div className="plan-goal__edit">
-            <span className="plan-goal__prefix">Training for</span>
-            <input
-              className="plan-goal__input plan-goal__input--name"
-              type="text"
-              placeholder="Wuxi marathon"
-              value={draftGoal.eventName}
-              onChange={(event) =>
-                setDraftGoal((prev) => ({
-                  ...prev,
-                  eventName: event.target.value,
-                }))
-              }
-              aria-label="Race or event name"
-            />
-            <span className="plan-goal__prefix">on</span>
-            <input
-              className="plan-goal__input plan-goal__input--date"
-              type="date"
-              value={draftGoal.eventDate}
-              onChange={(event) =>
-                setDraftGoal((prev) => ({
-                  ...prev,
-                  eventDate: event.target.value,
-                }))
-              }
-              aria-label="Race date"
-            />
-            <span className="plan-goal__prefix">target</span>
-            <input
-              className="plan-goal__input plan-goal__input--time"
-              type="time"
-              step={1}
-              value={toTimeInputValue(draftGoal.targetTime)}
-              onChange={(event) =>
-                setDraftGoal((prev) => ({
-                  ...prev,
-                  targetTime: event.target.value,
-                }))
-              }
-              aria-label="Target finish time"
-            />
+          <div className="plan-goal__edit plan-goal__edit--select">
+            <label className="plan-goal__select-label">
+              <span className="plan-goal__prefix">Training for</span>
+              <select
+                className="plan-goal__input plan-goal__input--select"
+                value={draftEventId ?? ""}
+                disabled={eventsLoading || busy !== "idle"}
+                aria-label="Target race event"
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDraftEventId(value ? Number(value) : null);
+                }}
+              >
+                <option value="">
+                  {eventsLoading
+                    ? "Loading events…"
+                    : events.length === 0
+                      ? "No events yet — add one in Events"
+                      : "Select a race event…"}
+                </option>
+                {events.map((event) => (
+                  <option key={event.id} value={event.id}>
+                    {formatEventSummary(event)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selectedDraftEvent ? (
+              <p className="plan-goal__preview muted">
+                {selectedDraftEvent.eventDate}
+                {" · "}
+                {formatEventDistanceKm(selectedDraftEvent.distanceKm)}
+                {" · "}
+                {selectedDraftEvent.goalType === "time" &&
+                selectedDraftEvent.targetTime
+                  ? `target ${selectedDraftEvent.targetTime}`
+                  : "finish"}
+              </p>
+            ) : null}
             <div className="plan-goal__actions">
               <button
                 type="button"
@@ -627,13 +649,33 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
                 </button>
               ) : null}
             </div>
+            {events.length === 0 && !eventsLoading ? (
+              <p className="plan-goal__hint muted">
+                Create a race in the Events tab, then select it here as your
+                plan target.
+              </p>
+            ) : null}
           </div>
         ) : (
           <div className="plan-goal__view">
             <p className="plan-goal__line">
-              Training for <strong>{goal.eventName}</strong> on{" "}
-              <strong>{goal.eventDate}</strong>, target{" "}
-              <strong>{goal.targetTime}</strong>
+              Training for <strong>{goal.eventName}</strong>
+              {goal.distanceKm != null ? (
+                <>
+                  {" "}
+                  <strong>({formatEventDistanceKm(goal.distanceKm)})</strong>
+                </>
+              ) : null}{" "}
+              on <strong>{goal.eventDate}</strong>
+              {goal.goalType === "finish" || !goal.targetTime.trim() ? (
+                <>
+                  , goal <strong>finish</strong>
+                </>
+              ) : (
+                <>
+                  , target <strong>{goal.targetTime}</strong>
+                </>
+              )}
             </p>
             <button
               type="button"
@@ -641,7 +683,7 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
               onClick={startEditGoal}
               disabled={busy !== "idle"}
             >
-              Edit
+              Change event
             </button>
           </div>
         )}
@@ -881,7 +923,7 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
         <p className="muted plan-module__empty">
           {readyToBuild
             ? "Goal and preferences are ready — build a plan when you are set."
-            : "Save your race goal and open settings to choose training days, long-run day, and weekly mileage."}
+            : "Link a race from Events and open settings to choose training days, long-run day, and weekly mileage."}
         </p>
       )}
 

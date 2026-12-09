@@ -3,6 +3,7 @@ import {
   buildTrainingPlanWithDeepseek,
   parseStructuredTrainingPlan,
 } from "@/lib/deepseekPlan";
+import { listRaceEvents } from "@/lib/eventDb";
 import {
   appendPlanMessage,
   readSavedTrainingPlan,
@@ -108,6 +109,9 @@ export async function POST(request: NextRequest) {
         ? loadPlanRefreshContext(refreshOptions)
         : null;
 
+    // Include the Events module calendar so the coach can schedule around races
+    const events = listRaceEvents();
+
     // Only send this request's note to the model — stored plan_messages are UI history
     const result = await buildTrainingPlanWithDeepseek({
       goal: saved.goal,
@@ -116,6 +120,7 @@ export async function POST(request: NextRequest) {
       existingPlan,
       messages: [],
       mode,
+      events,
       context: refreshContext
         ? {
             workoutsText: refreshContext.workoutsText,

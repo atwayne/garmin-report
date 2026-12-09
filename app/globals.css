@@ -347,6 +347,240 @@ select {
   gap: 0.45rem;
 }
 
+.plan-goal__edit--select {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.plan-goal__select-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.65rem;
+}
+
+.plan-goal__input--select {
+  min-width: 16rem;
+  flex: 1 1 16rem;
+}
+
+.plan-goal__preview,
+.plan-goal__hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Events module: race calendar for plan targets */
+.events-module__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.events-module__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+.events-module__copy {
+  margin: 0;
+  max-width: 48rem;
+}
+
+.events-module__error {
+  margin: 0 0 0.85rem;
+}
+
+.events-module__empty {
+  margin: 0;
+}
+
+.events-form {
+  margin-bottom: 1.15rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.events-form__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.events-form__lock {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.events-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.events-form__field--indent {
+  margin-left: 1.5rem;
+}
+
+.events-form__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.events-form__input {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  max-width: 24rem;
+}
+
+.events-form__input--date,
+.events-form__input--time,
+.events-form__input--distance {
+  font-variant-numeric: tabular-nums;
+  max-width: 12rem;
+}
+
+.events-form__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.events-form__preset {
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.events-form__preset:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.events-form__preset--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  font-weight: 600;
+}
+
+.events-form__preset:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.events-form__custom-distance {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.events-form__distance-readout {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.events-form__fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.events-form__radio {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.events-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.events-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.events-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.events-list__body {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.events-list__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  margin-bottom: 0.2rem;
+}
+
+.events-list__name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.events-list__badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+}
+
+.events-list__meta {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.events-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 /* Structured plan output */
 .plan-result {
   display: flex;

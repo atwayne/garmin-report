@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { EventsModule } from "@/components/EventsModule";
 import {
   HealthModule,
   getDefaultHealthRange,
@@ -129,6 +130,16 @@ function HomePageContent() {
         hidden={activeModule !== "plan"}
       >
         <PlanModule homeModule={activeModule} />
+      </div>
+
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id="home-module-panel-events"
+        aria-labelledby="home-module-tab-events"
+        hidden={activeModule !== "events"}
+      >
+        <EventsModule homeModule={activeModule} />
       </div>
     </main>
   );

@@ -95,6 +95,89 @@ function ensurePlanStateColumn(
 }
 
 /**
+ * One-time: promote a legacy freeform plan goal into an Events row and link it.
+ * Keeps existing athletes from losing their race goal after the Events refactor.
+ */
+function seedLegacyPlanGoalAsEvent(db: Database.Database): void {
+  const row = db
+    .prepare(
+      `SELECT event_id, event_name, event_date, target_time,
+              event_distance_km, event_goal_type
+       FROM plan_state WHERE id = 1`,
+    )
+    .get() as
+    | {
+        event_id: number | null;
+        event_name: string;
+        event_date: string;
+        target_time: string;
+        event_distance_km: number | null;
+        event_goal_type: string | null;
+      }
+    | undefined;
+
+  if (!row) return;
+  // Already linked to an Events module row
+  if (row.event_id != null) return;
+
+  const name = row.event_name?.trim() ?? "";
+  const eventDate = row.event_date?.trim() ?? "";
+  if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) return;
+
+  const targetTime = row.target_time?.trim() ?? "";
+  const hasTime = /^\d{1,2}:\d{2}:\d{2}$/.test(targetTime);
+  const goalType =
+    row.event_goal_type === "finish" || row.event_goal_type === "time"
+      ? row.event_goal_type
+      : hasTime
+        ? "time"
+        : "finish";
+  // Legacy goals had no distance; default to marathon so the linked event is usable
+  const distanceKm =
+    row.event_distance_km != null && row.event_distance_km > 0
+      ? row.event_distance_km
+      : 42.195;
+  const now = new Date().toISOString();
+
+  const insert = db
+    .prepare(
+      `INSERT INTO events (
+         name, event_date, distance_km, goal_type, target_time,
+         created_at, updated_at
+       ) VALUES (
+         @name, @eventDate, @distanceKm, @goalType, @targetTime,
+         @createdAt, @updatedAt
+       )`,
+    )
+    .run({
+      name,
+      eventDate,
+      distanceKm,
+      goalType,
+      targetTime: goalType === "time" ? targetTime : null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+  const eventId = Number(insert.lastInsertRowid);
+  db.prepare(
+    `UPDATE plan_state
+     SET event_id = @eventId,
+         event_distance_km = @distanceKm,
+         event_goal_type = @goalType,
+         target_time = @targetTime,
+         updated_at = @updatedAt
+     WHERE id = 1`,
+  ).run({
+    eventId,
+    distanceKm,
+    goalType,
+    targetTime: goalType === "time" ? targetTime : "",
+    updatedAt: now,
+  });
+}
+
+/**
  * One-time backfill: copy upcomingDays from plan_json into plan_days when
  * the date-keyed table is empty so existing prescriptions are not lost.
  */
@@ -167,10 +250,26 @@ function migratePlanDb(db: Database.Database): void {
       note TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    -- Race events managed in the Events module (plan goal links via event_id)
+    CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      event_date TEXT NOT NULL,
+      distance_km REAL NOT NULL,
+      goal_type TEXT NOT NULL CHECK (goal_type IN ('time', 'finish')),
+      target_time TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Older DBs created before agent_instruction still need the column
   ensurePlanStateColumn(db, "agent_instruction", "TEXT");
+  // Link plan goal to an Events module row (nullable until the athlete picks one)
+  ensurePlanStateColumn(db, "event_id", "INTEGER");
+  ensurePlanStateColumn(db, "event_distance_km", "REAL");
+  ensurePlanStateColumn(db, "event_goal_type", "TEXT");
 
   // Seed the singleton row so UPDATEs always have a target
   const existing = db
@@ -182,11 +281,16 @@ function migratePlanDb(db: Database.Database): void {
 
   // Migrate legacy plan_json upcomingDays into the date-keyed table once
   seedPlanDaysFromPlanJson(db);
+  // Promote freeform legacy goals into the Events table once
+  seedLegacyPlanGoalAsEvent(db);
 }
 
 type PlanStateRow = {
+  event_id: number | null;
   event_name: string;
   event_date: string;
+  event_distance_km: number | null;
+  event_goal_type: string | null;
   target_time: string;
   training_days_json: string;
   long_run_day: string | null;
@@ -364,12 +468,32 @@ function hydrateStructuredPlan(
   };
 }
 
+/** Map plan_state goal columns into the shared PlanGoal type */
+function mapPlanGoal(row: PlanStateRow): PlanGoal {
+  const goalType =
+    row.event_goal_type === "time" || row.event_goal_type === "finish"
+      ? row.event_goal_type
+      : null;
+  return {
+    eventId: row.event_id ?? null,
+    eventName: row.event_name ?? "",
+    eventDate: row.event_date ?? "",
+    distanceKm:
+      row.event_distance_km != null && Number.isFinite(row.event_distance_km)
+        ? row.event_distance_km
+        : null,
+    goalType,
+    targetTime: row.target_time ?? "",
+  };
+}
+
 /** Load the singleton plan document (goal, prefs, plan, chat) */
 export function readSavedTrainingPlan(): SavedTrainingPlan {
   const db = getPlanDb();
   const row = db
     .prepare(
-      `SELECT event_name, event_date, target_time, training_days_json,
+      `SELECT event_id, event_name, event_date, event_distance_km,
+              event_goal_type, target_time, training_days_json,
               long_run_day, weekly_mileage_min_km, weekly_mileage_max_km,
               agent_instruction, plan_json, model, updated_at
        FROM plan_state WHERE id = 1`,
@@ -399,11 +523,7 @@ export function readSavedTrainingPlan(): SavedTrainingPlan {
     row.long_run_day && isWeekday(row.long_run_day) ? row.long_run_day : null;
 
   return {
-    goal: {
-      eventName: row.event_name ?? "",
-      eventDate: row.event_date ?? "",
-      targetTime: row.target_time ?? "",
-    },
+    goal: mapPlanGoal(row),
     preferences: {
       trainingDays: parseTrainingDays(row.training_days_json),
       longRunDay,
@@ -425,23 +545,62 @@ export function readSavedTrainingPlan(): SavedTrainingPlan {
   };
 }
 
-/** Persist the race goal fields on the singleton plan row */
-export function savePlanGoal(goal: PlanGoal): SavedTrainingPlan {
+/**
+ * Link the training plan goal to an existing Events module race.
+ * Copies name / date / distance / goal into denormalized plan_state columns.
+ */
+export function savePlanGoalFromEventId(eventId: number): SavedTrainingPlan {
   const db = getPlanDb();
+  const event = db
+    .prepare(
+      `SELECT id, name, event_date, distance_km, goal_type, target_time
+       FROM events WHERE id = ?`,
+    )
+    .get(eventId) as
+    | {
+        id: number;
+        name: string;
+        event_date: string;
+        distance_km: number;
+        goal_type: string;
+        target_time: string | null;
+      }
+    | undefined;
+
+  if (!event) {
+    throw new Error("Event not found");
+  }
+
+  const goalType =
+    event.goal_type === "time" || event.goal_type === "finish"
+      ? event.goal_type
+      : "finish";
+  const targetTime =
+    goalType === "time" && event.target_time?.trim()
+      ? event.target_time.trim()
+      : "";
   const updatedAt = new Date().toISOString();
+
   db.prepare(
     `UPDATE plan_state
-     SET event_name = @eventName,
+     SET event_id = @eventId,
+         event_name = @eventName,
          event_date = @eventDate,
+         event_distance_km = @distanceKm,
+         event_goal_type = @goalType,
          target_time = @targetTime,
          updated_at = @updatedAt
      WHERE id = 1`,
   ).run({
-    eventName: goal.eventName.trim(),
-    eventDate: goal.eventDate.trim(),
-    targetTime: goal.targetTime.trim(),
+    eventId: event.id,
+    eventName: event.name.trim(),
+    eventDate: event.event_date.trim(),
+    distanceKm: event.distance_km,
+    goalType,
+    targetTime,
     updatedAt,
   });
+
   return readSavedTrainingPlan();
 }
 

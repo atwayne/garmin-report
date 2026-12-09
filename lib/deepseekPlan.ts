@@ -1,3 +1,4 @@
+import { formatEventDistanceKm, type RaceEvent } from "@/lib/eventTypes";
 import { appendLlmLog } from "@/lib/planDb";
 import {
   WEEKDAY_LABELS,
@@ -37,9 +38,33 @@ function todayIsoDate(): string {
   return localIsoDate();
 }
 
-/** Human-readable goal line matching the UI copy */
+/** Human-readable goal line matching the UI copy (includes distance when known) */
 export function formatGoalLine(goal: PlanGoal): string {
-  return `Training for ${goal.eventName.trim()} on ${goal.eventDate.trim()}, target ${goal.targetTime.trim()}`;
+  const distance =
+    goal.distanceKm != null && goal.distanceKm > 0
+      ? ` (${formatEventDistanceKm(goal.distanceKm)})`
+      : "";
+  const finishGoal =
+    goal.goalType === "finish" || !goal.targetTime.trim()
+      ? "goal: finish"
+      : `target ${goal.targetTime.trim()}`;
+  return `Training for ${goal.eventName.trim()}${distance} on ${goal.eventDate.trim()}, ${finishGoal}`;
+}
+
+/** Compact upcoming/past races block so the coach can schedule around them */
+function formatEventsBlock(events: RaceEvent[]): string {
+  if (events.length === 0) return "No race events on file.";
+  return events
+    .map((event) => {
+      const distance = formatEventDistanceKm(event.distanceKm);
+      const goal =
+        event.goalType === "time" && event.targetTime?.trim()
+          ? `target ${event.targetTime.trim()}`
+          : "finish (no target time)";
+      const marker = event.isPlanTarget ? " [PLAN TARGET]" : "";
+      return `- ${event.eventDate}: ${event.name} · ${distance} · ${goal}${marker}`;
+    })
+    .join("\n");
 }
 
 /** Compact preferences block for the LLM user prompt */
@@ -169,6 +194,8 @@ export function buildPlanUserPrompt(input: {
   messages: PlanMessage[];
   mode?: PlanBuildMode;
   context?: PlanPromptContext;
+  /** Athlete race calendar from the Events module */
+  events?: RaceEvent[];
 }): string {
   const today = todayIsoDate();
   const mode = input.mode ?? "build";
@@ -176,6 +203,9 @@ export function buildPlanUserPrompt(input: {
     `Today's date: ${today}`,
     `Mode: ${mode === "refresh" ? "refresh upcoming 7 days (keep phases)" : "build or refine full plan"}`,
     `Goal: ${formatGoalLine(input.goal)}`,
+    "",
+    "Athlete race events (respect race dates; the PLAN TARGET is the primary goal):",
+    formatEventsBlock(input.events ?? []),
     "",
     "Preferences:",
     formatPreferencesBlock(input.preferences),
@@ -356,6 +386,8 @@ export async function buildTrainingPlanWithDeepseek(input: {
   messages: PlanMessage[];
   mode?: PlanBuildMode;
   context?: PlanPromptContext;
+  /** Race calendar from the Events module for scheduling context */
+  events?: RaceEvent[];
 }): Promise<PlanBuildResult> {
   const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
   if (!apiKey) {
