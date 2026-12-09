@@ -309,7 +309,8 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
           </div>
           <p className="coach-context__hint muted">
             Health data (sleep + HRV) and previous workouts cover the last 3 days.
-            Plan adds that day&apos;s prescription from the plan module.
+            Plan adds that day&apos;s prescription when no scheduled plan is linked
+            on this workout. A linked scheduled plan is always included.
           </p>
         </fieldset>
       ) : null}

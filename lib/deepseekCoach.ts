@@ -27,7 +27,10 @@ export type CoachAnalysisResult = {
 export type CoachAnalyseExtraContext = {
   workoutsText?: string | null;
   healthText?: string | null;
+  /** Calendar-day plan toggle (activity date prescription) */
   planText?: string | null;
+  /** Manually associated scheduled plan for this workout */
+  associatedPlanText?: string | null;
   /** Athlete note saved on this workout (feelings, pain, observations) */
   athleteNote?: string | null;
 };
@@ -154,7 +157,10 @@ function buildExtraContextPrompt(
   if (context.workoutsText?.trim()) {
     blocks.push(context.workoutsText.trim());
   }
-  if (context.planText?.trim()) {
+  // Prefer the athlete-chosen association; calendar-day plan is the toggle fallback
+  if (context.associatedPlanText?.trim()) {
+    blocks.push(context.associatedPlanText.trim());
+  } else if (context.planText?.trim()) {
     blocks.push(context.planText.trim());
   }
   return blocks.length > 0 ? `\n\n${blocks.join("\n\n")}` : "";
@@ -183,6 +189,7 @@ export async function analyseActivityWithDeepseek(
     "Review the workout metrics and give concise, actionable feedback.",
     "Cover overall effort, pacing, heart-rate response, and plan adherence when relevant.",
     "When an athlete note is provided, treat it as first-hand context on feel, pain, or fatigue.",
+    "When an associated training plan is provided, evaluate how the session matched that prescription.",
     "When recent workouts, sleep/HRV, or today's plan are provided, use them for context on freshness and intent.",
     "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
     "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",

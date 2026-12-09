@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CoachAnalyse } from "@/components/CoachAnalyse";
 import { WorkoutNote } from "@/components/WorkoutNote";
+import { WorkoutPlanLink } from "@/components/WorkoutPlanLink";
 import type {
   ActivityDetail,
   ActivityLap,
@@ -350,6 +351,9 @@ function ActivityDetailContent() {
           ))}
         </div>
       </section>
+
+      {/* Manual link to a scheduled plan day (feeds coach analysis) */}
+      <WorkoutPlanLink activityId={activity.activityId} />
 
       {/* Athlete context saved with the workout and sent to coach analysis */}
       <WorkoutNote activityId={activity.activityId} />

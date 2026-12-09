@@ -3,7 +3,11 @@ import {
   type ActivityLap,
 } from "@/lib/activities";
 import { getDb } from "@/lib/db";
-import { getActivityNotes } from "@/lib/planDb";
+import {
+  getActivityNotes,
+  getActivityPlanDates,
+  getPlanDay,
+} from "@/lib/planDb";
 import {
   isIntervalWorkIntensity,
   WORKOUT_DURATION_TYPES,
@@ -81,18 +85,31 @@ export function formatRecentWorkouts(
     return `No recorded running workouts between ${from} and ${to}.`;
   }
 
+  const activityIds = summaries.map((summary) => summary.activityId);
   // Attach saved athlete notes so multi-workout coach/plan prompts keep feel context
-  const notesByActivity = getActivityNotes(
-    summaries.map((summary) => summary.activityId),
-  );
+  const notesByActivity = getActivityNotes(activityIds);
+  // Attach scheduled-plan links when the athlete associated a plan day
+  const planDatesByActivity = getActivityPlanDates(activityIds);
 
   return [
     `Recorded running workouts ${from} → ${to} (${summaries.length}):`,
     ...summaries.map((summary) => {
+      const extras: string[] = [];
+      const plannedDate = planDatesByActivity.get(summary.activityId);
+      if (plannedDate) {
+        const plan = getPlanDay(plannedDate);
+        const label = plan?.title?.trim()
+          ? `${plan.title.trim()} (${plannedDate})`
+          : plannedDate;
+        extras.push(`  Planned: ${label}`);
+      }
       const note = notesByActivity.get(summary.activityId);
-      if (!note) return summary.line;
-      // Keep the compact bullet, then a nested athlete-note line
-      return `${summary.line}\n  Athlete note: ${note}`;
+      if (note) {
+        // Keep the compact bullet, then a nested athlete-note line
+        extras.push(`  Athlete note: ${note}`);
+      }
+      if (extras.length === 0) return summary.line;
+      return `${summary.line}\n${extras.join("\n")}`;
     }),
   ].join("\n");
 }

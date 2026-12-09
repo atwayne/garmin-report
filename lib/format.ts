@@ -64,6 +64,46 @@ export function formatDate(calendarDate: string | null | undefined): string {
   return calendarDate;
 }
 
+/**
+ * Relative / short calendar label for plan-link option dates.
+ * Returns "yesterday" / "today" / "tomorrow", otherwise e.g. "Dec 11".
+ */
+export function formatPlanDateLabel(
+  plannedDate: string,
+  today: string,
+): string {
+  const offset = calendarDayOffset(today, plannedDate);
+  if (offset === -1) return "yesterday";
+  if (offset === 0) return "today";
+  if (offset === 1) return "tomorrow";
+
+  const parts = parseLocalDateParts(plannedDate);
+  if (!parts) return plannedDate;
+  return `${SHORT_MONTHS[parts.month - 1]} ${parts.day}`;
+}
+
+/**
+ * Selector option text: `Threshold intervals — today` / `Long run — Dec 11`.
+ */
+export function formatPlanLinkOptionLabel(
+  title: string,
+  plannedDate: string,
+  today: string,
+): string {
+  const trimmed = title.trim() || "Untitled plan";
+  return `${trimmed} — ${formatPlanDateLabel(plannedDate, today)}`;
+}
+
+/** Whole-day difference: target − from (negative when target is earlier) */
+function calendarDayOffset(fromIso: string, targetIso: string): number | null {
+  const from = parseLocalDateParts(fromIso);
+  const target = parseLocalDateParts(targetIso);
+  if (!from || !target) return null;
+  const fromMs = Date.UTC(from.year, from.month - 1, from.day);
+  const targetMs = Date.UTC(target.year, target.month - 1, target.day);
+  return Math.round((targetMs - fromMs) / 86_400_000);
+}
+
 /** Short axis label from YYYY-MM-DD (e.g. 12-08) */
 export function formatShortDate(
   calendarDate: string | null | undefined,

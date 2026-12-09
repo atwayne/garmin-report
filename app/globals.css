@@ -1805,6 +1805,39 @@ select {
   line-height: 1.35;
 }
 
+/* Scheduled plan association on the activity detail page */
+.workout-plan-link-panel .splits-header {
+  margin-bottom: 0.85rem;
+}
+
+.workout-plan-link__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.workout-plan-link__day {
+  list-style: none;
+  margin: 0;
+}
+
+.workout-plan-link__hint {
+  margin: 0.65rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.workout-plan-link__options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.workout-plan-link__option {
+  align-items: flex-start;
+}
+
 /* DeepSeek coach write-up under the activity metrics */
 .coach-panel .splits-header {
   margin-bottom: 0.85rem;

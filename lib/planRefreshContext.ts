@@ -179,13 +179,22 @@ function formatTodaysPlan(anchorDate: string): string {
   if (!day) {
     return `No plan prescription found for ${anchorDate}.`;
   }
-  return formatPlanDay(day);
+  return formatPlanDay(
+    day,
+    `Today's plan (${day.date}, ${day.dayOfWeek}):`,
+  );
 }
 
-/** Compact one PlanDayWorkout for coach / refresh prompts */
-function formatPlanDay(day: PlanDayWorkout): string {
+/**
+ * Compact one PlanDayWorkout for coach / refresh prompts.
+ * Callers can override the heading (e.g. associated vs calendar-day plan).
+ */
+export function formatPlanDay(
+  day: PlanDayWorkout,
+  heading = `Plan (${day.date}, ${day.dayOfWeek}):`,
+): string {
   return [
-    `Today's plan (${day.date}, ${day.dayOfWeek}):`,
+    heading,
     `- Type: ${day.type}`,
     `- Title: ${day.title}`,
     `- Description: ${day.description}`,
@@ -194,4 +203,12 @@ function formatPlanDay(day: PlanDayWorkout): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Format a manually associated training-plan day for coach prompts */
+export function formatAssociatedPlan(day: PlanDayWorkout): string {
+  return formatPlanDay(
+    day,
+    `Associated training plan (${day.date}, ${day.dayOfWeek}):`,
+  );
 }

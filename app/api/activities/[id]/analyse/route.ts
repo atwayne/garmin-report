@@ -5,8 +5,9 @@ import {
   writeCoachAnalysis,
 } from "@/lib/coachStorage";
 import { analyseActivityWithDeepseek } from "@/lib/deepseekCoach";
-import { getActivityNote } from "@/lib/planDb";
+import { getActivityNote, getActivityPlan } from "@/lib/planDb";
 import {
+  formatAssociatedPlan,
   loadCoachAnalyseContext,
   localIsoDate,
 } from "@/lib/planRefreshContext";
@@ -118,11 +119,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     // Always attach a saved athlete note when present (optional context flags do not gate it)
     const athleteNote = getActivityNote(activityId);
+    // Always attach a manually associated scheduled plan when present
+    const associatedPlan = getActivityPlan(activityId);
+    const associatedPlanText = associatedPlan
+      ? formatAssociatedPlan(associatedPlan)
+      : null;
 
     const result = await analyseActivityWithDeepseek(activity, {
       workoutsText: loaded?.workoutsText ?? null,
       healthText: loaded?.healthText ?? null,
-      planText: loaded?.planText ?? null,
+      // Skip the calendar-day fallback when a manual association is already attached
+      planText: associatedPlanText ? null : (loaded?.planText ?? null),
+      associatedPlanText,
       athleteNote,
     });
     return NextResponse.json(result);

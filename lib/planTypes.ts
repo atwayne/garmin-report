@@ -144,8 +144,27 @@ export type CoachAnalyseContextOptions = {
   includeHealth: boolean;
   /** Include recorded workouts from the previous three days */
   includeWorkouts: boolean;
-  /** Include today's prescription from the plan module */
+  /**
+   * Include the calendar-day prescription for the workout date.
+   * Separate from a manually associated plan link (always sent when set).
+   */
   includePlan: boolean;
+};
+
+/**
+ * Inclusive window for offering scheduled plan days when linking a workout.
+ * Yesterday + today + the next three days = five calendar days.
+ */
+export const WORKOUT_PLAN_LINK_WINDOW = {
+  daysBefore: 1,
+  daysAfter: 3,
+} as const;
+
+/** Persisted link from a Garmin activity to a plan_days prescription */
+export type WorkoutPlanLink = {
+  activityId: number;
+  /** plan_days.planned_date (YYYY-MM-DD) */
+  plannedDate: string;
 };
 
 /** Default analyse toggles: attach health, recent workouts, and today's plan */

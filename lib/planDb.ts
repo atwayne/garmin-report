@@ -5,6 +5,7 @@ import { resolveGarminDataRoot } from "@/lib/coachStorage";
 import {
   EMPTY_PLAN_GOAL,
   EMPTY_PLAN_PREFERENCES,
+  WORKOUT_PLAN_LINK_WINDOW,
   isWeekday,
   resolveAgentInstruction,
   type LlmLogEntry,
@@ -16,6 +17,7 @@ import {
   type SavedTrainingPlan,
   type StructuredTrainingPlan,
   type Weekday,
+  type WorkoutPlanLink,
 } from "@/lib/planTypes";
 
 // Re-export types used by callers that only import the DB module
@@ -248,6 +250,13 @@ function migratePlanDb(db: Database.Database): void {
     CREATE TABLE IF NOT EXISTS activity_notes (
       activity_id INTEGER PRIMARY KEY,
       note TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    -- Manual link from a recorded activity to a scheduled plan_days row
+    CREATE TABLE IF NOT EXISTS activity_plan_links (
+      activity_id INTEGER PRIMARY KEY,
+      planned_date TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
 
@@ -835,4 +844,127 @@ export function setActivityNote(
   });
 
   return { note: trimmed, updatedAt };
+}
+
+type ActivityPlanLinkRow = {
+  activity_id: number;
+  planned_date: string;
+  updated_at: string;
+};
+
+/** Inclusive YYYY-MM-DD range offered when linking a workout to a plan day */
+export function workoutPlanLinkDateRange(
+  today = localIsoDate(),
+): { from: string; to: string } {
+  return {
+    from: shiftIsoDate(today, -WORKOUT_PLAN_LINK_WINDOW.daysBefore),
+    to: shiftIsoDate(today, WORKOUT_PLAN_LINK_WINDOW.daysAfter),
+  };
+}
+
+/** Plan days selectable for workout association (yesterday → today+3) */
+export function listSelectablePlanDays(
+  today = localIsoDate(),
+): PlanDayWorkout[] {
+  const { from, to } = workoutPlanLinkDateRange(today);
+  return listPlanDays(from, to);
+}
+
+/** True when plannedDate falls inside the supported link window */
+export function isSelectablePlanDate(
+  plannedDate: string,
+  today = localIsoDate(),
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(plannedDate.trim())) return false;
+  const { from, to } = workoutPlanLinkDateRange(today);
+  const value = plannedDate.trim();
+  return value >= from && value <= to;
+}
+
+/** Saved planned_date for one activity, or null when unlinked */
+export function getActivityPlanDate(activityId: number): string | null {
+  const db = getPlanDb();
+  const row = db
+    .prepare(
+      `SELECT planned_date FROM activity_plan_links WHERE activity_id = ?`,
+    )
+    .get(activityId) as Pick<ActivityPlanLinkRow, "planned_date"> | undefined;
+  const plannedDate = row?.planned_date?.trim();
+  return plannedDate || null;
+}
+
+/**
+ * Batch-load planned_date links for many activities (e.g. recent-workout prompts).
+ * Missing ids are omitted from the map.
+ */
+export function getActivityPlanDates(
+  activityIds: number[],
+): Map<number, string> {
+  const result = new Map<number, string>();
+  if (activityIds.length === 0) return result;
+
+  const db = getPlanDb();
+  const placeholders = activityIds.map(() => "?").join(", ");
+  const rows = db
+    .prepare(
+      `SELECT activity_id, planned_date
+       FROM activity_plan_links
+       WHERE activity_id IN (${placeholders})`,
+    )
+    .all(...activityIds) as Array<
+    Pick<ActivityPlanLinkRow, "activity_id" | "planned_date">
+  >;
+
+  for (const row of rows) {
+    const plannedDate = row.planned_date?.trim();
+    if (plannedDate) result.set(row.activity_id, plannedDate);
+  }
+  return result;
+}
+
+/**
+ * Resolve the linked plan day for one activity.
+ * Returns null when unlinked, or when the plan_days row was removed.
+ */
+export function getActivityPlan(activityId: number): PlanDayWorkout | null {
+  const plannedDate = getActivityPlanDate(activityId);
+  if (!plannedDate) return null;
+  return getPlanDay(plannedDate);
+}
+
+/**
+ * Upsert or clear the activity → plan_days association.
+ * Null / empty plannedDate deletes the link ("No plan").
+ */
+export function setActivityPlanDate(
+  activityId: number,
+  plannedDate: string | null,
+): { link: WorkoutPlanLink | null; updatedAt: string | null } {
+  const db = getPlanDb();
+  const trimmed = plannedDate?.trim() || null;
+
+  if (!trimmed) {
+    db.prepare(`DELETE FROM activity_plan_links WHERE activity_id = ?`).run(
+      activityId,
+    );
+    return { link: null, updatedAt: null };
+  }
+
+  const updatedAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO activity_plan_links (activity_id, planned_date, updated_at)
+     VALUES (@activityId, @plannedDate, @updatedAt)
+     ON CONFLICT(activity_id) DO UPDATE SET
+       planned_date = excluded.planned_date,
+       updated_at = excluded.updated_at`,
+  ).run({
+    activityId,
+    plannedDate: trimmed,
+    updatedAt,
+  });
+
+  return {
+    link: { activityId, plannedDate: trimmed },
+    updatedAt,
+  };
 }
