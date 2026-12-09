@@ -40,19 +40,23 @@ type AnalyseState =
 /**
  * Analyse button + coach write-up panel for the activity detail page.
  * Loads a saved markdown from garmin-data/coach when present; otherwise
- * offers Analyse + Save. The API key stays server-side.
+ * offers Analyse + Save. Body starts collapsed; expand to read the write-up.
+ * The API key stays server-side.
  */
 export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
   const [state, setState] = useState<AnalyseState>({ status: "checking" });
   // Optional Garmin / plan context sent with Analyse
   const [contextOptions, setContextOptions] =
     useState<CoachAnalyseContextOptions>(DEFAULT_COACH_ANALYSE_OPTIONS);
+  /** Panel body is folded on first load per issue #8 */
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadSaved() {
       setState({ status: "checking" });
+      setExpanded(false);
 
       try {
         const response = await fetch(`/api/activities/${activityId}/analyse`);
@@ -97,6 +101,8 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
   }, [activityId]);
 
   async function handleAnalyse() {
+    // Expand so progress and the eventual write-up are visible
+    setExpanded(true);
     setState({ status: "loading" });
 
     try {
@@ -247,99 +253,142 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
           {state.status === "saved" ? (
             <span className="coach-panel__saved-badge">Saved</span>
           ) : null}
+
+          {/* Fold/expand the analysis body; starts collapsed on load */}
+          <button
+            type="button"
+            className="coach-panel__expand-btn"
+            aria-expanded={expanded}
+            aria-label={
+              expanded ? "Collapse coach analysis" : "Expand coach analysis"
+            }
+            title={expanded ? "Collapse" : "Expand"}
+            onClick={() => setExpanded((prev) => !prev)}
+          >
+            <svg
+              className={`coach-panel__expand-icon${
+                expanded ? " coach-panel__expand-icon--open" : ""
+              }`}
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M6 9l6 6 6-6"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
         </div>
       </div>
 
-      {state.status === "checking" ? (
-        <p className="muted">Checking for a saved coach analysis…</p>
-      ) : null}
+      {expanded ? (
+        <div className="coach-panel__body">
+          {state.status === "checking" ? (
+            <p className="muted">Checking for a saved coach analysis…</p>
+          ) : null}
 
-      {state.status === "idle" ? (
-        <p className="muted">
-          Send this workout&apos;s metrics to DeepSeek for coach feedback on
-          pacing, effort, and next steps. Save the result to keep it with your
-          FIT files.
-        </p>
-      ) : null}
+          {state.status === "idle" ? (
+            <p className="muted">
+              Send this workout&apos;s metrics to DeepSeek for coach feedback on
+              pacing, effort, and next steps. Save the result to keep it with
+              your FIT files.
+            </p>
+          ) : null}
 
-      {/* Optional context attached before sending to the LLM */}
-      {showContextOptions ? (
-        <fieldset className="coach-context" disabled={state.status === "loading"}>
-          <legend className="coach-context__legend">Include before sending</legend>
-          <div className="coach-context__options">
-            <label className="filter-check">
-              <input
-                type="checkbox"
-                checked={contextOptions.includeHealth}
-                onChange={(event) =>
-                  setContextOptions((prev) => ({
-                    ...prev,
-                    includeHealth: event.target.checked,
-                  }))
-                }
-              />
-              Health data
-            </label>
-            <label className="filter-check">
-              <input
-                type="checkbox"
-                checked={contextOptions.includeWorkouts}
-                onChange={(event) =>
-                  setContextOptions((prev) => ({
-                    ...prev,
-                    includeWorkouts: event.target.checked,
-                  }))
-                }
-              />
-              Previous workouts
-            </label>
-            <label className="filter-check">
-              <input
-                type="checkbox"
-                checked={contextOptions.includePlan}
-                onChange={(event) =>
-                  setContextOptions((prev) => ({
-                    ...prev,
-                    includePlan: event.target.checked,
-                  }))
-                }
-              />
-              Plan
-            </label>
-          </div>
-          <p className="coach-context__hint muted">
-            Health data (sleep + HRV) and previous workouts cover the last 3 days.
-            Plan adds that day&apos;s prescription when no scheduled plan is linked
-            on this workout. A linked scheduled plan is always included.
-          </p>
-        </fieldset>
-      ) : null}
+          {/* Optional context attached before sending to the LLM */}
+          {showContextOptions ? (
+            <fieldset
+              className="coach-context"
+              disabled={state.status === "loading"}
+            >
+              <legend className="coach-context__legend">
+                Include before sending
+              </legend>
+              <div className="coach-context__options">
+                <label className="filter-check">
+                  <input
+                    type="checkbox"
+                    checked={contextOptions.includeHealth}
+                    onChange={(event) =>
+                      setContextOptions((prev) => ({
+                        ...prev,
+                        includeHealth: event.target.checked,
+                      }))
+                    }
+                  />
+                  Health data
+                </label>
+                <label className="filter-check">
+                  <input
+                    type="checkbox"
+                    checked={contextOptions.includeWorkouts}
+                    onChange={(event) =>
+                      setContextOptions((prev) => ({
+                        ...prev,
+                        includeWorkouts: event.target.checked,
+                      }))
+                    }
+                  />
+                  Previous workouts
+                </label>
+                <label className="filter-check">
+                  <input
+                    type="checkbox"
+                    checked={contextOptions.includePlan}
+                    onChange={(event) =>
+                      setContextOptions((prev) => ({
+                        ...prev,
+                        includePlan: event.target.checked,
+                      }))
+                    }
+                  />
+                  Plan
+                </label>
+              </div>
+              <p className="coach-context__hint muted">
+                Health data (sleep + HRV) and previous workouts cover the last 3
+                days. Plan adds that day&apos;s prescription when no scheduled
+                plan is linked on this workout. A linked scheduled plan is always
+                included.
+              </p>
+            </fieldset>
+          ) : null}
 
-      {state.status === "loading" ? (
-        <p className="muted">Asking the coach…</p>
-      ) : null}
+          {state.status === "loading" ? (
+            <p className="muted">Asking the coach…</p>
+          ) : null}
 
-      {state.status === "error" ? (
-        <p className="error">{state.message}</p>
-      ) : null}
+          {state.status === "error" ? (
+            <p className="error">{state.message}</p>
+          ) : null}
 
-      {state.status === "unsaved" && state.saveError ? (
-        <p className="error">{state.saveError}</p>
-      ) : null}
+          {state.status === "unsaved" && state.saveError ? (
+            <p className="error">{state.saveError}</p>
+          ) : null}
 
-      {analysisText ? (
-        <div className="coach-response">
-          <p className="coach-response__meta muted">
-            {state.status === "saved" ? "Saved analysis" : "Unsaved analysis"}
-            {modelLabel ? ` · via ${modelLabel}` : ""}
-            {state.status === "saved" && state.savedAt
-              ? ` · ${formatSavedAt(state.savedAt)}`
-              : ""}
-          </p>
-          {/* DeepSeek returns Markdown; render headings/lists/emphasis properly */}
-          <div className="coach-response__body">
-            <ReactMarkdown>{analysisText}</ReactMarkdown>
-          </div>
+          {analysisText ? (
+            <div className="coach-response">
+              <p className="coach-response__meta muted">
+                {state.status === "saved"
+                  ? "Saved analysis"
+                  : "Unsaved analysis"}
+                {modelLabel ? ` · via ${modelLabel}` : ""}
+                {state.status === "saved" && state.savedAt
+                  ? ` · ${formatSavedAt(state.savedAt)}`
+                  : ""}
+              </p>
+              {/* DeepSeek returns Markdown; render headings/lists/emphasis properly */}
+              <div className="coach-response__body">
+                <ReactMarkdown>{analysisText}</ReactMarkdown>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>

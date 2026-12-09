@@ -355,68 +355,7 @@ function ActivityDetailContent() {
       {/* Manual link to a scheduled plan day (feeds coach analysis) */}
       <WorkoutPlanLink activityId={activity.activityId} />
 
-      {/* Athlete context saved with the workout and sent to coach analysis */}
-      <WorkoutNote activityId={activity.activityId} />
-
-      <CoachAnalyse activityId={activity.activityId} />
-
-      {activity.workoutComparison ? (
-        <section className="panel">
-          <div className="splits-header">
-            <h3 className="splits-title">
-              {activity.workoutComparison.workoutName
-                ? `Plan vs actual · ${activity.workoutComparison.workoutName}`
-                : "Plan vs actual"}
-            </h3>
-            <label className="toggle">
-              <span className="toggle__label">Intervals only</span>
-              <input
-                type="checkbox"
-                role="switch"
-                className="toggle__input"
-                checked={intervalsOnly}
-                aria-checked={intervalsOnly}
-                onChange={(event) => setIntervalsOnly(event.target.checked)}
-              />
-              <span className="toggle__track" aria-hidden="true">
-                <span className="toggle__thumb" />
-              </span>
-            </label>
-          </div>
-          {visibleWorkoutSteps.length === 0 ? (
-            <p className="muted">
-              {intervalsOnly
-                ? "No interval steps to compare. Turn off “Intervals only” to see all matched steps."
-                : "No matched plan steps to compare."}
-            </p>
-          ) : (
-            <div className="activity-list-wrap">
-              <table className="splits-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Type</th>
-                    <th>Planned dist</th>
-                    <th>Actual dist</th>
-                    <th>Planned pace</th>
-                    <th>Actual pace</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleWorkoutSteps.map((step, index) => (
-                    <WorkoutCompareRow
-                      key={`${step.stepIndex}-${step.executionIndex}`}
-                      step={step}
-                      displayIndex={index + 1}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : null}
-
+      {/* Lap table first; notes / plan compare / coach follow below (issue #8) */}
       <section className="panel">
         <div className="splits-header">
           <h3 className="splits-title">Laps</h3>
@@ -512,6 +451,68 @@ function ActivityDetailContent() {
           </div>
         )}
       </section>
+
+      {/* Athlete context saved with the workout and sent to coach analysis */}
+      <WorkoutNote activityId={activity.activityId} />
+
+      {activity.workoutComparison ? (
+        <section className="panel">
+          <div className="splits-header">
+            <h3 className="splits-title">
+              {activity.workoutComparison.workoutName
+                ? `Plan vs actual · ${activity.workoutComparison.workoutName}`
+                : "Plan vs actual"}
+            </h3>
+            <label className="toggle">
+              <span className="toggle__label">Intervals only</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="toggle__input"
+                checked={intervalsOnly}
+                aria-checked={intervalsOnly}
+                onChange={(event) => setIntervalsOnly(event.target.checked)}
+              />
+              <span className="toggle__track" aria-hidden="true">
+                <span className="toggle__thumb" />
+              </span>
+            </label>
+          </div>
+          {visibleWorkoutSteps.length === 0 ? (
+            <p className="muted">
+              {intervalsOnly
+                ? "No interval steps to compare. Turn off “Intervals only” to see all matched steps."
+                : "No matched plan steps to compare."}
+            </p>
+          ) : (
+            <div className="activity-list-wrap">
+              <table className="splits-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Type</th>
+                    <th>Planned dist</th>
+                    <th>Actual dist</th>
+                    <th>Planned pace</th>
+                    <th>Actual pace</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleWorkoutSteps.map((step, index) => (
+                    <WorkoutCompareRow
+                      key={`${step.stepIndex}-${step.executionIndex}`}
+                      step={step}
+                      displayIndex={index + 1}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      <CoachAnalyse activityId={activity.activityId} />
     </main>
   );
 }

@@ -1772,6 +1772,31 @@ select {
   align-items: center;
 }
 
+/* Pencil control that switches a saved note into edit mode */
+.workout-note__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.workout-note__icon-btn:hover {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.workout-note__icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .workout-note__label {
   display: block;
   margin: 0 0 0.45rem;
@@ -1797,6 +1822,20 @@ select {
 .workout-note__input:focus {
   outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
   outline-offset: 1px;
+}
+
+/* Read-only body shown until the edit icon is pressed */
+.workout-note__view {
+  margin: 0;
+}
+
+.workout-note__view-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+  font-size: 0.98rem;
+  color: var(--text);
 }
 
 .workout-note__hint {
@@ -1838,8 +1877,12 @@ select {
   align-items: flex-start;
 }
 
-/* DeepSeek coach write-up under the activity metrics */
+/* DeepSeek coach write-up; header margin only when the body is expanded */
 .coach-panel .splits-header {
+  margin-bottom: 0;
+}
+
+.coach-panel:has(.coach-panel__body) .splits-header {
   margin-bottom: 0.85rem;
 }
 
@@ -1848,6 +1891,43 @@ select {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+
+/* Chevron that expands/collapses the coach panel body (starts collapsed) */
+.coach-panel__expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.coach-panel__expand-btn:hover {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.coach-panel__expand-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.coach-panel__expand-icon {
+  transition: transform 0.15s ease;
+}
+
+.coach-panel__expand-icon--open {
+  transform: rotate(180deg);
+}
+
+.coach-panel__body {
+  margin: 0;
 }
 
 /* Optional health / recent-work / plan context before Analyse */
