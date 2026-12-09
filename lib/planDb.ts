@@ -9,6 +9,7 @@ import {
   resolveAgentInstruction,
   type LlmLogEntry,
   type LlmLogSource,
+  type PlanDayWorkout,
   type PlanGoal,
   type PlanMessage,
   type PlanPreferences,
@@ -21,6 +22,7 @@ import {
 export type {
   LlmLogEntry,
   LlmLogSource,
+  PlanDayWorkout,
   PlanGoal,
   PlanMessage,
   PlanPreferences,
@@ -30,6 +32,9 @@ export type {
 
 /** Filename for the writable training-plan database next to garmin.db */
 const PLAN_DB_FILENAME = "training_plan.db";
+
+/** Inclusive length of the rolling upcoming-days UI / LLM window */
+const UPCOMING_DAYS_WINDOW = 7;
 
 // Reuse one writable connection across hot reloads
 const globalForPlanDb = globalThis as unknown as {
@@ -60,6 +65,22 @@ export function getPlanDb(): Database.Database {
   return db;
 }
 
+/** Local calendar date as YYYY-MM-DD (kept here to avoid circular imports) */
+function localIsoDate(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/** Shift a YYYY-MM-DD date by a whole number of calendar days */
+function shiftIsoDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  return localIsoDate(date);
+}
+
 /** Add a column when an older training_plan.db is missing it */
 function ensurePlanStateColumn(
   db: Database.Database,
@@ -73,7 +94,26 @@ function ensurePlanStateColumn(
   db.exec(`ALTER TABLE plan_state ADD COLUMN ${column} ${definition}`);
 }
 
-/** Create singleton plan + message tables when missing */
+/**
+ * One-time backfill: copy upcomingDays from plan_json into plan_days when
+ * the date-keyed table is empty so existing prescriptions are not lost.
+ */
+function seedPlanDaysFromPlanJson(db: Database.Database): void {
+  const countRow = db
+    .prepare("SELECT COUNT(*) AS count FROM plan_days")
+    .get() as { count: number };
+  if (countRow.count > 0) return;
+
+  const state = db
+    .prepare("SELECT plan_json FROM plan_state WHERE id = 1")
+    .get() as { plan_json: string | null } | undefined;
+  const plan = parsePlanJson(state?.plan_json ?? null);
+  if (!plan?.upcomingDays.length) return;
+
+  upsertPlanDaysWithDb(db, plan.upcomingDays);
+}
+
+/** Create singleton plan + message + date-keyed day tables when missing */
 function migratePlanDb(db: Database.Database): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS plan_state (
@@ -108,6 +148,18 @@ function migratePlanDb(db: Database.Database): void {
       error TEXT,
       created_at TEXT NOT NULL
     );
+
+    -- Durable per-date prescriptions (survive rolling 7-day window advances)
+    CREATE TABLE IF NOT EXISTS plan_days (
+      planned_date TEXT PRIMARY KEY,
+      day_of_week TEXT NOT NULL,
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      distance_km REAL,
+      notes TEXT,
+      updated_at TEXT NOT NULL
+    );
   `);
 
   // Older DBs created before agent_instruction still need the column
@@ -120,6 +172,9 @@ function migratePlanDb(db: Database.Database): void {
   if (!existing) {
     db.prepare("INSERT INTO plan_state (id) VALUES (1)").run();
   }
+
+  // Migrate legacy plan_json upcomingDays into the date-keyed table once
+  seedPlanDaysFromPlanJson(db);
 }
 
 type PlanStateRow = {
@@ -141,6 +196,18 @@ type PlanMessageRow = {
   role: "user" | "assistant";
   content: string;
   created_at: string;
+};
+
+/** Row shape for the durable per-date plan_days table */
+type PlanDayRow = {
+  planned_date: string;
+  day_of_week: string;
+  type: string;
+  title: string;
+  description: string;
+  distance_km: number | null;
+  notes: string | null;
+  updated_at: string;
 };
 
 /** Parse training-day JSON from the DB into a validated weekday list */
@@ -169,6 +236,125 @@ function parsePlanJson(raw: string | null): StructuredTrainingPlan | null {
   } catch {
     return null;
   }
+}
+
+/** Map a plan_days row into the shared PlanDayWorkout type */
+function mapPlanDayRow(row: PlanDayRow): PlanDayWorkout {
+  return {
+    date: row.planned_date,
+    dayOfWeek: row.day_of_week,
+    type: row.type,
+    title: row.title,
+    description: row.description,
+    distanceKm: row.distance_km,
+    notes: row.notes,
+  };
+}
+
+/**
+ * Upsert prescriptions by planned_date only — never DELETE other dates.
+ * Used by migrate backfill and by saveStructuredPlan.
+ */
+function upsertPlanDaysWithDb(
+  db: Database.Database,
+  days: PlanDayWorkout[],
+  updatedAt = new Date().toISOString(),
+): void {
+  const statement = db.prepare(
+    `INSERT INTO plan_days (
+       planned_date, day_of_week, type, title, description,
+       distance_km, notes, updated_at
+     ) VALUES (
+       @plannedDate, @dayOfWeek, @type, @title, @description,
+       @distanceKm, @notes, @updatedAt
+     )
+     ON CONFLICT(planned_date) DO UPDATE SET
+       day_of_week = excluded.day_of_week,
+       type = excluded.type,
+       title = excluded.title,
+       description = excluded.description,
+       distance_km = excluded.distance_km,
+       notes = excluded.notes,
+       updated_at = excluded.updated_at`,
+  );
+
+  const upsertMany = db.transaction((entries: PlanDayWorkout[]) => {
+    for (const day of entries) {
+      const plannedDate = day.date?.trim();
+      // Skip malformed rows so a bad entry does not abort the whole window
+      if (!plannedDate || !/^\d{4}-\d{2}-\d{2}$/.test(plannedDate)) continue;
+      statement.run({
+        plannedDate,
+        dayOfWeek: day.dayOfWeek?.trim() || "",
+        type: day.type?.trim() || "rest",
+        title: day.title?.trim() || "",
+        description: day.description?.trim() || "",
+        distanceKm:
+          typeof day.distanceKm === "number" && Number.isFinite(day.distanceKm)
+            ? day.distanceKm
+            : null,
+        notes: day.notes?.trim() || null,
+        updatedAt,
+      });
+    }
+  });
+
+  upsertMany(days);
+}
+
+/**
+ * Load prescriptions in an inclusive YYYY-MM-DD range, oldest first.
+ * Supports historical analysis outside the rolling 7-day UI window.
+ */
+export function listPlanDays(from: string, to: string): PlanDayWorkout[] {
+  const db = getPlanDb();
+  const rows = db
+    .prepare(
+      `SELECT planned_date, day_of_week, type, title, description,
+              distance_km, notes, updated_at
+       FROM plan_days
+       WHERE planned_date >= @from AND planned_date <= @to
+       ORDER BY planned_date ASC`,
+    )
+    .all({ from: from.trim(), to: to.trim() }) as PlanDayRow[];
+
+  return rows.map(mapPlanDayRow);
+}
+
+/** Load a single day's prescription, or null when none was ever saved */
+export function getPlanDay(plannedDate: string): PlanDayWorkout | null {
+  const db = getPlanDb();
+  const row = db
+    .prepare(
+      `SELECT planned_date, day_of_week, type, title, description,
+              distance_km, notes, updated_at
+       FROM plan_days
+       WHERE planned_date = @plannedDate`,
+    )
+    .get({ plannedDate: plannedDate.trim() }) as PlanDayRow | undefined;
+
+  return row ? mapPlanDayRow(row) : null;
+}
+
+/** Upcoming window: today through today + 6 (local calendar) */
+function listUpcomingPlanDays(): PlanDayWorkout[] {
+  const today = localIsoDate();
+  return listPlanDays(today, shiftIsoDate(today, UPCOMING_DAYS_WINDOW - 1));
+}
+
+/**
+ * Rebuild the in-memory structured plan using durable plan_days for
+ * upcomingDays so the rolling window always reflects date-keyed storage.
+ */
+function hydrateStructuredPlan(
+  planFromJson: StructuredTrainingPlan | null,
+): StructuredTrainingPlan | null {
+  if (!planFromJson) return null;
+  return {
+    summary: planFromJson.summary,
+    phases: planFromJson.phases,
+    upcomingDays: listUpcomingPlanDays(),
+  };
 }
 
 /** Load the singleton plan document (goal, prefs, plan, chat) */
@@ -219,7 +405,8 @@ export function readSavedTrainingPlan(): SavedTrainingPlan {
       // Blank / missing DB value falls back to the built-in default
       agentInstruction: resolveAgentInstruction(row.agent_instruction),
     },
-    plan: parsePlanJson(row.plan_json),
+    // Prefer date-keyed plan_days for the rolling window; keep phases/summary in plan_json
+    plan: hydrateStructuredPlan(parsePlanJson(row.plan_json)),
     model: row.model,
     updatedAt: row.updated_at,
     messages: messageRows.map((message) => ({
@@ -277,24 +464,37 @@ export function savePlanPreferences(
   return readSavedTrainingPlan();
 }
 
-/** Upsert the structured plan JSON + model after Build / Save */
+/**
+ * Persist phases/summary in plan_json and upsert only the provided
+ * upcomingDays into plan_days (keyed by date). Other dates are left intact
+ * so advancing the rolling 7-day window does not erase history.
+ */
 export function saveStructuredPlan(
   plan: StructuredTrainingPlan,
   model: string | null,
 ): SavedTrainingPlan {
   const db = getPlanDb();
   const updatedAt = new Date().toISOString();
-  db.prepare(
-    `UPDATE plan_state
-     SET plan_json = @planJson,
-         model = @model,
-         updated_at = @updatedAt
-     WHERE id = 1`,
-  ).run({
-    planJson: JSON.stringify(plan),
-    model: model?.trim() || null,
-    updatedAt,
+
+  // Atomic: update the macro plan blob and upsert the window's day rows together
+  const persist = db.transaction(() => {
+    db.prepare(
+      `UPDATE plan_state
+       SET plan_json = @planJson,
+           model = @model,
+           updated_at = @updatedAt
+       WHERE id = 1`,
+    ).run({
+      planJson: JSON.stringify(plan),
+      model: model?.trim() || null,
+      updatedAt,
+    });
+
+    // Upsert by planned_date only — never wipe days outside this payload
+    upsertPlanDaysWithDb(db, plan.upcomingDays ?? [], updatedAt);
   });
+
+  persist();
   return readSavedTrainingPlan();
 }
 

@@ -1,7 +1,7 @@
 import { formatRecentWorkouts } from "@/lib/formatRecentWorkouts";
 import { formatSleepHours } from "@/lib/format";
 import { listHealthMetrics } from "@/lib/health";
-import { readSavedTrainingPlan } from "@/lib/planDb";
+import { getPlanDay } from "@/lib/planDb";
 import type {
   CoachAnalyseContextOptions,
   PlanDayWorkout,
@@ -169,10 +169,13 @@ function formatRecentHrv(
   return [heading, ...lines].join("\n");
 }
 
-/** Format the plan-module prescription for one calendar day */
+/**
+ * Format the plan-module prescription for one calendar day.
+ * Looks up the durable plan_days table so past dates remain available
+ * after the rolling 7-day window has advanced.
+ */
 function formatTodaysPlan(anchorDate: string): string {
-  const saved = readSavedTrainingPlan();
-  const day = saved.plan?.upcomingDays.find((entry) => entry.date === anchorDate);
+  const day = getPlanDay(anchorDate);
   if (!day) {
     return `No plan prescription found for ${anchorDate}.`;
   }

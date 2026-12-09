@@ -45,3 +45,4 @@ Running activity types included: `running`, `track_running`, `trail_running`.
 
 - `GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD` — list + totals
 - `GET /api/activities/[id]` — activity detail + FIT laps (+ plan vs actual when linked)
+- `GET /api/plan/days?from=YYYY-MM-DD&to=YYYY-MM-DD` — historical day prescriptions (date-keyed; survives the rolling 7-day window)
