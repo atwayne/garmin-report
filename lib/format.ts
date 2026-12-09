@@ -134,6 +134,12 @@ export function formatBodyBattery(
   return `${Math.round(value)}`;
 }
 
+/** Format a VO₂ max value with one decimal place */
+export function formatVo2Max(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "—";
+  return value.toFixed(1);
+}
+
 /** Local-date helper: return YYYY-MM-DD for a Date */
 export function toLocalDateString(date: Date): string {
   const y = date.getFullYear();

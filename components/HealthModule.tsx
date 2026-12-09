@@ -6,13 +6,17 @@ import { DateRangeControls } from "@/components/DateRangeControls";
 import {
   HealthBodyBatteryChart,
   HealthHrvChart,
+  HealthRestingHrChart,
   HealthSleepChart,
+  HealthVo2MaxChart,
 } from "@/components/HealthCharts";
 import { getQuickRange } from "@/lib/format";
 import type {
   DailyBodyBattery,
   DailyHrv,
+  DailyRestingHr,
   DailySleep,
+  DailyVo2Max,
 } from "@/lib/health";
 import { type HomeModuleId } from "@/lib/homeModule";
 
@@ -22,6 +26,8 @@ type HealthResponse = {
   hrv: DailyHrv[];
   sleep: DailySleep[];
   bodyBattery: DailyBodyBattery[];
+  restingHr: DailyRestingHr[];
+  vo2Max: DailyVo2Max[];
   error?: string;
 };
 
@@ -39,7 +45,7 @@ export function getDefaultHealthRange() {
 }
 
 /**
- * Date-filtered wellness trends: HRV, sleep duration, and body battery.
+ * Date-filtered wellness trends: HRV, sleep, body battery, resting HR, VO₂ max.
  * Stays mounted while other home modules are shown so the range persists.
  */
 export function HealthModule({
@@ -54,6 +60,8 @@ export function HealthModule({
   const [hrv, setHrv] = useState<DailyHrv[]>([]);
   const [sleep, setSleep] = useState<DailySleep[]>([]);
   const [bodyBattery, setBodyBattery] = useState<DailyBodyBattery[]>([]);
+  const [restingHr, setRestingHr] = useState<DailyRestingHr[]>([]);
+  const [vo2Max, setVo2Max] = useState<DailyVo2Max[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,6 +94,8 @@ export function HealthModule({
       setHrv(data.hrv);
       setSleep(data.sleep);
       setBodyBattery(data.bodyBattery);
+      setRestingHr(data.restingHr ?? []);
+      setVo2Max(data.vo2Max ?? []);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to load health metrics";
@@ -93,6 +103,8 @@ export function HealthModule({
       setHrv([]);
       setSleep([]);
       setBodyBattery([]);
+      setRestingHr([]);
+      setVo2Max([]);
     } finally {
       setLoading(false);
     }
@@ -129,6 +141,8 @@ export function HealthModule({
         <HealthHrvChart rows={hrv} loading={loading} />
         <HealthSleepChart rows={sleep} loading={loading} />
         <HealthBodyBatteryChart rows={bodyBattery} loading={loading} />
+        <HealthRestingHrChart rows={restingHr} loading={loading} />
+        <HealthVo2MaxChart rows={vo2Max} loading={loading} />
       </section>
     </div>
   );

@@ -5,7 +5,8 @@ import { listHealthMetrics } from "@/lib/health";
 
 /**
  * GET /api/health?from=&to=
- * Returns daily HRV, sleep, and body battery for the inclusive date range.
+ * Returns daily HRV, sleep, body battery, resting HR, and VO₂ max for the
+ * inclusive date range.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;

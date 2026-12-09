@@ -36,16 +36,37 @@ export type DailyBodyBattery = {
   lowest: number | null;
 };
 
+/** One day of resting heart rate from daily_heart_rate */
+export type DailyRestingHr = {
+  calendarDate: string;
+  /** Garmin resting heart rate (bpm) */
+  restingHr: number | null;
+  /** Rolling 7-day average resting HR (bpm) */
+  lastSevenDaysAvgRestingHr: number | null;
+};
+
+/** One day of VO₂ max from daily_vo2_max (running sport) */
+export type DailyVo2Max = {
+  calendarDate: string;
+  /** Running VO₂ max value */
+  vo2Max: number | null;
+  /** Estimated fitness age when available */
+  fitnessAge: number | null;
+};
+
 /** Bundled health series for a date range */
 export type HealthMetrics = {
   hrv: DailyHrv[];
   sleep: DailySleep[];
   bodyBattery: DailyBodyBattery[];
+  restingHr: DailyRestingHr[];
+  vo2Max: DailyVo2Max[];
 };
 
 /**
- * Load HRV, sleep, and body battery rows for an inclusive YYYY-MM-DD range.
- * Tables are queried independently so a missing metric does not drop others.
+ * Load HRV, sleep, body battery, resting HR, and VO₂ max for an inclusive
+ * YYYY-MM-DD range. Tables are queried independently so a missing metric
+ * does not drop others.
  */
 export function listHealthMetrics(
   fromDate: string,
@@ -105,5 +126,36 @@ export function listHealthMetrics(
     )
     .all(fromDate, toDate) as DailyBodyBattery[];
 
-  return { hrv, sleep, bodyBattery };
+  // Resting HR lives in daily_heart_rate (daily_summaries.resting_hr is unused)
+  const restingHr = db
+    .prepare(
+      `
+      SELECT
+        calendar_date AS calendarDate,
+        resting_hr AS restingHr,
+        last_seven_days_avg_resting_hr AS lastSevenDaysAvgRestingHr
+      FROM daily_heart_rate
+      WHERE calendar_date >= ? AND calendar_date <= ?
+      ORDER BY calendar_date ASC
+      `,
+    )
+    .all(fromDate, toDate) as DailyRestingHr[];
+
+  // App is running-focused; sport is part of the composite PK
+  const vo2Max = db
+    .prepare(
+      `
+      SELECT
+        calendar_date AS calendarDate,
+        vo2_max AS vo2Max,
+        fitness_age AS fitnessAge
+      FROM daily_vo2_max
+      WHERE calendar_date >= ? AND calendar_date <= ?
+        AND UPPER(sport) = 'RUNNING'
+      ORDER BY calendar_date ASC
+      `,
+    )
+    .all(fromDate, toDate) as DailyVo2Max[];
+
+  return { hrv, sleep, bodyBattery, restingHr, vo2Max };
 }
