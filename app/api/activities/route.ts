@@ -4,6 +4,8 @@ import {
   listRunningActivities,
 } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
+import { listActivityIdsWithTagNames } from "@/lib/tagDb";
+import { dedupeTagNames } from "@/lib/tagTypes";
 
 /** Parse a non-negative km query param into meters; null when absent/invalid */
 function parseDistanceKmParam(value: string | null): number | null {
@@ -14,9 +16,10 @@ function parseDistanceKmParam(value: string | null): number | null {
 }
 
 /**
- * GET /api/activities?from=&to=&race=1&minKm=&maxKm=
+ * GET /api/activities?from=&to=&race=1&minKm=&maxKm=&tag=
  * Returns running activities and totals for the inclusive date range,
- * optionally filtered to races and/or a distance band (km).
+ * optionally filtered to races, a distance band (km), and/or tags.
+ * Repeat `tag=` for multi-select (OR match across selected tags).
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -48,11 +51,20 @@ export async function GET(request: NextRequest) {
     maxDistanceM = swap;
   }
 
+  // Repeated tag= query params; empty selection means no tag filter
+  const selectedTags = dedupeTagNames(searchParams.getAll("tag"));
+
   try {
+    const activityIds =
+      selectedTags.length > 0
+        ? listActivityIdsWithTagNames(selectedTags)
+        : null;
+
     const result = listRunningActivities(rangeFrom, rangeTo, {
       raceOnly,
       minDistanceM,
       maxDistanceM,
+      activityIds,
     });
     return NextResponse.json({
       from: rangeFrom,
@@ -60,6 +72,7 @@ export async function GET(request: NextRequest) {
       raceOnly,
       minKm: minDistanceM != null ? minDistanceM / 1000 : null,
       maxKm: maxDistanceM != null ? maxDistanceM / 1000 : null,
+      tags: selectedTags,
       ...result,
     });
   } catch (error) {

@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import {
+  dedupeTagNames,
+  normalizeTagName,
+  type WorkoutTag,
+} from "@/lib/tagTypes";
 
 /** Advanced list filters controlled from the home toolbar drawer */
 export type AdvancedFilters = {
@@ -9,12 +14,15 @@ export type AdvancedFilters = {
   minDistanceKm: string;
   /** Empty string means no maximum bound */
   maxDistanceKm: string;
+  /** Selected athlete tags (case-insensitive); empty means no tag filter */
+  tags: string[];
 };
 
 export const DEFAULT_ADVANCED_FILTERS: AdvancedFilters = {
   raceOnly: false,
   minDistanceKm: "",
   maxDistanceKm: "",
+  tags: [],
 };
 
 /** Preset distance bands (km) for common race distances */
@@ -33,16 +41,20 @@ export function hasActiveAdvancedFilters(value: AdvancedFilters): boolean {
   return (
     value.raceOnly ||
     value.minDistanceKm.trim() !== "" ||
-    value.maxDistanceKm.trim() !== ""
+    value.maxDistanceKm.trim() !== "" ||
+    value.tags.length > 0
   );
 }
 
-/** Toolbar trigger + slide-in drawer for race / distance filters */
+/** Toolbar trigger + slide-in drawer for race / distance / tag filters */
 export function AdvancedFilterDrawer({
   value,
   onChange,
 }: AdvancedFilterDrawerProps) {
   const [open, setOpen] = useState(false);
+  const [availableTags, setAvailableTags] = useState<WorkoutTag[]>([]);
+  const [tagsLoading, setTagsLoading] = useState(false);
+  const [tagsError, setTagsError] = useState<string | null>(null);
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const active = hasActiveAdvancedFilters(value);
@@ -73,6 +85,69 @@ export function AdvancedFilterDrawer({
       closeRef.current?.focus();
     }
   }, [open]);
+
+  // Refresh used tags whenever the drawer opens so new labels appear
+  useEffect(() => {
+    if (!open) return;
+
+    let cancelled = false;
+
+    async function loadTags() {
+      setTagsLoading(true);
+      setTagsError(null);
+      try {
+        const response = await fetch("/api/tags");
+        const data = (await response.json()) as {
+          tags?: WorkoutTag[];
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load tags");
+        }
+        if (cancelled) return;
+        setAvailableTags(data.tags ?? []);
+      } catch (err) {
+        if (cancelled) return;
+        const message =
+          err instanceof Error ? err.message : "Failed to load tags";
+        setTagsError(message);
+        setAvailableTags([]);
+      } finally {
+        if (!cancelled) setTagsLoading(false);
+      }
+    }
+
+    void loadTags();
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  function toggleTag(tagName: string) {
+    const key = normalizeTagName(tagName);
+    const selected = value.tags.some(
+      (name) => normalizeTagName(name) === key,
+    );
+    const nextTags = selected
+      ? value.tags.filter((name) => normalizeTagName(name) !== key)
+      : dedupeTagNames([...value.tags, tagName]);
+    onChange({ ...value, tags: nextTags });
+  }
+
+  // Keep URL-selected tags visible even if they are no longer in use
+  const tagOptions = (() => {
+    const byKey = new Map<string, string>();
+    for (const tag of availableTags) {
+      byKey.set(normalizeTagName(tag.name), tag.name);
+    }
+    for (const name of value.tags) {
+      const key = normalizeTagName(name);
+      if (!byKey.has(key)) byKey.set(key, name);
+    }
+    return Array.from(byKey.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, name]) => ({ key, name }));
+  })();
 
   return (
     <>
@@ -215,6 +290,47 @@ export function AdvancedFilterDrawer({
                     );
                   })}
                 </div>
+              </fieldset>
+
+              {/* Athlete tags from training_plan.db (issue #15) */}
+              <fieldset className="filter-tags">
+                <legend className="filter-tags__legend">Tags</legend>
+                <p className="filter-drawer__hint">
+                  Show workouts that have any of the selected tags.
+                </p>
+                {tagsLoading ? (
+                  <p className="filter-tags__empty muted">Loading tags…</p>
+                ) : null}
+                {tagsError ? <p className="error">{tagsError}</p> : null}
+                {!tagsLoading && !tagsError && tagOptions.length === 0 ? (
+                  <p className="filter-tags__empty muted">
+                    No tags yet. Add tags on a workout detail page.
+                  </p>
+                ) : null}
+                {!tagsLoading && tagOptions.length > 0 ? (
+                  <div
+                    className="filter-tags__presets"
+                    role="group"
+                    aria-label="Workout tags"
+                  >
+                    {tagOptions.map((tag) => {
+                      const selected = value.tags.some(
+                        (name) => normalizeTagName(name) === tag.key,
+                      );
+                      return (
+                        <button
+                          key={tag.key}
+                          type="button"
+                          className={selected ? "btn btn--active" : "btn"}
+                          aria-pressed={selected}
+                          onClick={() => toggleTag(tag.name)}
+                        >
+                          {tag.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </fieldset>
             </div>
 

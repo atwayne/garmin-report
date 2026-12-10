@@ -2679,6 +2679,36 @@ select {
   gap: 0.5rem;
 }
 
+/* Athlete tag multi-select in the advanced filter drawer (issue #15) */
+.filter-tags {
+  margin: 0.5rem 0 0;
+  padding: 0.85rem 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.filter-tags__legend {
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filter-tags__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.filter-tags__empty {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .filter-drawer__footer {
   display: flex;
   justify-content: space-between;

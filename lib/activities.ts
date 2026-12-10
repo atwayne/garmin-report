@@ -99,7 +99,7 @@ export type ActivityDetail = ActivitySummary & {
 /** Placeholder SQL for the IN (...) list of running types */
 const RUNNING_IN_CLAUSE = RUNNING_TYPE_KEYS.map(() => "?").join(", ");
 
-/** Optional race / distance filters layered on the date range */
+/** Optional race / distance / tag filters layered on the date range */
 export type ActivityListFilters = {
   /** When true, only activities with event_type = 'race' */
   raceOnly?: boolean;
@@ -107,6 +107,12 @@ export type ActivityListFilters = {
   minDistanceM?: number | null;
   /** Inclusive maximum distance in meters */
   maxDistanceM?: number | null;
+  /**
+   * When set, only these activity ids are returned.
+   * Empty array means the tag filter matched nothing (return empty list).
+   * Undefined means no tag filter is active.
+   */
+  activityIds?: number[] | null;
 };
 
 /**
@@ -141,6 +147,19 @@ export function listRunningActivities(
   if (filters.maxDistanceM != null && Number.isFinite(filters.maxDistanceM)) {
     conditions.push("distance_m <= ?");
     params.push(filters.maxDistanceM);
+  }
+
+  // Tag filter resolves ids in training_plan.db; empty means no matches
+  if (filters.activityIds != null) {
+    if (filters.activityIds.length === 0) {
+      return {
+        activities: [],
+        totals: computeTotals([]),
+      };
+    }
+    const placeholders = filters.activityIds.map(() => "?").join(", ");
+    conditions.push(`activity_id IN (${placeholders})`);
+    params.push(...filters.activityIds);
   }
 
   const rows = db

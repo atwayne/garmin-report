@@ -15,6 +15,7 @@ import { ViewModeToggle } from "@/components/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
 import { type HomeModuleId } from "@/lib/homeModule";
+import { dedupeTagNames } from "@/lib/tagTypes";
 import {
   DEFAULT_VIEW_MODE,
   isViewModeId,
@@ -46,10 +47,13 @@ export function readAdvancedFilters(
   const raceParam = searchParams.get("race");
   const minKm = searchParams.get("minKm") ?? "";
   const maxKm = searchParams.get("maxKm") ?? "";
+  // Repeated tag= params keep multi-select shareable in the URL
+  const tags = dedupeTagNames(searchParams.getAll("tag"));
   return {
     raceOnly: raceParam === "1" || raceParam === "true",
     minDistanceKm: minKm,
     maxDistanceKm: maxKm,
+    tags,
   };
 }
 
@@ -66,6 +70,9 @@ function appendAdvancedFilters(
   }
   if (filters.maxDistanceKm.trim() !== "") {
     params.set("maxKm", filters.maxDistanceKm.trim());
+  }
+  for (const tag of dedupeTagNames(filters.tags)) {
+    params.append("tag", tag);
   }
 }
 
