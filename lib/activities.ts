@@ -4,6 +4,7 @@ import {
   resolveFitsDir,
   resolveFitThumbnailsDir,
 } from "./db";
+import { getDailyWellnessSnapshot } from "./health";
 import {
   buildWorkoutComparison,
   type WorkoutComparison,
@@ -88,6 +89,10 @@ export type ActivityDetail = ActivitySummary & {
   laps: ActivityLap[];
   /** Null when no workout plan or laps do not link to steps */
   workoutComparison: WorkoutComparison | null;
+  /** Overnight HRV (ms) for calendarDate; null when unavailable */
+  hrvMs: number | null;
+  /** Resting HR (bpm) for calendarDate; null when unavailable */
+  restingHr: number | null;
 };
 
 /** Placeholder SQL for the IN (...) list of running types */
@@ -221,7 +226,10 @@ export function getRunningActivity(
       `,
     )
     .get(activityId, ...RUNNING_TYPE_KEYS) as
-    | (Omit<ActivityDetail, "laps" | "workoutComparison" | "hasFitThumbnail"> & {
+    | (Omit<
+        ActivityDetail,
+        "laps" | "workoutComparison" | "hasFitThumbnail" | "hrvMs" | "restingHr"
+      > & {
         fitThumbnailPath: string | null;
       })
     | undefined;
@@ -231,6 +239,11 @@ export function getRunningActivity(
   // Filename stays server-side; clients only get a presence flag
   const { fitThumbnailPath, ...activityFields } = row;
   const hasFitThumbnail = Boolean(fitThumbnailPath?.trim());
+
+  // Day-of wellness labels keyed off the activity calendar date (issue #11)
+  const wellness = activityFields.calendarDate
+    ? getDailyWellnessSnapshot(activityFields.calendarDate)
+    : { hrvMs: null, restingHr: null };
 
   // Executed laps from FIT analysis (activity_splits is deprecated)
   const laps = db
@@ -296,7 +309,14 @@ export function getRunningActivity(
     laps,
   );
 
-  return { ...activityFields, hasFitThumbnail, laps, workoutComparison };
+  return {
+    ...activityFields,
+    hasFitThumbnail,
+    laps,
+    workoutComparison,
+    hrvMs: wellness.hrvMs,
+    restingHr: wellness.restingHr,
+  };
 }
 
 /**

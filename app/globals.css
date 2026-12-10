@@ -1727,6 +1727,28 @@ select {
   color: var(--text-muted);
 }
 
+/* Compact HRV / Rest HR chips under the detail meta (issue #11) */
+.detail-wellness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.detail-wellness__label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}
+
 /* Native SVG is 256×256; display at a readable detail size */
 .course-thumb {
   width: min(11rem, 42vw);

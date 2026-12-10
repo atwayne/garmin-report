@@ -18,6 +18,7 @@ import {
   formatDuration,
   formatElevation,
   formatHr,
+  formatHrvMs,
   formatPace,
   formatPaceRange,
 } from "@/lib/format";
@@ -336,6 +337,15 @@ function ActivityDetailContent() {
                 ? ` · ${activity.startTimeLocal}`
                 : ""}
             </p>
+            {/* Small day-of wellness labels from the workout calendar date */}
+            <div className="detail-wellness" aria-label="Day wellness">
+              <span className="detail-wellness__label">
+                HRV {formatHrvMs(activity.hrvMs)}
+              </span>
+              <span className="detail-wellness__label">
+                Rest HR {formatHr(activity.restingHr)}
+              </span>
+            </div>
           </div>
           {activity.hasFitThumbnail ? (
             <CourseThumbnail activityId={activity.activityId} />

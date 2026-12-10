@@ -159,3 +159,46 @@ export function listHealthMetrics(
 
   return { hrv, sleep, bodyBattery, restingHr, vo2Max };
 }
+
+/** Wellness snapshot for a single calendar day (workout detail labels) */
+export type DailyWellnessSnapshot = {
+  /** Overnight HRV average in ms; null when no daily_hrv row */
+  hrvMs: number | null;
+  /** Resting heart rate in bpm; null when no daily_heart_rate row */
+  restingHr: number | null;
+};
+
+/**
+ * Load HRV + resting HR for one YYYY-MM-DD (used on the workout detail page).
+ * Missing rows return nulls so the UI can hide or show placeholders.
+ */
+export function getDailyWellnessSnapshot(
+  calendarDate: string,
+): DailyWellnessSnapshot {
+  const db = getDb();
+
+  const hrvRow = db
+    .prepare(
+      `
+      SELECT last_night_avg AS hrvMs
+      FROM daily_hrv
+      WHERE calendar_date = ?
+      `,
+    )
+    .get(calendarDate) as { hrvMs: number | null } | undefined;
+
+  const restingRow = db
+    .prepare(
+      `
+      SELECT resting_hr AS restingHr
+      FROM daily_heart_rate
+      WHERE calendar_date = ?
+      `,
+    )
+    .get(calendarDate) as { restingHr: number | null } | undefined;
+
+  return {
+    hrvMs: hrvRow?.hrvMs ?? null,
+    restingHr: restingRow?.restingHr ?? null,
+  };
+}
