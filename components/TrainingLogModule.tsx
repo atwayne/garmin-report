@@ -7,6 +7,7 @@ import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { formatDistanceKm } from "@/lib/format";
 import type { HomeModuleId } from "@/lib/homeModule";
 import {
+  TRAINING_LOG_LEGEND,
   buildTrainingLogWeeks,
   formatTrainingLogCircleDistance,
   getTrainingLogCircleKind,
@@ -108,7 +109,7 @@ function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
 
 /**
  * Weekly calendar training log: Mon–Sun rows, newest week first.
- * Circles encode distance / event type; past idle days show Rest.
+ * Circles encode distance + training-effect category; races stay distinct.
  */
 export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
   const router = useRouter();
@@ -165,15 +166,20 @@ export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
 
   return (
     <div className="training-log-module">
-      <section className="panel training-log__intro">
-        <h2 className="training-log__title">Training log</h2>
-        <p className="training-log__copy muted">
-          Weekly calendar of runs, newest week first. Circle size tracks
-          distance; races and long runs over 21 km use distinct styles.
-        </p>
-      </section>
-
       <section className="panel training-log__board">
+        {/* Color key — Recharts line icon (stroke + hollow dot) + label, right-aligned */}
+        <ul className="training-log__legend" aria-label="Training log color key">
+          {TRAINING_LOG_LEGEND.map((item) => (
+            <li
+              key={item.kind}
+              className={`training-log__legend-item training-log__legend-item--${item.kind}`}
+            >
+              <span className="training-log__legend-icon" aria-hidden="true" />
+              <span className="training-log__legend-label">{item.label}</span>
+            </li>
+          ))}
+        </ul>
+
         {error ? <p className="error">{error}</p> : null}
         {loading && activities.length === 0 ? (
           <p className="muted">Loading training log…</p>

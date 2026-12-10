@@ -38,6 +38,8 @@ export type ActivitySummary = {
   calories: number | null;
   elevationGainM: number | null;
   locationName: string | null;
+  /** Garmin primary training-effect label (e.g. RECOVERY, TEMPO); null when unset */
+  trainingEffectLabel: string | null;
   /** True when a course-shape SVG exists on disk for this activity */
   hasFitThumbnail: boolean;
 };
@@ -81,7 +83,6 @@ export type ActivityDetail = ActivitySummary & {
   maxRunningCadence: number | null;
   aerobicTrainingEffect: number | null;
   anaerobicTrainingEffect: number | null;
-  trainingEffectLabel: string | null;
   vo2MaxValue: number | null;
   averagePower: number | null;
   steps: number | null;
@@ -159,6 +160,7 @@ export function listRunningActivities(
         calories AS calories,
         elevation_gain_m AS elevationGainM,
         location_name AS locationName,
+        training_effect_label AS trainingEffectLabel,
         fit_thumbnail_path AS fitThumbnailPath
       FROM activities
       WHERE ${conditions.join("\n        AND ")}

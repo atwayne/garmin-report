@@ -1,20 +1,35 @@
 import type { ActivitySummary } from "./activities";
-import { COURSE_LONG_MIN_M } from "./courseThumbnail";
 import { toLocalDateString } from "./format";
-
-/** Long-run threshold used for the special circle style (issue #9) */
-export const LONG_RUN_MIN_M = COURSE_LONG_MIN_M;
 
 /** Distance text is shown inside the circle at or above this distance */
 export const CIRCLE_DISTANCE_LABEL_MIN_M = 5_000;
 
-/** Circle visual category for the weekly training log */
+/**
+ * Circle visual category for the weekly training log.
+ * Race overrides training-effect colors; unknown covers missing/unrecognized labels.
+ */
 export type TrainingLogCircleKind =
   | "race"
-  | "long"
-  | "trail"
-  | "track"
-  | "run";
+  | "low-aerobic"
+  | "high-aerobic"
+  | "anaerobic"
+  | "unknown";
+
+/** Legend entries shown above the training-log calendar */
+export type TrainingLogLegendItem = {
+  /** CSS modifier matching `.training-log__circle--*` */
+  kind: Exclude<TrainingLogCircleKind, "unknown">;
+  /** Short label for the legend row */
+  label: string;
+};
+
+/** Ordered color key for the log board (matches fill categories) */
+export const TRAINING_LOG_LEGEND: readonly TrainingLogLegendItem[] = [
+  { kind: "low-aerobic", label: "Low aerobic" },
+  { kind: "high-aerobic", label: "High" },
+  { kind: "anaerobic", label: "Anaerobic" },
+  { kind: "race", label: "Race" },
+] as const;
 
 /** One calendar day inside a Mon–Sun training-log week */
 export type TrainingLogDay = {
@@ -55,6 +70,43 @@ const SHORT_MONTHS = [
   "Nov",
   "Dec",
 ] as const;
+
+/**
+ * Normalize Garmin TE labels (enum or display text) for category lookup.
+ * Examples: "VO2 Max" → "VO2MAX", "Lactate Threshold" → "LACTATETHRESHOLD".
+ */
+function normalizeTrainingEffectKey(label: string | null | undefined): string {
+  if (!label) return "";
+  return label.trim().toUpperCase().replace(/[_-\s]+/g, "");
+}
+
+/** Low aerobic: Recovery / Base (and AEROBIC_BASE from the DB) */
+const LOW_AEROBIC_KEYS = new Set([
+  "RECOVERY",
+  "BASE",
+  "AEROBICBASE",
+]);
+
+/** High aerobic: Tempo / Threshold / VO2 Max */
+const HIGH_AEROBIC_KEYS = new Set([
+  "TEMPO",
+  "THRESHOLD",
+  "LACTATETHRESHOLD",
+  "VO2MAX",
+  "VO2",
+]);
+
+/**
+ * Anaerobic: Anaerobic Capacity / Sprinting.
+ * SPEED is the Garmin enum seen in this DB for sprint sessions.
+ */
+const ANAEROBIC_KEYS = new Set([
+  "ANAEROBICCAPACITY",
+  "ANAEROBIC",
+  "SPRINTING",
+  "SPRINT",
+  "SPEED",
+]);
 
 /** Parse YYYY-MM-DD as local calendar parts */
 function parseLocalDateParts(
@@ -112,29 +164,41 @@ export function formatWeekRangeLabel(
 }
 
 /**
+ * Map a training-effect label to a fill category.
+ * Accepts both human labels from the issue and Garmin enum strings from SQLite.
+ */
+export function getTrainingEffectCircleKind(
+  trainingEffectLabel: string | null | undefined,
+): Exclude<TrainingLogCircleKind, "race"> {
+  const key = normalizeTrainingEffectKey(trainingEffectLabel);
+  if (!key || key === "UNKNOWN") return "unknown";
+  if (LOW_AEROBIC_KEYS.has(key)) return "low-aerobic";
+  if (HIGH_AEROBIC_KEYS.has(key)) return "high-aerobic";
+  if (ANAEROBIC_KEYS.has(key)) return "anaerobic";
+  return "unknown";
+}
+
+/**
  * Pick the circle style for an activity.
- * Races and long runs (>21 km) win over activity-type styles.
+ * Races always win so they stay visually distinct from TE colors.
  */
 export function getTrainingLogCircleKind(
-  activity: ActivitySummary,
+  activity: Pick<ActivitySummary, "eventType" | "trainingEffectLabel">,
 ): TrainingLogCircleKind {
   if (activity.eventType === "race") return "race";
-  if ((activity.distanceM ?? 0) >= LONG_RUN_MIN_M) return "long";
-  if (activity.activityTypeKey === "trail_running") return "trail";
-  if (activity.activityTypeKey === "track_running") return "track";
-  return "run";
+  return getTrainingEffectCircleKind(activity.trainingEffectLabel);
 }
 
 /**
  * Map distance to a circle diameter in pixels.
- * Short jogs stay compact; marathon-length runs approach the max size.
+ * Wider range than the original 28–56 so short vs marathon distances read clearly.
  */
 export function getTrainingLogCircleSizePx(
   distanceM: number | null | undefined,
 ): number {
   const km = Math.max(0, (distanceM ?? 0) / 1000);
-  const minPx = 28;
-  const maxPx = 56;
+  const minPx = 18;
+  const maxPx = 72;
   // Soft clamp so ~42 km fills the max without overshooting tiny runs
   const t = Math.min(1, km / 42);
   return Math.round(minPx + (maxPx - minPx) * Math.sqrt(t));
@@ -146,11 +210,8 @@ export function formatTrainingLogCircleDistance(
 ): string | null {
   if (distanceM == null || !Number.isFinite(distanceM)) return null;
   if (distanceM < CIRCLE_DISTANCE_LABEL_MIN_M) return null;
-  const km = distanceM / 1000;
-  // Whole numbers stay clean ("21"); otherwise one decimal ("12.4")
-  return Number.isInteger(km) || Math.abs(km - Math.round(km)) < 0.05
-    ? String(Math.round(km))
-    : km.toFixed(1);
+  // Always one decimal so whole km still read as "30.0"
+  return (distanceM / 1000).toFixed(1);
 }
 
 /**
