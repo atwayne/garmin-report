@@ -9,6 +9,7 @@ import {
 } from "@/components/HealthModule";
 import { HomeModuleTabs } from "@/components/HomeModuleTabs";
 import { PlanModule } from "@/components/PlanModule";
+import { TrainingLogModule } from "@/components/TrainingLogModule";
 import {
   WorkoutsModule,
   getDefaultWorkoutRange,
@@ -106,6 +107,16 @@ function HomePageContent() {
           initialView={workoutSeeds.view}
           initialFilters={workoutSeeds.filters}
         />
+      </div>
+
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id="home-module-panel-log"
+        aria-labelledby="home-module-tab-log"
+        hidden={activeModule !== "log"}
+      >
+        <TrainingLogModule homeModule={activeModule} />
       </div>
 
       <div

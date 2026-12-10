@@ -2811,6 +2811,205 @@ select {
   stroke: color-mix(in srgb, #fff 65%, var(--text));
 }
 
+/* Weekly calendar training log (issue #9) */
+.training-log__intro {
+  margin-bottom: 1rem;
+}
+
+.training-log__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+.training-log__copy {
+  margin: 0;
+  max-width: 42rem;
+}
+
+.training-log__board {
+  overflow-x: auto;
+}
+
+.training-log {
+  min-width: 52rem;
+}
+
+.training-log__header,
+.training-log__week {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.training-log__header {
+  margin-bottom: 0.55rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.training-log__week {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+}
+
+.training-log__week:last-child {
+  border-bottom: none;
+}
+
+.training-log__week-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.35rem;
+}
+
+.training-log__week-meta--spacer {
+  visibility: hidden;
+}
+
+.training-log__week-range {
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.training-log__week-total {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.training-log__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.training-log__weekday {
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.training-log__day {
+  min-height: 5.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
+  padding: 0.35rem 0.2rem;
+}
+
+.training-log__day--future {
+  background: transparent;
+}
+
+.training-log__day--rest {
+  justify-content: center;
+}
+
+.training-log__rest {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.training-log__activity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.training-log__activity:hover {
+  text-decoration: none;
+}
+
+.training-log__activity:hover .training-log__activity-title {
+  color: var(--accent);
+}
+
+.training-log__activity:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.training-log__circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bg-elevated) 35%, transparent);
+}
+
+/* Default run */
+.training-log__circle--run {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* Trail runs */
+.training-log__circle--trail {
+  background: color-mix(in srgb, #6b8f3a 78%, var(--accent));
+  color: #f7fff0;
+}
+
+/* Track sessions */
+.training-log__circle--track {
+  background: color-mix(in srgb, #3b6ea8 80%, var(--accent));
+  color: #f3f8ff;
+}
+
+/* Long runs ≥ 21 km */
+.training-log__circle--long {
+  background: color-mix(in srgb, var(--danger) 72%, #7a1f1f);
+  color: #fff7f7;
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+/* Races */
+.training-log__circle--race {
+  background: color-mix(in srgb, #c9a227 75%, #8a6a10);
+  color: #1c1608;
+  border-color: color-mix(in srgb, #f0d56a 55%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #fff 28%, transparent),
+    0 0 0 1px color-mix(in srgb, #c9a227 40%, transparent);
+}
+
+.training-log__circle-distance {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.training-log__activity-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+  max-width: 100%;
+  word-break: break-word;
+}
+
 @media (max-width: 720px) {
   .app-header {
     flex-direction: column;

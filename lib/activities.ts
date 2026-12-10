@@ -400,3 +400,31 @@ export function isValidDateParam(value: string | null): value is string {
   if (!value) return false;
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
+
+/**
+ * Earliest and latest calendar_date among running activities.
+ * Returns null when the table has no matching rows.
+ */
+export function getRunningActivityDateBounds(): {
+  from: string;
+  to: string;
+} | null {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `
+      SELECT
+        MIN(calendar_date) AS fromDate,
+        MAX(calendar_date) AS toDate
+      FROM activities
+      WHERE activity_type_key IN (${RUNNING_IN_CLAUSE})
+        AND calendar_date IS NOT NULL
+      `,
+    )
+    .get(...RUNNING_TYPE_KEYS) as
+    | { fromDate: string | null; toDate: string | null }
+    | undefined;
+
+  if (!row?.fromDate || !row?.toDate) return null;
+  return { from: row.fromDate, to: row.toDate };
+}
