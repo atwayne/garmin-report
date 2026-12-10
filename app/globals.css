@@ -1592,11 +1592,23 @@ select {
 }
 
 .theme-switcher__select {
-  background: var(--bg-muted);
+  /* Hide the native caret so we can inset a custom one from the right border */
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--bg-muted);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%235b6573' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 0.7rem 0.45rem;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 0.4rem 0.65rem;
+  padding: 0.4rem 1.85rem 0.4rem 0.65rem;
+}
+
+/* Match the custom caret to dark-theme muted text */
+[data-theme="dark"] .theme-switcher__select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%239aa7b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .date-range {
