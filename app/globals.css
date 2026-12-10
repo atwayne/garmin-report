@@ -1754,6 +1754,7 @@ select {
   width: min(11rem, 42vw);
   height: min(11rem, 42vw);
   flex: 0 0 auto;
+  /* Shared thumbnail background across detail + share mosaic (issue #12) */
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -1766,13 +1767,48 @@ select {
   height: 100%;
 }
 
-/* App theme (data-theme) overrides the SVG's prefers-color-scheme strokes */
+/*
+ * Category stroke colors override the SVG's prefers-color-scheme defaults.
+ * Categories: short (<7 km), normal, long (≥21 km), race.
+ */
 .course-thumb .course {
   stroke: var(--text);
 }
 
 .course-thumb .mark {
   stroke: var(--text-muted);
+}
+
+.course-thumb--short .course {
+  stroke: color-mix(in srgb, var(--accent) 62%, var(--text-muted));
+}
+
+.course-thumb--short .mark {
+  stroke: color-mix(in srgb, var(--accent) 40%, var(--text-muted));
+}
+
+.course-thumb--normal .course {
+  stroke: var(--text);
+}
+
+.course-thumb--normal .mark {
+  stroke: var(--text-muted);
+}
+
+.course-thumb--long .course {
+  stroke: color-mix(in srgb, var(--danger) 78%, var(--text));
+}
+
+.course-thumb--long .mark {
+  stroke: color-mix(in srgb, var(--danger) 55%, var(--text-muted));
+}
+
+.course-thumb--race .course {
+  stroke: color-mix(in srgb, #c9a227 82%, var(--text));
+}
+
+.course-thumb--race .mark {
+  stroke: color-mix(in srgb, #c9a227 55%, var(--text-muted));
 }
 
 .metrics-grid {
@@ -2787,21 +2823,8 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-/* Short runs (< 7 km) */
-.share-card__thumb-cell--light {
-  background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-elevated));
-}
-
-/* Mid-distance runs (7–21 km) */
-.share-card__thumb-cell--neutral {
-  background: color-mix(in srgb, var(--bg-muted) 72%, var(--text-muted));
-}
-
-/* Long runs (> 21 km) */
-.share-card__thumb-cell--long {
-  background: color-mix(in srgb, var(--danger) 42%, var(--bg-muted));
+  /* Match detail-page thumbnail background (issue #12) */
+  background: var(--bg);
 }
 
 .share-card__thumb-svg {
@@ -2816,21 +2839,45 @@ select {
   height: 100%;
 }
 
-/* Keep course strokes legible on every distance tint */
+/* Category stroke colors — same mapping as `.course-thumb--*` */
 .share-card__thumb-cell .course {
-  stroke: color-mix(in srgb, var(--text) 82%, transparent);
+  stroke: var(--text);
 }
 
 .share-card__thumb-cell .mark {
-  stroke: color-mix(in srgb, var(--text) 55%, transparent);
+  stroke: var(--text-muted);
+}
+
+.share-card__thumb-cell--short .course {
+  stroke: color-mix(in srgb, var(--accent) 62%, var(--text-muted));
+}
+
+.share-card__thumb-cell--short .mark {
+  stroke: color-mix(in srgb, var(--accent) 40%, var(--text-muted));
+}
+
+.share-card__thumb-cell--normal .course {
+  stroke: var(--text);
+}
+
+.share-card__thumb-cell--normal .mark {
+  stroke: var(--text-muted);
 }
 
 .share-card__thumb-cell--long .course {
-  stroke: color-mix(in srgb, #fff 88%, var(--text));
+  stroke: color-mix(in srgb, var(--danger) 78%, var(--text));
 }
 
 .share-card__thumb-cell--long .mark {
-  stroke: color-mix(in srgb, #fff 65%, var(--text));
+  stroke: color-mix(in srgb, var(--danger) 55%, var(--text-muted));
+}
+
+.share-card__thumb-cell--race .course {
+  stroke: color-mix(in srgb, #c9a227 82%, var(--text));
+}
+
+.share-card__thumb-cell--race .mark {
+  stroke: color-mix(in srgb, #c9a227 55%, var(--text-muted));
 }
 
 /* Weekly calendar training log (issue #9) */

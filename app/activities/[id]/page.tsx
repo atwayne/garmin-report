@@ -12,6 +12,10 @@ import type {
   WorkoutStepComparison,
 } from "@/lib/activities";
 import {
+  getCourseThumbnailCategory,
+  type CourseThumbnailCategory,
+} from "@/lib/courseThumbnail";
+import {
   formatCalories,
   formatDate,
   formatDistanceKm,
@@ -69,8 +73,15 @@ function matchesLapTypeFilter(
 /**
  * Loads the course-shape SVG and inlines it so app theme tokens can override
  * the file's prefers-color-scheme strokes (see garmin-data schema notes).
+ * Category modifier selects the stroke color (issue #12).
  */
-function CourseThumbnail({ activityId }: { activityId: number }) {
+function CourseThumbnail({
+  activityId,
+  category,
+}: {
+  activityId: number;
+  category: CourseThumbnailCategory;
+}) {
   const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
 
   useEffect(() => {
@@ -102,7 +113,7 @@ function CourseThumbnail({ activityId }: { activityId: number }) {
 
   return (
     <div
-      className="course-thumb"
+      className={`course-thumb course-thumb--${category}`}
       role="img"
       aria-label="Course shape"
       // Trusted SVG generated locally by garmin-data from FIT GPS points
@@ -348,7 +359,10 @@ function ActivityDetailContent() {
             </div>
           </div>
           {activity.hasFitThumbnail ? (
-            <CourseThumbnail activityId={activity.activityId} />
+            <CourseThumbnail
+              activityId={activity.activityId}
+              category={getCourseThumbnailCategory(activity)}
+            />
           ) : null}
         </div>
 

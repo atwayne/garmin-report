@@ -9,6 +9,7 @@ import {
   type RefObject,
 } from "react";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
+import { getCourseThumbnailCategory } from "@/lib/courseThumbnail";
 import {
   formatDate,
   formatDistanceKm,
@@ -86,20 +87,6 @@ function ShareCardChart({ groups }: { groups: MileageGroup[] }) {
   );
 }
 
-/** Distance bands that tint thumbnail mosaic cells */
-const SHORT_RUN_MAX_M = 7_000;
-const LONG_RUN_MIN_M = 21_000;
-
-/** Map a run distance to the mosaic cell color tone */
-function distanceThumbTone(
-  distanceM: number | null | undefined,
-): "light" | "neutral" | "long" {
-  const meters = distanceM ?? 0;
-  if (meters < SHORT_RUN_MAX_M) return "light";
-  if (meters > LONG_RUN_MIN_M) return "long";
-  return "neutral";
-}
-
 /** Compact course SVG for one mosaic cell (no-op when missing) */
 function ShareThumbCellImage({ activityId }: { activityId: number }) {
   const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
@@ -140,9 +127,9 @@ function ShareThumbCellImage({ activityId }: { activityId: number }) {
   );
 }
 
-/** One distance-tinted mosaic cell, optionally with a course thumbnail */
+/** One mosaic cell with category stroke + shared background (issue #12) */
 function ShareThumbCell({ activity }: { activity: ActivitySummary }) {
-  const tone = distanceThumbTone(activity.distanceM);
+  const category = getCourseThumbnailCategory(activity);
   const label = [
     activity.activityName?.trim() || "Run",
     formatDistanceKm(activity.distanceM),
@@ -150,7 +137,7 @@ function ShareThumbCell({ activity }: { activity: ActivitySummary }) {
 
   return (
     <div
-      className={`share-card__thumb-cell share-card__thumb-cell--${tone}`}
+      className={`share-card__thumb-cell share-card__thumb-cell--${category}`}
       title={label}
       aria-label={label}
     >

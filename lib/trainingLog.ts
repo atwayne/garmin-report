@@ -1,8 +1,9 @@
 import type { ActivitySummary } from "./activities";
+import { COURSE_LONG_MIN_M } from "./courseThumbnail";
 import { toLocalDateString } from "./format";
 
 /** Long-run threshold used for the special circle style (issue #9) */
-export const LONG_RUN_MIN_M = 21_000;
+export const LONG_RUN_MIN_M = COURSE_LONG_MIN_M;
 
 /** Distance text is shown inside the circle at or above this distance */
 export const CIRCLE_DISTANCE_LABEL_MIN_M = 5_000;
