@@ -271,6 +271,27 @@ function migratePlanDb(db: Database.Database): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    -- Athlete-defined workout tags (case-insensitive uniqueness via name_normalized)
+    CREATE TABLE IF NOT EXISTS tags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      name_normalized TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    );
+
+    -- Junction table so workouts can be filtered by tag efficiently
+    CREATE TABLE IF NOT EXISTS activity_tags (
+      activity_id INTEGER NOT NULL,
+      tag_id INTEGER NOT NULL REFERENCES tags(id),
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (activity_id, tag_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_activity_tags_tag_id
+      ON activity_tags(tag_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_tags_activity_id
+      ON activity_tags(activity_id);
   `);
 
   // Older DBs created before agent_instruction still need the column

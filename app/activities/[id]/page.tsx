@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { CoachAnalyse } from "@/components/CoachAnalyse";
 import { WorkoutNote } from "@/components/WorkoutNote";
 import { WorkoutPlanLink } from "@/components/WorkoutPlanLink";
+import { WorkoutTags } from "@/components/WorkoutTags";
 import type {
   ActivityDetail,
   ActivityLap,
@@ -357,6 +358,8 @@ function ActivityDetailContent() {
                 Rest HR {formatHr(activity.restingHr)}
               </span>
             </div>
+            {/* Athlete tags under wellness chips (issue #14) */}
+            <WorkoutTags activityId={activity.activityId} />
           </div>
           {activity.hasFitThumbnail ? (
             <CourseThumbnail

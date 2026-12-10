@@ -1839,6 +1839,146 @@ select {
   line-height: 1.35;
 }
 
+/* Workout tags row directly under detail-wellness (issue #14) */
+.detail-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.65rem;
+}
+
+.detail-tags__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.detail-tags__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.detail-tags__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.detail-tags__chip--editable {
+  padding-right: 0.2rem;
+}
+
+.detail-tags__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.detail-tags__remove:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.detail-tags__remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.detail-tags__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.detail-tags__edit-btn {
+  margin: 0;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.detail-tags__edit-btn:hover {
+  color: var(--text);
+  border-color: var(--text-muted);
+}
+
+.detail-tags__edit-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.detail-tags__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.detail-tags__custom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.detail-tags__custom-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.detail-tags__custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.detail-tags__input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.detail-tags__input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.detail-tags__hint {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
 /* Native SVG is 256×256; display at a readable detail size */
 .course-thumb {
   width: min(11rem, 42vw);
