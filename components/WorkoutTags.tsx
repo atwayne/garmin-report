@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   COMMON_WORKOUT_TAGS,
   dedupeTagNames,
@@ -20,14 +27,19 @@ type TagsState =
 
 /**
  * Inline workout tags under the detail wellness chips.
- * Common presets + custom input; saves the full set via PUT.
+ * One compact input: type to match builtins (popup), Tab to add a custom tag.
  */
 export function WorkoutTags({ activityId }: WorkoutTagsProps) {
   const [state, setState] = useState<TagsState>({ status: "loading" });
-  const [customInput, setCustomInput] = useState("");
+  const [input, setInput] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   /** False once tags are loaded; empty sets stay editable */
   const [editing, setEditing] = useState(true);
+  /** Highlighted suggestion index in the match popup */
+  const [activeSuggestion, setActiveSuggestion] = useState(0);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +47,8 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
     async function load() {
       setState({ status: "loading" });
       setSaveError(null);
-      setCustomInput("");
+      setInput("");
+      setPopupOpen(false);
 
       try {
         const response = await fetch(`/api/activities/${activityId}/tags`);
@@ -93,7 +106,8 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
 
       const saved = (data.tags ?? []).map((tag) => tag.name);
       setState({ status: "ready", draft: saved, saved });
-      setCustomInput("");
+      setInput("");
+      setPopupOpen(false);
       // Return to read-only when there is content; keep editor for empty sets
       setEditing(saved.length === 0);
     } catch (err) {
@@ -112,27 +126,14 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
   function handleCancelEdit() {
     if (state.status === "loading" || state.status === "saving") return;
     setSaveError(null);
-    setCustomInput("");
+    setInput("");
+    setPopupOpen(false);
     setState({
       status: "ready",
       draft: state.saved,
       saved: state.saved,
     });
     setEditing(false);
-  }
-
-  function toggleCommonTag(tag: string) {
-    if (state.status === "loading" || state.status === "saving") return;
-    const key = normalizeTagName(tag);
-    const hasTag = state.draft.some((name) => normalizeTagName(name) === key);
-    const next = hasTag
-      ? state.draft.filter((name) => normalizeTagName(name) !== key)
-      : dedupeTagNames([...state.draft, tag]);
-    setState({
-      status: state.status === "error" ? "ready" : state.status,
-      draft: next,
-      saved: state.saved,
-    });
   }
 
   function removeTag(tag: string) {
@@ -145,9 +146,10 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
     });
   }
 
-  function addCustomTag() {
+  /** Commit a tag name into the draft and clear the input */
+  function commitTag(raw: string) {
     if (state.status === "loading" || state.status === "saving") return;
-    const trimmed = customInput.trim();
+    const trimmed = raw.trim();
     if (!trimmed) return;
     const next = dedupeTagNames([...state.draft, trimmed]);
     setState({
@@ -155,7 +157,11 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
       draft: next,
       saved: state.saved,
     });
-    setCustomInput("");
+    setInput("");
+    setPopupOpen(false);
+    setActiveSuggestion(0);
+    // Keep focus in the input for rapid multi-tag entry
+    inputRef.current?.focus();
   }
 
   const draft = state.status === "loading" ? [] : state.draft;
@@ -168,6 +174,76 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
   })();
   const busy = state.status === "loading" || state.status === "saving";
   const showEditor = editing || saved.length === 0;
+
+  // Builtin suggestions that match the typed prefix and are not already assigned
+  const suggestions = useMemo(() => {
+    const query = normalizeTagName(input);
+    if (!query) return [];
+    const assigned = new Set(draft.map(normalizeTagName));
+    return COMMON_WORKOUT_TAGS.filter((tag) => {
+      const key = normalizeTagName(tag);
+      if (assigned.has(key)) return false;
+      return key.includes(query);
+    });
+  }, [input, draft]);
+
+  // Keep the highlighted suggestion in range when the match list changes
+  useEffect(() => {
+    if (suggestions.length === 0) {
+      setActiveSuggestion(0);
+      return;
+    }
+    setActiveSuggestion((prev) =>
+      Math.min(prev, suggestions.length - 1),
+    );
+  }, [suggestions]);
+
+  function handleInputChange(value: string) {
+    setInput(value);
+    setPopupOpen(value.trim().length > 0);
+    setActiveSuggestion(0);
+  }
+
+  function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (busy) return;
+
+    const trimmed = input.trim();
+    const hasMatches = popupOpen && suggestions.length > 0;
+
+    if (event.key === "ArrowDown" && hasMatches) {
+      event.preventDefault();
+      setActiveSuggestion((prev) => (prev + 1) % suggestions.length);
+      return;
+    }
+
+    if (event.key === "ArrowUp" && hasMatches) {
+      event.preventDefault();
+      setActiveSuggestion(
+        (prev) => (prev - 1 + suggestions.length) % suggestions.length,
+      );
+      return;
+    }
+
+    if (event.key === "Escape") {
+      if (popupOpen) {
+        event.preventDefault();
+        setPopupOpen(false);
+      }
+      return;
+    }
+
+    // Tab / Enter: pick highlighted builtin when matches exist; otherwise finish custom text
+    if (event.key === "Tab" || event.key === "Enter") {
+      if (!trimmed) return;
+      event.preventDefault();
+      if (hasMatches) {
+        commitTag(suggestions[activeSuggestion] ?? trimmed);
+        return;
+      }
+      // No builtin match — finish as a custom tag
+      commitTag(trimmed);
+    }
+  }
 
   return (
     <div className="detail-tags" aria-label="Workout tags">
@@ -184,7 +260,11 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
         <div className="detail-tags__row">
           <div className="detail-tags__chips" role="list">
             {saved.map((tag) => (
-              <span key={normalizeTagName(tag)} className="detail-tags__chip" role="listitem">
+              <span
+                key={normalizeTagName(tag)}
+                className="detail-tags__chip"
+                role="listitem"
+              >
                 {tag}
               </span>
             ))}
@@ -205,11 +285,9 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
       {state.status !== "loading" && showEditor ? (
         <>
           <div className="detail-tags__row">
-            <div className="detail-tags__chips" role="list">
-              {draft.length === 0 ? (
-                <span className="detail-tags__hint muted">No tags yet</span>
-              ) : (
-                draft.map((tag) => (
+            <div className="detail-tags__editor">
+              <div className="detail-tags__chips" role="list">
+                {draft.map((tag) => (
                   <span
                     key={normalizeTagName(tag)}
                     className="detail-tags__chip detail-tags__chip--editable"
@@ -226,14 +304,79 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
                       ×
                     </button>
                   </span>
-                ))
-              )}
+                ))}
+              </div>
+
+              {/* Single input: popup for builtin matches, Tab for custom tags */}
+              <div className="detail-tags__input-wrap">
+                <input
+                  ref={inputRef}
+                  id="workout-tag-input"
+                  className="detail-tags__input"
+                  type="text"
+                  placeholder={draft.length === 0 ? "Add tag…" : "Add…"}
+                  value={input}
+                  disabled={busy}
+                  autoComplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={popupOpen && suggestions.length > 0}
+                  aria-controls={listboxId}
+                  aria-activedescendant={
+                    popupOpen && suggestions.length > 0
+                      ? `${listboxId}-${activeSuggestion}`
+                      : undefined
+                  }
+                  onChange={(event) => handleInputChange(event.target.value)}
+                  onKeyDown={handleInputKeyDown}
+                  onFocus={() => {
+                    if (input.trim()) setPopupOpen(true);
+                  }}
+                  onBlur={() => {
+                    // Delay so a popup click can commit before the list unmounts
+                    window.setTimeout(() => setPopupOpen(false), 120);
+                  }}
+                />
+                {popupOpen && suggestions.length > 0 ? (
+                  <ul
+                    id={listboxId}
+                    className="detail-tags__popup"
+                    role="listbox"
+                    aria-label="Matching tags"
+                  >
+                    {suggestions.map((tag, index) => (
+                      <li key={tag} role="presentation">
+                        <button
+                          type="button"
+                          id={`${listboxId}-${index}`}
+                          role="option"
+                          aria-selected={index === activeSuggestion}
+                          className={
+                            index === activeSuggestion
+                              ? "detail-tags__popup-item detail-tags__popup-item--active"
+                              : "detail-tags__popup-item"
+                          }
+                          onMouseDown={(event) => {
+                            // Prevent input blur from closing before click commits
+                            event.preventDefault();
+                            commitTag(tag);
+                          }}
+                          onMouseEnter={() => setActiveSuggestion(index)}
+                        >
+                          {tag}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             </div>
+
             <div className="detail-tags__actions">
               {dirty || state.status === "saving" ? (
                 <button
                   type="button"
-                  className="btn btn--active"
+                  className="detail-tags__action-btn detail-tags__action-btn--primary"
                   onClick={() => void handleSave()}
                   disabled={busy}
                 >
@@ -243,68 +386,13 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
               {saved.length > 0 && state.status !== "saving" ? (
                 <button
                   type="button"
-                  className="btn"
+                  className="detail-tags__action-btn"
                   onClick={handleCancelEdit}
                   disabled={busy}
                 >
                   Cancel
                 </button>
               ) : null}
-            </div>
-          </div>
-
-          <div
-            className="detail-tags__presets"
-            role="group"
-            aria-label="Common tags"
-          >
-            {COMMON_WORKOUT_TAGS.map((tag) => {
-              const selected = draft.some(
-                (name) => normalizeTagName(name) === normalizeTagName(tag),
-              );
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  className={selected ? "btn btn--active" : "btn"}
-                  aria-pressed={selected}
-                  onClick={() => toggleCommonTag(tag)}
-                  disabled={busy}
-                >
-                  {tag}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="detail-tags__custom">
-            <label className="detail-tags__custom-label" htmlFor="workout-tag-input">
-              Custom tag
-            </label>
-            <div className="detail-tags__custom-row">
-              <input
-                id="workout-tag-input"
-                className="detail-tags__input"
-                type="text"
-                placeholder="e.g. Tempo feel"
-                value={customInput}
-                disabled={busy}
-                onChange={(event) => setCustomInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addCustomTag();
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className="btn"
-                onClick={addCustomTag}
-                disabled={busy || customInput.trim() === ""}
-              >
-                Add
-              </button>
             </div>
           </div>
 

@@ -381,7 +381,6 @@ export function ShareReport({
         onClick={() => setOpen(true)}
       >
         <ShareIcon />
-        <span className="share-trigger__label">Share</span>
       </button>
 
       {open && totals ? (

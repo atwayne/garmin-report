@@ -165,7 +165,6 @@ export function AdvancedFilterDrawer({
         onClick={() => setOpen(true)}
       >
         <FilterIcon />
-        <span className="filter-trigger__label">Filters</span>
         {active ? <span className="filter-trigger__dot" aria-hidden="true" /> : null}
       </button>
 

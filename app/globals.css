@@ -1843,56 +1843,67 @@ select {
 .detail-tags {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  margin-top: 0.65rem;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
 }
 
 .detail-tags__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
+}
+
+/* Chips + single input share one compact inline strip */
+.detail-tags__editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .detail-tags__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  flex: 1 1 auto;
+  gap: 0.3rem;
   min-width: 0;
 }
 
 .detail-tags__chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.14rem 0.5rem;
+  gap: 0.15rem;
+  padding: 0.1rem 0.4rem;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
-  color: var(--text);
-  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
   font-weight: 500;
+  letter-spacing: 0.01em;
   line-height: 1.35;
 }
 
 .detail-tags__chip--editable {
-  padding-right: 0.2rem;
+  padding-right: 0.15rem;
+  color: var(--text);
 }
 
 .detail-tags__remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
   margin: 0;
   padding: 0;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.95rem;
+  font-size: 0.85rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -1910,73 +1921,110 @@ select {
 .detail-tags__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.3rem;
 }
 
-.detail-tags__edit-btn {
+.detail-tags__edit-btn,
+.detail-tags__action-btn {
   margin: 0;
-  padding: 0.12rem 0.45rem;
+  padding: 0.1rem 0.4rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
   color: var(--text-muted);
   font-size: 0.72rem;
   font-weight: 500;
+  line-height: 1.35;
   cursor: pointer;
 }
 
-.detail-tags__edit-btn:hover {
+.detail-tags__edit-btn:hover,
+.detail-tags__action-btn:hover {
   color: var(--text);
   border-color: var(--text-muted);
 }
 
-.detail-tags__edit-btn:focus-visible {
+.detail-tags__edit-btn:focus-visible,
+.detail-tags__action-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.detail-tags__presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.detail-tags__action-btn--primary {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
 }
 
-.detail-tags__custom {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.detail-tags__custom-label {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.detail-tags__custom-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.detail-tags__input-wrap {
+  position: relative;
+  flex: 1 1 6.5rem;
+  min-width: 5.5rem;
+  max-width: 12rem;
 }
 
 .detail-tags__input {
-  flex: 1 1 10rem;
-  min-width: 0;
-  background: var(--bg);
+  width: 100%;
+  background: transparent;
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.4rem 0.55rem;
-  font-size: 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.35;
 }
 
 .detail-tags__input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.detail-tags__input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+/* Compact suggestion popup for matching builtin tags */
+.detail-tags__popup {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  left: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0.2rem;
+  min-width: 100%;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.detail-tags__popup-item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.28rem 0.45rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.detail-tags__popup-item:hover,
+.detail-tags__popup-item--active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .detail-tags__hint {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
 }
 
 /* Native SVG is 256×256; display at a readable detail size */
@@ -2494,12 +2542,14 @@ select {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
   border-radius: 999px;
-  padding: 0.4rem 0.85rem;
   cursor: pointer;
 }
 
@@ -2521,14 +2571,12 @@ select {
   flex-shrink: 0;
 }
 
-.filter-trigger__label {
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
 .filter-trigger__dot {
-  width: 0.45rem;
-  height: 0.45rem;
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 0.4rem;
+  height: 0.4rem;
   border-radius: 999px;
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--bg-elevated);
@@ -2740,12 +2788,14 @@ select {
 .share-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
   background: var(--accent-soft);
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
   border-radius: 999px;
-  padding: 0.4rem 0.85rem;
   cursor: pointer;
 }
 
@@ -2765,11 +2815,6 @@ select {
 
 .share-trigger__icon {
   flex-shrink: 0;
-}
-
-.share-trigger__label {
-  font-size: 0.9rem;
-  font-weight: 600;
 }
 
 /* Full-screen overlay for the screenshot-ready share card */
