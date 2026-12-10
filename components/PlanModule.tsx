@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   formatEventDistanceKm,
@@ -10,6 +10,7 @@ import {
 import { toLocalDateString } from "@/lib/format";
 import type { RecentWorkoutSummary } from "@/lib/formatRecentWorkouts";
 import type { HomeModuleId } from "@/lib/homeModule";
+import { buildPlanOverview } from "@/lib/planOverview";
 import {
   DEFAULT_PLAN_REFRESH_OPTIONS,
   EMPTY_PLAN_GOAL,
@@ -101,6 +102,8 @@ type PlanApiState = {
   model: string | null;
   updatedAt: string | null;
   messages: PlanMessage[];
+  /** Planned dates linked to recorded activities (overview completion) */
+  completedPlanDates?: string[];
   error?: string;
 };
 
@@ -183,6 +186,8 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   const [completedError, setCompletedError] = useState<string | null>(null);
   /** Upcoming week list starts folded to four days; expand reveals the rest */
   const [upcomingDaysExpanded, setUpcomingDaysExpanded] = useState(false);
+  /** Planned dates with a linked recorded activity (for next-workout logic) */
+  const [completedPlanDates, setCompletedPlanDates] = useState<string[]>([]);
 
   const settingsTitleId = useId();
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -209,6 +214,10 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
     }
     setUpdatedAt(data.updatedAt);
     setMessages(data.messages ?? []);
+    // Only replace when the endpoint includes completion data (GET /api/plan)
+    if (data.completedPlanDates) {
+      setCompletedPlanDates(data.completedPlanDates);
+    }
     setUnsavedPlan(options?.markUnsaved ?? false);
     if (options?.markPersisted != null) {
       setPlanPersisted(options.markPersisted);
@@ -533,6 +542,18 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       ? events.find((event) => event.id === draftEventId)
       : null;
 
+  // Compact timeline / race / next-workout strip near the top (issue #10)
+  const overview = useMemo(() => {
+    if (!plan) return null;
+    return buildPlanOverview({
+      phases: plan.phases,
+      upcomingDays: plan.upcomingDays,
+      eventDate: goal.eventDate,
+      today,
+      completedPlanDates,
+    });
+  }, [plan, goal.eventDate, today, completedPlanDates]);
+
   if (loading) {
     return (
       <section
@@ -690,6 +711,59 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       </div>
 
       {error ? <p className="error plan-module__error">{error}</p> : null}
+
+      {/* Compact training overview: dates, progress, race countdown, next workout */}
+      {overview ? (
+        <div className="plan-overview" aria-label="Training overview">
+          <div className="plan-overview__grid">
+            <div className="plan-overview__item">
+              <span className="plan-overview__label">Plan</span>
+              <span className="plan-overview__value plan-overview__value--inline">
+                {overview.startDate}
+                <span className="plan-overview__sep">→</span>
+                {overview.endDate}
+              </span>
+            </div>
+            <div className="plan-overview__item">
+              <span className="plan-overview__label">Progress</span>
+              <span className="plan-overview__value">
+                {overview.progressLabel}
+              </span>
+            </div>
+            {overview.raceCountdownLabel ? (
+              <div className="plan-overview__item">
+                <span className="plan-overview__label">Race</span>
+                <span className="plan-overview__value">
+                  {overview.raceCountdownLabel}
+                </span>
+              </div>
+            ) : null}
+            <div className="plan-overview__item plan-overview__item--next">
+              <span className="plan-overview__label">Next</span>
+              {overview.nextWorkout ? (
+                <span className="plan-overview__value plan-overview__value--stack">
+                  <span className="plan-overview__next-title">
+                    {overview.nextWorkout.title}
+                  </span>
+                  <span className="plan-overview__next-meta muted">
+                    {overview.nextWorkout.date === today
+                      ? "Today"
+                      : overview.nextWorkout.date}
+                    {overview.nextWorkout.distanceKm != null
+                      ? ` · ${overview.nextWorkout.distanceKm} km`
+                      : ""}
+                    {` · ${overview.nextWorkout.type}`}
+                  </span>
+                </span>
+              ) : (
+                <span className="plan-overview__value muted">
+                  No upcoming workout
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Structured plan output */}
       {plan ? (

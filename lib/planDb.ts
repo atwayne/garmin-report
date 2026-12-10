@@ -894,6 +894,29 @@ export function getActivityPlanDate(activityId: number): string | null {
 }
 
 /**
+ * Planned dates that already have at least one linked activity.
+ * Used by the Plan overview to decide whether today's workout is done.
+ */
+export function listCompletedPlanDates(
+  from: string,
+  to: string,
+): string[] {
+  const db = getPlanDb();
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT planned_date AS plannedDate
+       FROM activity_plan_links
+       WHERE planned_date >= ? AND planned_date <= ?
+       ORDER BY planned_date ASC`,
+    )
+    .all(from, to) as Array<{ plannedDate: string }>;
+
+  return rows
+    .map((row) => row.plannedDate?.trim())
+    .filter((date): date is string => Boolean(date));
+}
+
+/**
  * Batch-load planned_date links for many activities (e.g. recent-workout prompts).
  * Missing ids are omitted from the map.
  */
