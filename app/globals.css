@@ -3530,7 +3530,8 @@ select {
 }
 
 .training-log__week {
-  padding: 0.7rem 0;
+  /* Extra vertical breathing room so week rows are easier to scan (#22) */
+  padding: 1.15rem 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
@@ -3541,8 +3542,9 @@ select {
 .training-log__week-meta {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
   padding-top: 0.35rem;
+  align-items: flex-start;
 }
 
 .training-log__week-meta--spacer {
@@ -3561,6 +3563,46 @@ select {
   color: var(--text-muted);
 }
 
+/* Compact weekly distance-goal ring — only rendered when a goal is set */
+.training-log__week-goal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 0.2rem;
+  color: var(--accent);
+}
+
+.training-log__week-goal-ring {
+  display: block;
+}
+
+.training-log__week-goal-track {
+  stroke: color-mix(in srgb, var(--border) 85%, var(--bg-muted));
+}
+
+.training-log__week-goal-fill {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 0.35s ease;
+}
+
+.training-log__week-goal-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
 .training-log__days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -3577,8 +3619,8 @@ select {
 }
 
 .training-log__day {
-  /* Taller cells so the wider circle size range (#13) does not clip titles */
-  min-height: 6.75rem;
+  /* Taller cells so the larger circle size range (#22) does not clip titles */
+  min-height: 7.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;

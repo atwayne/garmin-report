@@ -51,6 +51,11 @@ export type TrainingLogWeek = {
   rangeLabel: string;
   /** Sum of distances for activities in this week (meters) */
   totalDistanceM: number;
+  /**
+   * Weekly distance goal target in meters when one is set for this week;
+   * null when no goal exists (no progress indicator in the UI).
+   */
+  goalTargetDistanceM: number | null;
   /** Seven day cells, Monday → Sunday */
   days: TrainingLogDay[];
 };
@@ -191,14 +196,14 @@ export function getTrainingLogCircleKind(
 
 /**
  * Map distance to a circle diameter in pixels.
- * Wider range than the original 28–56 so short vs marathon distances read clearly.
+ * Slightly larger than the original 18–72 range so week rows scan more easily (#22).
  */
 export function getTrainingLogCircleSizePx(
   distanceM: number | null | undefined,
 ): number {
   const km = Math.max(0, (distanceM ?? 0) / 1000);
-  const minPx = 18;
-  const maxPx = 72;
+  const minPx = 22;
+  const maxPx = 84;
   // Soft clamp so ~42 km fills the max without overshooting tiny runs
   const t = Math.min(1, km / 42);
   return Math.round(minPx + (maxPx - minPx) * Math.sqrt(t));
@@ -217,10 +222,12 @@ export function formatTrainingLogCircleDistance(
 /**
  * Build Mon–Sun week rows from activities, newest week first.
  * Covers every week from the earliest activity Monday through this week's Sunday.
+ * Optional `weeklyGoalTargets` maps Monday YYYY-MM-DD → goal meters.
  */
 export function buildTrainingLogWeeks(
   activities: ActivitySummary[],
   now: Date = new Date(),
+  weeklyGoalTargets: ReadonlyMap<string, number> = new Map(),
 ): TrainingLogWeek[] {
   const today = toLocalDateString(now);
   const currentWeekEnd = toLocalDateString(endOfWeekSunday(now));
@@ -285,11 +292,19 @@ export function buildTrainingLogWeeks(
       });
     }
 
+    // Only attach a goal when a positive target exists for this Monday
+    const goalTarget = weeklyGoalTargets.get(weekStart);
+    const goalTargetDistanceM =
+      goalTarget != null && Number.isFinite(goalTarget) && goalTarget > 0
+        ? goalTarget
+        : null;
+
     weeks.push({
       weekStart,
       weekEnd,
       rangeLabel: formatWeekRangeLabel(weekStart, weekEnd),
       totalDistanceM,
+      goalTargetDistanceM,
       days,
     });
 

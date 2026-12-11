@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
+import { distanceGoalPercent } from "@/lib/distanceGoalTypes";
 import { formatDistanceKm } from "@/lib/format";
 import type { HomeModuleId } from "@/lib/homeModule";
 import {
@@ -21,6 +22,8 @@ type TrainingLogResponse = {
   to: string;
   activities: ActivitySummary[];
   totals: ActivityTotals;
+  /** Monday YYYY-MM-DD → weekly goal target meters (only weeks with a goal) */
+  weeklyGoals?: Record<string, number>;
   error?: string;
 };
 
@@ -88,7 +91,72 @@ function TrainingLogDayCell({ day }: { day: TrainingLogDay }) {
   );
 }
 
-/** One Mon–Sun week row with range label + distance total */
+/**
+ * Compact circular progress ring for a week that has a distance goal.
+ * Sized smaller than activity circles so it stays a secondary cue (#22).
+ */
+function WeekGoalProgressIndicator({
+  actualDistanceM,
+  targetDistanceM,
+}: {
+  actualDistanceM: number;
+  targetDistanceM: number;
+}) {
+  const percent = distanceGoalPercent(actualDistanceM, targetDistanceM) ?? 0;
+  const clamped = Math.min(100, Math.max(0, percent));
+  const rounded = Math.round(clamped);
+  // SVG ring geometry — small enough to sit under the week total
+  const size = 34;
+  const stroke = 3.5;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - clamped / 100);
+  const label = formatDistanceKm(targetDistanceM);
+
+  return (
+    <div
+      className="training-log__week-goal"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={rounded}
+      aria-label={`Weekly goal progress: ${rounded}% of ${label}`}
+      title={`${rounded}% of ${label} goal`}
+    >
+      <svg
+        className="training-log__week-goal-ring"
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden="true"
+      >
+        <circle
+          className="training-log__week-goal-track"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+        />
+        <circle
+          className="training-log__week-goal-fill"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          strokeWidth={stroke}
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          strokeLinecap="round"
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+      <span className="training-log__week-goal-pct">{rounded}%</span>
+    </div>
+  );
+}
+
+/** One Mon–Sun week row with range label + distance total (+ optional goal ring) */
 function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
   return (
     <div className="training-log__week">
@@ -97,6 +165,13 @@ function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
         <span className="training-log__week-total">
           {formatDistanceKm(week.totalDistanceM)}
         </span>
+        {/* Only weeks with a stored distance goal show the compact ring */}
+        {week.goalTargetDistanceM != null ? (
+          <WeekGoalProgressIndicator
+            actualDistanceM={week.totalDistanceM}
+            targetDistanceM={week.goalTargetDistanceM}
+          />
+        ) : null}
       </div>
       <div className="training-log__days">
         {week.days.map((day) => (
@@ -114,6 +189,10 @@ function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
 export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
   const router = useRouter();
   const [activities, setActivities] = useState<ActivitySummary[]>([]);
+  /** Weekly goal targets keyed by Monday YYYY-MM-DD */
+  const [weeklyGoals, setWeeklyGoals] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -145,11 +224,22 @@ export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
       }
 
       setActivities(data.activities);
+      // Convert JSON object → Map for buildTrainingLogWeeks
+      const goals = new Map<string, number>();
+      if (data.weeklyGoals) {
+        for (const [start, meters] of Object.entries(data.weeklyGoals)) {
+          if (Number.isFinite(meters) && meters > 0) {
+            goals.set(start, meters);
+          }
+        }
+      }
+      setWeeklyGoals(goals);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to load training log";
       setError(message);
       setActivities([]);
+      setWeeklyGoals(new Map());
     } finally {
       setLoading(false);
     }
@@ -160,8 +250,8 @@ export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
   }, [loadLog]);
 
   const weeks = useMemo(
-    () => buildTrainingLogWeeks(activities),
-    [activities],
+    () => buildTrainingLogWeeks(activities, new Date(), weeklyGoals),
+    [activities, weeklyGoals],
   );
 
   return (

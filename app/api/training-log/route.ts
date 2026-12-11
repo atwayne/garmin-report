@@ -3,6 +3,7 @@ import {
   getRunningActivityDateBounds,
   listRunningActivities,
 } from "@/lib/activities";
+import { listDistanceGoalTargets } from "@/lib/distanceGoalDb";
 import {
   endOfWeekSunday,
   startOfWeekMonday,
@@ -10,15 +11,30 @@ import {
 import { toLocalDateString } from "@/lib/format";
 
 /**
+ * Serialize weekly goal targets as a plain object for JSON.
+ * Keys are Monday YYYY-MM-DD; values are target meters.
+ */
+function weeklyGoalsPayload(): Record<string, number> {
+  const targets = listDistanceGoalTargets("week");
+  const payload: Record<string, number> = {};
+  for (const [start, meters] of targets) {
+    payload[start] = meters;
+  }
+  return payload;
+}
+
+/**
  * GET /api/training-log
  * Returns every running activity from the earliest recorded Monday
- * through the end of the current Mon–Sun week (for the weekly calendar).
+ * through the end of the current Mon–Sun week (for the weekly calendar),
+ * plus any weekly distance-goal targets for progress indicators (#22).
  */
 export async function GET() {
   try {
     const bounds = getRunningActivityDateBounds();
     const now = new Date();
     const rangeTo = toLocalDateString(endOfWeekSunday(now));
+    const weeklyGoals = weeklyGoalsPayload();
 
     // Empty history still returns the current week shell to the UI
     if (!bounds) {
@@ -36,6 +52,7 @@ export async function GET() {
           avgPaceSPerKm: null,
           avgHr: null,
         },
+        weeklyGoals,
       });
     }
 
@@ -52,6 +69,7 @@ export async function GET() {
       from: rangeFrom,
       to: rangeTo,
       ...result,
+      weeklyGoals,
     });
   } catch (error) {
     const message =
