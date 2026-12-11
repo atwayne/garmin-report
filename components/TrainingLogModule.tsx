@@ -105,9 +105,9 @@ function WeekGoalProgressIndicator({
   const percent = distanceGoalPercent(actualDistanceM, targetDistanceM) ?? 0;
   const clamped = Math.min(100, Math.max(0, percent));
   const rounded = Math.round(clamped);
-  // SVG ring geometry — small enough to sit under the week total
-  const size = 34;
-  const stroke = 3.5;
+  // SVG ring geometry — larger than before so progress reads at a glance
+  const size = 48;
+  const stroke = 4.5;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - clamped / 100);
