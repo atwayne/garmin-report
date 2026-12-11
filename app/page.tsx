@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EventsModule } from "@/components/EventsModule";
+import { GoalsModule } from "@/components/GoalsModule";
 import {
   HealthModule,
   getDefaultHealthRange,
@@ -107,6 +108,16 @@ function HomePageContent() {
           initialView={workoutSeeds.view}
           initialFilters={workoutSeeds.filters}
         />
+      </div>
+
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id="home-module-panel-goals"
+        aria-labelledby="home-module-tab-goals"
+        hidden={activeModule !== "goals"}
+      >
+        <GoalsModule homeModule={activeModule} />
       </div>
 
       <div

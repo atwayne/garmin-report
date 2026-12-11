@@ -27,7 +27,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 
 - Date range filter with **Today**, **This month**, and **This year** quick actions
 - Aggregated running totals (distance, duration, pace, HR, calories, elevation)
-- Independent **weekly** and **monthly** distance goals with progress against recorded runs
+- **Goals** module with independent **weekly** and **monthly** distance goals (progress against recorded runs)
 - Activity list linking to detail pages (metrics + FIT laps)
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
 - Per-item **iCalendar (.ics)** export for plan workouts and race events

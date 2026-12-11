@@ -8,7 +8,6 @@ import {
 } from "@/components/AdvancedFilterDrawer";
 import { ActivityList } from "@/components/ActivityList";
 import { DateRangeControls } from "@/components/DateRangeControls";
-import { DistanceGoals } from "@/components/DistanceGoals";
 import { MileageChart } from "@/components/MileageChart";
 import { ShareReport } from "@/components/ShareReport";
 import { TotalsSummary } from "@/components/TotalsSummary";
@@ -207,9 +206,6 @@ export function WorkoutsModule({
           />
         </div>
       </section>
-
-      {/* Weekly / monthly goals stay visible in both list and chart views */}
-      <DistanceGoals active={homeModule === "workouts"} />
 
       {viewMode === "list" ? (
         <>

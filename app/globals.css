@@ -1402,66 +1402,54 @@ select {
 }
 
 /* Homepage: shared toolbar + adaptive content for list/chart */
-/* Weekly / monthly distance goals on the Workouts module */
-.distance-goals {
+/* Goals module: stacked sections (distance now; more goal types later) */
+.goals-module__intro {
   margin-bottom: 1rem;
 }
 
-.distance-goals__header {
-  margin-bottom: 0.85rem;
-}
-
-.distance-goals__title {
-  margin: 0 0 0.3rem;
-  font-size: 1.05rem;
+.goals-module__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
   letter-spacing: -0.01em;
 }
 
-.distance-goals__copy {
+.goals-module__copy {
   margin: 0;
   max-width: 48rem;
 }
 
-.distance-goals__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.85rem;
-}
-
-.distance-goal-card {
+.goals-module__sections {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
+  gap: 1rem;
 }
 
-.distance-goal-card__header {
+.distance-goal-section__header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+  margin-bottom: 0.85rem;
 }
 
-.distance-goal-card__title {
+.distance-goal-section__title {
   margin: 0 0 0.2rem;
-  font-size: 0.98rem;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
 }
 
-.distance-goal-card__period {
+.distance-goal-section__period {
   margin: 0;
   font-size: 0.85rem;
 }
 
-.distance-goal-card__nav {
+.distance-goal-section__nav {
   display: inline-flex;
   gap: 0.25rem;
   flex-shrink: 0;
 }
 
-.distance-goal-card__step {
+.distance-goal-section__step {
   min-width: 2rem;
   padding-left: 0.55rem;
   padding-right: 0.55rem;
@@ -1469,16 +1457,22 @@ select {
   line-height: 1;
 }
 
-.distance-goal-card__error {
-  margin: 0;
+.distance-goal-section__error {
+  margin: 0 0 0.65rem;
 }
 
-.distance-goal-card__actual {
+.distance-goal-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.distance-goal-section__actual {
   margin: 0;
   font-weight: 550;
 }
 
-.distance-goal-card__progress {
+.distance-goal-section__progress {
   position: relative;
   height: 0.65rem;
   border-radius: 999px;
@@ -1486,13 +1480,13 @@ select {
   overflow: hidden;
 }
 
-.distance-goal-card__progress-bar {
+.distance-goal-section__progress-bar {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
 }
 
-.distance-goal-card__progress-label {
+.distance-goal-section__progress-label {
   position: absolute;
   inset: 0;
   display: flex;
@@ -1505,29 +1499,29 @@ select {
   mix-blend-mode: difference;
 }
 
-.distance-goal-card__hint {
+.distance-goal-section__hint {
   margin: 0;
   font-size: 0.82rem;
 }
 
-.distance-goal-card__edit {
+.distance-goal-section__edit {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
 }
 
-.distance-goal-card__field {
+.distance-goal-section__field {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
 }
 
-.distance-goal-card__field-label {
+.distance-goal-section__field-label {
   font-size: 0.82rem;
   color: var(--text-muted);
 }
 
-.distance-goal-card__input {
+.distance-goal-section__input {
   max-width: 10rem;
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--border);
@@ -1536,13 +1530,13 @@ select {
   color: var(--text);
 }
 
-.distance-goal-card__actions {
+.distance-goal-section__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
 
-.distance-goal-card__readonly {
+.distance-goal-section__readonly {
   margin: 0;
   font-size: 0.85rem;
 }

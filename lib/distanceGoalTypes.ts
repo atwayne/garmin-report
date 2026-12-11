@@ -13,12 +13,11 @@ export type DistanceGoalKindDefinition = {
   unitHint: string;
 };
 
-/** Ordered kinds for rendering the two goal cards */
+/** Ordered kinds for Goals-module distance subsections */
 export const DISTANCE_GOAL_KINDS: DistanceGoalKindDefinition[] = [
-  { id: "week", label: "Weekly goal", unitHint: "km this week" },
-  { id: "month", label: "Monthly goal", unitHint: "km this month" },
+  { id: "week", label: "Weekly distance goal", unitHint: "km this week" },
+  { id: "month", label: "Monthly distance goal", unitHint: "km this month" },
 ];
-
 /** Type guard for values from query strings / JSON */
 export function isDistanceGoalKind(value: string): value is DistanceGoalKind {
   return value === "week" || value === "month";

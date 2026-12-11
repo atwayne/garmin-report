@@ -1,5 +1,11 @@
 /** Top-level home page modules (tabs) */
-export type HomeModuleId = "workouts" | "log" | "health" | "plan" | "events";
+export type HomeModuleId =
+  | "workouts"
+  | "goals"
+  | "log"
+  | "health"
+  | "plan"
+  | "events";
 
 /** Module metadata for the tab UI */
 export type HomeModuleDefinition = {
@@ -10,6 +16,7 @@ export type HomeModuleDefinition = {
 /** Extensible map of available home modules */
 export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
   workouts: { id: "workouts", label: "Workouts" },
+  goals: { id: "goals", label: "Goals" },
   log: { id: "log", label: "Log" },
   health: { id: "health", label: "Health" },
   events: { id: "events", label: "Events" },
@@ -19,6 +26,7 @@ export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
 /** Ordered list for rendering the module tabs (Events before Plan for setup flow) */
 export const HOME_MODULE_OPTIONS: HomeModuleDefinition[] = [
   HOME_MODULES.workouts,
+  HOME_MODULES.goals,
   HOME_MODULES.log,
   HOME_MODULES.health,
   HOME_MODULES.events,

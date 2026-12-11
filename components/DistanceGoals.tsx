@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { shiftDistanceGoalPeriod } from "@/lib/distanceGoalPeriods";
 import {
-  DISTANCE_GOAL_KINDS,
   distanceGoalPercent,
   kmToMeters,
   metersToGoalKm,
@@ -43,19 +42,24 @@ function periodLabel(goal: DistanceGoalProgress): string {
   return guessShareRangeTitle(goal.start, goal.end);
 }
 
-/** One navigable week/month goal card with progress and optional editor */
-function DistanceGoalCard({
-  kind,
-  label,
-  unitHint,
-  active,
-}: {
+type DistanceGoalSectionProps = {
   kind: DistanceGoalKind;
   label: string;
   unitHint: string;
   /** When false, skip focus/interval refreshes (inactive home tab) */
   active: boolean;
-}) {
+};
+
+/**
+ * One Goals-module subsection for a weekly or monthly distance target.
+ * Period navigation and targets are independent of Workouts filters.
+ */
+export function DistanceGoalSection({
+  kind,
+  label,
+  unitHint,
+  active,
+}: DistanceGoalSectionProps) {
   const titleId = useId();
   const [state, setState] = useState<GoalCardState>(emptyCardState);
   /** Period start currently displayed (canonical Monday / 1st) */
@@ -114,7 +118,7 @@ function DistanceGoalCard({
     void loadGoal(periodStart);
   }, [loadGoal, periodStart]);
 
-  // Refresh actual distance while the Workouts tab is visible
+  // Refresh actual distance while the Goals tab is visible
   useEffect(() => {
     if (!active || periodStart == null) return;
 
@@ -206,13 +210,16 @@ function DistanceGoalCard({
     percent == null ? 0 : Math.min(100, Math.max(0, Math.round(percent)));
 
   return (
-    <article className="distance-goal-card" aria-labelledby={titleId}>
-      <div className="distance-goal-card__header">
+    <section
+      className="panel distance-goal-section"
+      aria-labelledby={titleId}
+    >
+      <div className="distance-goal-section__header">
         <div>
-          <h3 id={titleId} className="distance-goal-card__title">
+          <h3 id={titleId} className="distance-goal-section__title">
             {label}
           </h3>
-          <p className="distance-goal-card__period muted">
+          <p className="distance-goal-section__period muted">
             {goal ? periodLabel(goal) : "…"}
             {goal ? (
               <>
@@ -222,10 +229,14 @@ function DistanceGoalCard({
             ) : null}
           </p>
         </div>
-        <div className="distance-goal-card__nav" role="group" aria-label={label}>
+        <div
+          className="distance-goal-section__nav"
+          role="group"
+          aria-label={label}
+        >
           <button
             type="button"
-            className="btn distance-goal-card__step"
+            className="btn distance-goal-section__step"
             aria-label={`Previous ${kind}`}
             disabled={state.loading || state.draftKm != null}
             onClick={() => shiftPeriod(-1)}
@@ -234,7 +245,7 @@ function DistanceGoalCard({
           </button>
           <button
             type="button"
-            className="btn distance-goal-card__step"
+            className="btn distance-goal-section__step"
             aria-label={`Next ${kind}`}
             disabled={state.loading || state.draftKm != null}
             onClick={() => shiftPeriod(1)}
@@ -245,14 +256,14 @@ function DistanceGoalCard({
       </div>
 
       {state.error ? (
-        <p className="error distance-goal-card__error">{state.error}</p>
+        <p className="error distance-goal-section__error">{state.error}</p>
       ) : null}
 
       {state.loading && !goal ? (
         <p className="muted">Loading goal…</p>
       ) : goal ? (
-        <>
-          <p className="distance-goal-card__actual">
+        <div className="distance-goal-section__body">
+          <p className="distance-goal-section__actual">
             {formatDistanceKm(goal.actualDistanceM)} recorded
             {goal.targetDistanceM == null ? (
               <span className="muted"> · No goal set</span>
@@ -266,7 +277,7 @@ function DistanceGoalCard({
 
           {goal.targetDistanceM != null ? (
             <div
-              className="distance-goal-card__progress"
+              className="distance-goal-section__progress"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={100}
@@ -274,23 +285,27 @@ function DistanceGoalCard({
               aria-label={`${label} progress`}
             >
               <div
-                className="distance-goal-card__progress-bar"
+                className="distance-goal-section__progress-bar"
                 style={{ width: `${barWidth}%` }}
               />
-              <span className="distance-goal-card__progress-label">
+              <span className="distance-goal-section__progress-label">
                 {percent != null ? `${Math.round(percent)}%` : ""}
               </span>
             </div>
           ) : null}
 
-          <p className="distance-goal-card__hint muted">Goal unit: {unitHint}</p>
+          <p className="distance-goal-section__hint muted">
+            Goal unit: {unitHint}
+          </p>
 
           {state.draftKm != null ? (
-            <div className="distance-goal-card__edit">
-              <label className="distance-goal-card__field">
-                <span className="distance-goal-card__field-label">Goal (km)</span>
+            <div className="distance-goal-section__edit">
+              <label className="distance-goal-section__field">
+                <span className="distance-goal-section__field-label">
+                  Goal (km)
+                </span>
                 <input
-                  className="distance-goal-card__input"
+                  className="distance-goal-section__input"
                   type="number"
                   min={0.01}
                   step={0.01}
@@ -305,7 +320,7 @@ function DistanceGoalCard({
                   }
                 />
               </label>
-              <div className="distance-goal-card__actions">
+              <div className="distance-goal-section__actions">
                 <button
                   type="button"
                   className="btn btn--active"
@@ -325,54 +340,16 @@ function DistanceGoalCard({
               </div>
             </div>
           ) : goal.editable ? (
-            <button
-              type="button"
-              className="btn"
-              onClick={beginEdit}
-            >
+            <button type="button" className="btn" onClick={beginEdit}>
               {goal.targetDistanceM == null ? "Set goal" : "Edit goal"}
             </button>
           ) : (
-            <p className="muted distance-goal-card__readonly">
+            <p className="muted distance-goal-section__readonly">
               Past period — read only
             </p>
           )}
-        </>
+        </div>
       ) : null}
-    </article>
-  );
-}
-
-type DistanceGoalsProps = {
-  /** True while the Workouts home module is the active tab */
-  active: boolean;
-};
-
-/**
- * Side-by-side weekly and monthly distance goals for the Workouts module.
- * Period navigation and targets are independent of report filters.
- */
-export function DistanceGoals({ active }: DistanceGoalsProps) {
-  return (
-    <section className="panel distance-goals" aria-label="Distance goals">
-      <div className="distance-goals__header">
-        <h2 className="distance-goals__title">Distance goals</h2>
-        <p className="distance-goals__copy muted">
-          Set separate weekly and monthly running targets. Progress uses all
-          recorded runs in each period.
-        </p>
-      </div>
-      <div className="distance-goals__grid">
-        {DISTANCE_GOAL_KINDS.map((definition) => (
-          <DistanceGoalCard
-            key={definition.id}
-            kind={definition.id}
-            label={definition.label}
-            unitHint={definition.unitHint}
-            active={active}
-          />
-        ))}
-      </div>
     </section>
   );
 }
