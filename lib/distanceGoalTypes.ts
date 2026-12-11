@@ -10,13 +10,12 @@ export type DistanceGoalKind = "week" | "month";
 export type DistanceGoalKindDefinition = {
   id: DistanceGoalKind;
   label: string;
-  unitHint: string;
 };
 
 /** Ordered kinds for Goals-module distance subsections */
 export const DISTANCE_GOAL_KINDS: DistanceGoalKindDefinition[] = [
-  { id: "week", label: "Weekly distance goal", unitHint: "km this week" },
-  { id: "month", label: "Monthly distance goal", unitHint: "km this month" },
+  { id: "week", label: "Weekly distance goal" },
+  { id: "month", label: "Monthly distance goal" },
 ];
 /** Type guard for values from query strings / JSON */
 export function isDistanceGoalKind(value: string): value is DistanceGoalKind {

@@ -45,10 +45,38 @@ function periodLabel(goal: DistanceGoalProgress): string {
 type DistanceGoalSectionProps = {
   kind: DistanceGoalKind;
   label: string;
-  unitHint: string;
   /** When false, skip focus/interval refreshes (inactive home tab) */
   active: boolean;
 };
+
+/** Shared 16×16 stroke icon props for the corner edit control */
+const EDIT_ICON_PROPS = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  "aria-hidden": true as const,
+};
+
+/** Pencil glyph for setting or editing a distance goal */
+function EditGoalIcon() {
+  return (
+    <svg {...EDIT_ICON_PROPS}>
+      <path
+        d="M12 20h9"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /**
  * One Goals-module subsection for a weekly or monthly distance target.
@@ -57,7 +85,6 @@ type DistanceGoalSectionProps = {
 export function DistanceGoalSection({
   kind,
   label,
-  unitHint,
   active,
 }: DistanceGoalSectionProps) {
   const titleId = useId();
@@ -229,29 +256,46 @@ export function DistanceGoalSection({
             ) : null}
           </p>
         </div>
-        <div
-          className="distance-goal-section__nav"
-          role="group"
-          aria-label={label}
-        >
-          <button
-            type="button"
-            className="btn distance-goal-section__step"
-            aria-label={`Previous ${kind}`}
-            disabled={state.loading || state.draftKm != null}
-            onClick={() => shiftPeriod(-1)}
+        {/* Edit sits left of period nav with a clear gap between the two controls */}
+        <div className="distance-goal-section__controls">
+          {goal?.editable && state.draftKm == null ? (
+            <button
+              type="button"
+              className="distance-goal-section__icon-btn"
+              aria-label={
+                goal.targetDistanceM == null ? "Set goal" : "Edit goal"
+              }
+              title={goal.targetDistanceM == null ? "Set goal" : "Edit goal"}
+              disabled={state.loading}
+              onClick={beginEdit}
+            >
+              <EditGoalIcon />
+            </button>
+          ) : null}
+          <div
+            className="distance-goal-section__nav"
+            role="group"
+            aria-label={label}
           >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="btn distance-goal-section__step"
-            aria-label={`Next ${kind}`}
-            disabled={state.loading || state.draftKm != null}
-            onClick={() => shiftPeriod(1)}
-          >
-            ›
-          </button>
+            <button
+              type="button"
+              className="btn distance-goal-section__step"
+              aria-label={`Previous ${kind}`}
+              disabled={state.loading || state.draftKm != null}
+              onClick={() => shiftPeriod(-1)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="btn distance-goal-section__step"
+              aria-label={`Next ${kind}`}
+              disabled={state.loading || state.draftKm != null}
+              onClick={() => shiftPeriod(1)}
+            >
+              ›
+            </button>
+          </div>
         </div>
       </div>
 
@@ -294,60 +338,46 @@ export function DistanceGoalSection({
             </div>
           ) : null}
 
-          <p className="distance-goal-section__hint muted">
-            Goal unit: {unitHint}
-          </p>
-
           {state.draftKm != null ? (
             <div className="distance-goal-section__edit">
-              <label className="distance-goal-section__field">
-                <span className="distance-goal-section__field-label">
-                  Goal (km)
-                </span>
-                <input
-                  className="distance-goal-section__input"
-                  type="number"
-                  min={0.01}
-                  step={0.01}
-                  inputMode="decimal"
-                  value={state.draftKm}
-                  disabled={state.saving}
-                  onChange={(event) =>
-                    setState((prev) => ({
-                      ...prev,
-                      draftKm: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <div className="distance-goal-section__actions">
-                <button
-                  type="button"
-                  className="btn btn--active"
-                  disabled={state.saving}
-                  onClick={() => void saveEdit()}
-                >
-                  {state.saving ? "Saving…" : "Save"}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={state.saving}
-                  onClick={cancelEdit}
-                >
-                  Cancel
-                </button>
-              </div>
+              {/* Text input avoids native number spinners; km unit is implied */}
+              <input
+                className="distance-goal-section__input"
+                type="text"
+                inputMode="decimal"
+                aria-label="Goal (km)"
+                placeholder="km"
+                value={state.draftKm}
+                disabled={state.saving}
+                onChange={(event) =>
+                  setState((prev) => ({
+                    ...prev,
+                    draftKm: event.target.value,
+                  }))
+                }
+              />
+              <button
+                type="button"
+                className="btn btn--active"
+                disabled={state.saving}
+                onClick={() => void saveEdit()}
+              >
+                {state.saving ? "Saving…" : "Save"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={state.saving}
+                onClick={cancelEdit}
+              >
+                Cancel
+              </button>
             </div>
-          ) : goal.editable ? (
-            <button type="button" className="btn" onClick={beginEdit}>
-              {goal.targetDistanceM == null ? "Set goal" : "Edit goal"}
-            </button>
-          ) : (
+          ) : !goal.editable ? (
             <p className="muted distance-goal-section__readonly">
               Past period — read only
             </p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </section>

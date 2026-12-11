@@ -27,16 +27,6 @@ export function GoalsModule({ homeModule }: GoalsModuleProps) {
 
   return (
     <div className="goals-module">
-      <section className="panel goals-module__intro" aria-labelledby="goals-module-title">
-        <h2 id="goals-module-title" className="goals-module__title">
-          Goals
-        </h2>
-        <p className="goals-module__copy muted">
-          Set training targets and track progress against recorded runs. Each
-          section is independent; more goal types can be added later.
-        </p>
-      </section>
-
       {/* Weekly / monthly distance goals as peer subsections */}
       <div className="goals-module__sections">
         {DISTANCE_GOAL_KINDS.map((definition) => (
@@ -44,7 +34,6 @@ export function GoalsModule({ homeModule }: GoalsModuleProps) {
             key={definition.id}
             kind={definition.id}
             label={definition.label}
-            unitHint={definition.unitHint}
             active={active}
           />
         ))}

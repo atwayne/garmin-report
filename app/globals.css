@@ -1403,21 +1403,6 @@ select {
 
 /* Homepage: shared toolbar + adaptive content for list/chart */
 /* Goals module: stacked sections (distance now; more goal types later) */
-.goals-module__intro {
-  margin-bottom: 1rem;
-}
-
-.goals-module__title {
-  margin: 0 0 0.35rem;
-  font-size: 1.15rem;
-  letter-spacing: -0.01em;
-}
-
-.goals-module__copy {
-  margin: 0;
-  max-width: 48rem;
-}
-
 .goals-module__sections {
   display: flex;
   flex-direction: column;
@@ -1443,6 +1428,14 @@ select {
   font-size: 0.85rem;
 }
 
+/* Edit icon + period steppers share the header trailing cluster */
+.distance-goal-section__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
 .distance-goal-section__nav {
   display: inline-flex;
   gap: 0.25rem;
@@ -1455,6 +1448,36 @@ select {
   padding-right: 0.55rem;
   font-size: 1.1rem;
   line-height: 1;
+}
+
+/* Compact pencil control beside period navigation */
+.distance-goal-section__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.distance-goal-section__icon-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.distance-goal-section__icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.distance-goal-section__icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .distance-goal-section__error {
@@ -1499,41 +1522,25 @@ select {
   mix-blend-mode: difference;
 }
 
-.distance-goal-section__hint {
-  margin: 0;
-  font-size: 0.82rem;
-}
-
+/* Input + Save + Cancel share one row to keep the editor compact */
 .distance-goal-section__edit {
   display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.distance-goal-section__field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.distance-goal-section__field-label {
-  font-size: 0.82rem;
-  color: var(--text-muted);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  /* Extra separation from the progress/actual block above */
+  margin-top: 0.35rem;
 }
 
 .distance-goal-section__input {
+  flex: 1 1 6rem;
+  min-width: 5rem;
   max-width: 10rem;
   padding: 0.4rem 0.55rem;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--text);
-}
-
-.distance-goal-section__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
 }
 
 .distance-goal-section__readonly {
