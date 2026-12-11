@@ -1,0 +1,8 @@
+apiVersion: v2
+name: garmin-report
+description: Helm chart for the Garmin running report Next.js dashboard
+type: application
+# Chart release version (bumped by scripts/bump-version.sh)
+version: 0.1.0
+# Application image tag / package.json version
+appVersion: "0.1.0"

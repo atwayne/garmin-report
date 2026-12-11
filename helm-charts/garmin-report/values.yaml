@@ -1,0 +1,81 @@
+# Default values for garmin-report.
+# Replace image.registry with your real registry before publishing/deploying.
+
+replicaCount: 1
+
+image:
+  # Placeholder — override via --set or a values file
+  registry: registry.example.com
+  repository: garmin-report
+  # Defaults to Chart.appVersion when empty
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: garmin-report.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Persistent /data volume (garmin.db, fits/, fit_thumbnails/, training_plan.db)
+persistence:
+  enabled: true
+  # Use an existing claim instead of creating one (e.g. shared with a sync job)
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 10Gi
+  annotations: {}
+
+# Runtime env (paths match the Compose /data layout)
+env:
+  GARMIN_DB_PATH: /data/garmin.db
+  GARMIN_FITS_DIR: /data/fits
+  GARMIN_FIT_THUMBNAILS_DIR: /data/fit_thumbnails
+  TZ: Asia/Shanghai
+
+# Extra plain env vars (map of name -> value)
+extraEnv: {}
+
+# Reference an existing Secret for sensitive keys (never put credentials in values)
+# Example:
+#   existingSecret:
+#     name: garmin-report-secrets
+#     keys:
+#       DEEPSEEK_API_KEY: DEEPSEEK_API_KEY
+existingSecret:
+  name: ""
+  keys: {}

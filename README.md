@@ -44,6 +44,10 @@ Running activity types included: `running`, `track_running`, `trail_running`.
 | `npm run start`| Start production server  |
 | `npm run lint` | Run ESLint               |
 
+## Kubernetes deployment
+
+Helm chart, image/chart release scripts, and install/upgrade docs: [`docs/deploy.md`](docs/deploy.md).
+
 ## API
 
 - `GET /api/activities?from=YYYY-MM-DD&to=YYYY-MM-DD` — list + totals

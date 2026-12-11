@@ -1,6 +1,6 @@
 /**
  * Runs once when the Next.js server starts.
- * Logs the configured SQLite path so startup makes the data source obvious.
+ * Logs configured paths and ensures training_plan.db exists with migrations applied.
  */
 export async function register() {
   // better-sqlite3 and path resolution are Node-only
@@ -13,11 +13,16 @@ export async function register() {
     resolveFitsDir,
     resolveFitThumbnailsDir,
   } = await import("./lib/db");
-  const { resolvePlanDbPath } = await import("./lib/planDb");
+  const { getPlanDb, resolvePlanDbPath } = await import("./lib/planDb");
+
   console.log(`Using SQLite database at ${resolveDbPath()}`);
   console.log(`Using training plan database at ${resolvePlanDbPath()}`);
   console.log(`Using FIT files directory at ${resolveFitsDir()}`);
   console.log(
     `Using FIT thumbnails directory at ${resolveFitThumbnailsDir()}`,
   );
+
+  // Create training_plan.db on a fresh volume and apply idempotent migrations
+  getPlanDb();
+  console.log(`Initialized training plan database at ${resolvePlanDbPath()}`);
 }
