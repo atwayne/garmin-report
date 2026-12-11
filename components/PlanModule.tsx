@@ -13,10 +13,10 @@ import type { HomeModuleId } from "@/lib/homeModule";
 import {
   buildIcalendar,
   downloadIcs,
-  planDaysToIcalEvents,
-  planIcsFilename,
+  planDayIcsFilename,
+  planDayToIcalEvent,
 } from "@/lib/icalendar";
-import { buildPlanOverview, getPlanDateSpan } from "@/lib/planOverview";
+import { buildPlanOverview, isPlanRestDay } from "@/lib/planOverview";
 import {
   DEFAULT_PLAN_REFRESH_OPTIONS,
   EMPTY_PLAN_GOAL,
@@ -136,6 +136,35 @@ function toggleTrainingDay(
 /** How many upcoming days stay visible before the expand control */
 const UPCOMING_DAYS_COLLAPSED = 4;
 
+/** Calendar / .ics export glyph (matches Events module) */
+function ExportIcsIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="3"
+        y="5"
+        width="18"
+        height="16"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M3 10h18M8 3v4M16 3v4"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /**
  * Coach / training plan module: goal bar, preferences popup, chat refine,
  * and structured plan display backed by SQLite + DeepSeek.
@@ -201,6 +230,10 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   const [upcomingDaysExpanded, setUpcomingDaysExpanded] = useState(false);
   /** Planned dates with a linked recorded activity (for next-workout logic) */
   const [completedPlanDates, setCompletedPlanDates] = useState<string[]>([]);
+  /** Stable iCalendar UID namespace (loaded lazily on first .ics export) */
+  const [calendarUidNamespace, setCalendarUidNamespace] = useState<string | null>(
+    null,
+  );
 
   const settingsTitleId = useId();
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -456,74 +489,59 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
     }
   }
 
-  /**
-   * Export upcoming planned workouts as .ics.
-   * Merges durable plan_days from today onward with an unsaved on-screen draft.
-   */
-  async function handleExportPlanIcs() {
+  /** Resolve (and cache) the stable calendar UID namespace for .ics exports */
+  async function ensureCalendarUidNamespace(): Promise<string> {
+    if (calendarUidNamespace) return calendarUidNamespace;
+
+    const today = toLocalDateString(new Date());
+    const response = await fetch(
+      `/api/plan/days?from=${encodeURIComponent(today)}&to=${encodeURIComponent(today)}`,
+    );
+    const data = (await response.json()) as {
+      calendarUidNamespace?: string;
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(data.error ?? "Failed to prepare calendar export");
+    }
+    const namespace = data.calendarUidNamespace?.trim();
+    if (!namespace) {
+      throw new Error("Calendar export is not ready yet — reload and try again");
+    }
+    setCalendarUidNamespace(namespace);
+    return namespace;
+  }
+
+  /** Download one upcoming planned workout as a standard .ics calendar file */
+  async function handleExportPlanDayIcs(day: PlanDayWorkout) {
     setBusy("exporting");
     setError(null);
     try {
-      const today = toLocalDateString(new Date());
-      // Prefer the plan phase end so future saved days beyond 7 are included
-      const phaseEnd = plan ? getPlanDateSpan(plan.phases)?.endDate : null;
-      const fallbackEnd = (() => {
-        const [year, month, day] = today.split("-").map(Number);
-        const date = new Date(year, month - 1, day);
-        date.setDate(date.getDate() + 400);
-        return toLocalDateString(date);
-      })();
-      const exportTo =
-        phaseEnd && phaseEnd >= today ? phaseEnd : fallbackEnd;
-
-      const response = await fetch(
-        `/api/plan/days?from=${encodeURIComponent(today)}&to=${encodeURIComponent(exportTo)}`,
-      );
-      const data = (await response.json()) as {
-        days?: PlanDayWorkout[];
-        completedDates?: string[];
-        calendarUidNamespace?: string;
-        error?: string;
-      };
-      if (!response.ok) {
-        throw new Error(data.error ?? "Failed to load plan days for export");
-      }
-
-      const namespace = data.calendarUidNamespace?.trim();
-      if (!namespace) {
-        throw new Error("Calendar export is not ready yet — reload and try again");
-      }
-
-      // Overlay an unsaved draft by date so export matches what the athlete sees
-      const byDate = new Map<string, PlanDayWorkout>();
-      for (const day of data.days ?? []) {
-        if (day.date?.trim()) byDate.set(day.date.trim(), day);
-      }
-      if (unsavedPlan && plan?.upcomingDays) {
-        for (const day of plan.upcomingDays) {
-          if (day.date?.trim()) byDate.set(day.date.trim(), day);
-        }
-      }
-
-      const completedDates = new Set([
-        ...(data.completedDates ?? []),
-        ...completedPlanDates,
-      ]);
-
-      const icalEvents = planDaysToIcalEvents([...byDate.values()], {
-        today,
-        completedDates,
+      const icalEvent = planDayToIcalEvent(day, {
+        today: toLocalDateString(new Date()),
+        completedDates: completedPlanDates,
       });
-      const ics = buildIcalendar(icalEvents, namespace);
-      if (!ics) {
-        throw new Error("No upcoming planned workouts to export");
+      if (!icalEvent) {
+        throw new Error(
+          isPlanRestDay(day)
+            ? "Rest days are not exported to calendar"
+            : completedPlanDates.includes(day.date)
+              ? "Completed workouts are not exported to calendar"
+              : "This plan day cannot be exported",
+        );
       }
-      downloadIcs(ics, planIcsFilename(today));
+
+      const namespace = await ensureCalendarUidNamespace();
+      const ics = buildIcalendar([icalEvent], namespace);
+      if (!ics) {
+        throw new Error("Failed to build calendar export");
+      }
+      downloadIcs(ics, planDayIcsFilename(day));
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Failed to export planned workouts",
+          : "Failed to export planned workout",
       );
     } finally {
       setBusy("idle");
@@ -964,16 +982,6 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
                 <div className="plan-result__heading-actions">
                   <button
                     type="button"
-                    className="btn plan-days__export"
-                    disabled={busy !== "idle"}
-                    aria-label="Export upcoming planned workouts to iCalendar"
-                    title="Export upcoming planned workouts (.ics)"
-                    onClick={() => void handleExportPlanIcs()}
-                  >
-                    {busy === "exporting" ? "Exporting…" : "Export .ics"}
-                  </button>
-                  <button
-                    type="button"
                     className="plan-days__refresh"
                     disabled={busy !== "idle" || !readyToBuild}
                     aria-label={
@@ -1013,6 +1021,9 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
                   : plan.upcomingDays.slice(0, UPCOMING_DAYS_COLLAPSED)
                 ).map((day) => {
                   const isToday = day.date === today;
+                  const dayCompleted = completedPlanDates.includes(day.date);
+                  const canExportIcs =
+                    !isPlanRestDay(day) && !dayCompleted;
                   return (
                     <li
                       key={day.date}
@@ -1032,6 +1043,22 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
                         <span className={`plan-days__type plan-days__type--${day.type.toLowerCase()}`}>
                           {day.type}
                         </span>
+                        <button
+                          type="button"
+                          className="plan-days__export"
+                          disabled={busy !== "idle" || !canExportIcs}
+                          title={
+                            isPlanRestDay(day)
+                              ? "Rest days are not exported"
+                              : dayCompleted
+                                ? "Completed workouts are not exported"
+                                : "Export this workout as .ics"
+                          }
+                          aria-label={`Export ${day.title || day.type} on ${day.date} to iCalendar`}
+                          onClick={() => void handleExportPlanDayIcs(day)}
+                        >
+                          <ExportIcsIcon />
+                        </button>
                       </div>
                       <div className="plan-days__title">{day.title}</div>
                       <div className="plan-days__description">{day.description}</div>

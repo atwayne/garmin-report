@@ -30,7 +30,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - Independent **weekly** and **monthly** distance goals with progress against recorded runs
 - Activity list linking to detail pages (metrics + FIT laps)
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
-- One-click **iCalendar (.ics)** export for upcoming plan workouts and race events
+- Per-item **iCalendar (.ics)** export for plan workouts and race events
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
 
 Running activity types included: `running`, `track_running`, `trail_running`.

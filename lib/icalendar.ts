@@ -209,45 +209,34 @@ function planDayDescription(day: PlanDayWorkout): string | undefined {
 }
 
 /**
- * Map upcoming plan days to iCalendar events.
- * Skips rest days and dates already linked as completed.
+ * Map one plan day to an iCalendar event.
+ * Returns null for missing dates, rest days, past days, or completed workouts.
  */
-export function planDaysToIcalEvents(
-  days: PlanDayWorkout[],
-  options: {
-    today: string;
-    completedDates: Iterable<string>;
+export function planDayToIcalEvent(
+  day: PlanDayWorkout,
+  options?: {
+    today?: string;
+    completedDates?: Iterable<string>;
   },
-): IcalEvent[] {
-  const completed = new Set(
-    [...options.completedDates].map((date) => date.trim()).filter(Boolean),
-  );
-  // Last-wins when the same date appears more than once (matches DB upsert)
-  const byDate = new Map<string, PlanDayWorkout>();
-  for (const day of days) {
-    const date = day.date?.trim();
-    if (!date) continue;
-    byDate.set(date, day);
+): IcalEvent | null {
+  const date = day.date?.trim();
+  if (!date) return null;
+  if (options?.today && date < options.today) return null;
+  if (isPlanRestDay(day)) return null;
+  if (options?.completedDates) {
+    const completed = new Set(
+      [...options.completedDates].map((value) => value.trim()).filter(Boolean),
+    );
+    if (completed.has(date)) return null;
   }
 
-  const events: IcalEvent[] = [];
-  for (const day of byDate.values()) {
-    const date = day.date.trim();
-    if (date < options.today) continue;
-    if (isPlanRestDay(day)) continue;
-    if (completed.has(date)) continue;
-
-    const title = day.title?.trim() || day.type?.trim() || "Workout";
-    events.push({
-      uidLocal: `plan-day-${compactIsoDate(date)}`,
-      summary: title,
-      description: planDayDescription(day),
-      startDate: date,
-    });
-  }
-
-  events.sort((a, b) => a.startDate.localeCompare(b.startDate));
-  return events;
+  const title = day.title?.trim() || day.type?.trim() || "Workout";
+  return {
+    uidLocal: `plan-day-${compactIsoDate(date)}`,
+    summary: title,
+    description: planDayDescription(day),
+    startDate: date,
+  };
 }
 
 /** Build DESCRIPTION for a race event (distance + finish goal) */
@@ -261,34 +250,40 @@ function raceEventDescription(event: RaceEvent): string {
   return parts.join("\n");
 }
 
-/** Map upcoming race events to iCalendar events */
-export function raceEventsToIcalEvents(
-  events: RaceEvent[],
-  today: string,
-): IcalEvent[] {
-  const result: IcalEvent[] = [];
-  for (const event of events) {
-    const date = event.eventDate?.trim();
-    if (!date || date < today) continue;
-    const name = event.name?.trim() || "Race";
-    result.push({
-      uidLocal: `race-${event.id}`,
-      summary: name,
-      description: raceEventDescription(event),
-      startDate: date,
-      lastModifiedIso: event.updatedAt,
-    });
-  }
-  result.sort((a, b) => a.startDate.localeCompare(b.startDate));
-  return result;
+/** Map one race event to an iCalendar event (null when the date is missing/invalid) */
+export function raceEventToIcalEvent(event: RaceEvent): IcalEvent | null {
+  const date = event.eventDate?.trim();
+  if (!date) return null;
+  const name = event.name?.trim() || "Race";
+  return {
+    uidLocal: `race-${event.id}`,
+    summary: name,
+    description: raceEventDescription(event),
+    startDate: date,
+    lastModifiedIso: event.updatedAt,
+  };
 }
 
-/** Clear download filename for plan workouts */
-export function planIcsFilename(fromDate: string): string {
-  return `garmin-plan-workouts-from-${fromDate}.ics`;
+/** Filesystem-safe slug for single-item .ics downloads */
+function icsNameSlug(name: string, fallback: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return slug || fallback;
 }
 
-/** Clear download filename for race events */
-export function eventsIcsFilename(fromDate: string): string {
-  return `garmin-race-events-from-${fromDate}.ics`;
+/** Clear download filename for a single race event */
+export function eventIcsFilename(event: RaceEvent): string {
+  const date = event.eventDate?.trim() || "undated";
+  return `garmin-race-${date}-${icsNameSlug(event.name ?? "", "race")}.ics`;
+}
+
+/** Clear download filename for a single plan day */
+export function planDayIcsFilename(day: PlanDayWorkout): string {
+  const date = day.date?.trim() || "undated";
+  const label = day.title?.trim() || day.type?.trim() || "workout";
+  return `garmin-plan-${date}-${icsNameSlug(label, "workout")}.ics`;
 }

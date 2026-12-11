@@ -460,6 +460,48 @@ select {
   flex-shrink: 0;
 }
 
+/* Compact icon controls for add / export / edit / delete */
+.events-module__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.events-module__icon-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.events-module__icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.events-module__icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.events-module__icon-btn--primary {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+
+.events-module__icon-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  background: var(--accent);
+  color: var(--bg);
+}
+
 .events-module__title {
   margin: 0 0 0.35rem;
   font-size: 1.15rem;
@@ -705,9 +747,36 @@ select {
   margin-left: auto;
 }
 
+/* Per-day .ics export icon — matches the heading refresh control */
 .plan-days__export {
-  padding: 0.25rem 0.7rem;
-  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0;
+  margin-left: auto;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.plan-days__export:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.plan-days__export:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.plan-days__export:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Compact refresh icon next to “Upcoming days” */

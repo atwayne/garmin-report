@@ -11,14 +11,95 @@ import {
   type RaceEvent,
   type RaceEventInput,
 } from "@/lib/eventTypes";
-import { toLocalDateString } from "@/lib/format";
 import type { HomeModuleId } from "@/lib/homeModule";
 import {
   buildIcalendar,
   downloadIcs,
-  eventsIcsFilename,
-  raceEventsToIcalEvents,
+  eventIcsFilename,
+  raceEventToIcalEvent,
 } from "@/lib/icalendar";
+
+/** Shared 16×16 stroke icon props for events action buttons */
+const ICON_PROPS = {
+  width: 16,
+  height: 16,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  "aria-hidden": true as const,
+};
+
+/** Calendar / .ics export glyph */
+function ExportIcsIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <rect
+        x="3"
+        y="5"
+        width="18"
+        height="16"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M3 10h18M8 3v4M16 3v4"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Plus glyph for creating an event */
+function AddEventIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path
+        d="M12 5v14M5 12h14"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Pencil glyph for editing an event */
+function EditEventIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path
+        d="M12 20h9"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <path
+        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Trash glyph for deleting an event */
+function DeleteEventIcon() {
+  return (
+    <svg {...ICON_PROPS}>
+      <path
+        d="M3 6h18M9 6V4h6v2M8 6l1 14h6l1-14"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 type EventsModuleProps = {
   /** Active home module — used to gate URL sync */
@@ -219,12 +300,11 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
     }
   }
 
-  /** Download upcoming races as a standard .ics calendar file */
-  function handleExportIcs() {
-    const today = toLocalDateString(new Date());
-    const icalEvents = raceEventsToIcalEvents(events, today);
-    if (icalEvents.length === 0) {
-      setError("No upcoming race events to export");
+  /** Download one race as a standard .ics calendar file */
+  function handleExportEventIcs(event: RaceEvent) {
+    const icalEvent = raceEventToIcalEvent(event);
+    if (!icalEvent) {
+      setError("This event has no valid date to export");
       return;
     }
     if (!calendarUidNamespace) {
@@ -235,12 +315,12 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
     setBusy("exporting");
     setError(null);
     try {
-      const ics = buildIcalendar(icalEvents, calendarUidNamespace);
+      const ics = buildIcalendar([icalEvent], calendarUidNamespace);
       if (!ics) {
-        setError("No upcoming race events to export");
+        setError("Failed to build calendar export");
         return;
       }
-      downloadIcs(ics, eventsIcsFilename(today));
+      downloadIcs(ics, eventIcsFilename(event));
     } finally {
       setBusy("idle");
     }
@@ -278,8 +358,6 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
   const locksPlanTarget = editingEvent?.isPlanTarget === true;
   const savePayload = toSavePayload(draft);
   const draftReady = isRaceEventInputReady(savePayload);
-  const today = toLocalDateString(new Date());
-  const upcomingExportCount = raceEventsToIcalEvents(events, today).length;
 
   if (loading) {
     return (
@@ -306,32 +384,16 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
           </p>
         </div>
         <div className="events-module__header-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={handleExportIcs}
-            disabled={
-              busy !== "idle" ||
-              upcomingExportCount === 0 ||
-              !calendarUidNamespace
-            }
-            title={
-              upcomingExportCount === 0
-                ? "No upcoming race events to export"
-                : "Download upcoming races as .ics"
-            }
-            aria-label="Export upcoming race events to iCalendar"
-          >
-            {busy === "exporting" ? "Exporting…" : "Export .ics"}
-          </button>
           {!formOpen ? (
             <button
               type="button"
-              className="btn btn--active"
+              className="events-module__icon-btn events-module__icon-btn--primary"
               onClick={startCreate}
               disabled={busy !== "idle"}
+              title="Add event"
+              aria-label="Add event"
             >
-              Add event
+              <AddEventIcon />
             </button>
           ) : null}
         </div>
@@ -541,24 +603,45 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
               <div className="events-list__actions">
                 <button
                   type="button"
-                  className="btn"
-                  disabled={busy !== "idle"}
-                  onClick={() => startEdit(event)}
+                  className="events-module__icon-btn"
+                  disabled={busy !== "idle" || !calendarUidNamespace}
+                  title={
+                    !calendarUidNamespace
+                      ? "Calendar export is not ready yet"
+                      : "Export this event as .ics"
+                  }
+                  aria-label={`Export ${event.name} to iCalendar`}
+                  onClick={() => handleExportEventIcs(event)}
                 >
-                  Edit
+                  <ExportIcsIcon />
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="events-module__icon-btn"
+                  disabled={busy !== "idle"}
+                  title="Edit event"
+                  aria-label={`Edit ${event.name}`}
+                  onClick={() => startEdit(event)}
+                >
+                  <EditEventIcon />
+                </button>
+                <button
+                  type="button"
+                  className="events-module__icon-btn"
                   disabled={busy !== "idle" || event.isPlanTarget}
                   title={
                     event.isPlanTarget
                       ? "Unlink this event from the plan before deleting"
                       : "Delete event"
                   }
+                  aria-label={
+                    event.isPlanTarget
+                      ? `Cannot delete ${event.name} while it is the plan target`
+                      : `Delete ${event.name}`
+                  }
                   onClick={() => void handleDelete(event)}
                 >
-                  Delete
+                  <DeleteEventIcon />
                 </button>
               </div>
             </li>
