@@ -5,6 +5,7 @@ import {
   isRaceEventInputReady,
   type RaceEventInput,
 } from "@/lib/eventTypes";
+import { getOrCreateCalendarUidNamespace } from "@/lib/planDb";
 
 /** Coerce a JSON body into a RaceEventInput with safe defaults */
 function parseEventInput(body: Record<string, unknown>): RaceEventInput {
@@ -32,7 +33,9 @@ function parseEventInput(body: Record<string, unknown>): RaceEventInput {
 export async function GET() {
   try {
     const events = listRaceEvents();
-    return NextResponse.json({ events });
+    // Namespace is stable per plan DB so re-exported .ics UIDs stay unique
+    const calendarUidNamespace = getOrCreateCalendarUidNamespace();
+    return NextResponse.json({ events, calendarUidNamespace });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load events";

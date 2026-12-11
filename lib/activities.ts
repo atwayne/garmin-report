@@ -443,6 +443,30 @@ export function isValidDateParam(value: string | null): value is string {
 }
 
 /**
+ * Sum recorded running distance (meters) for an inclusive calendar range.
+ * Ignores list filters so goal progress stays tied to all running workouts.
+ */
+export function getRunningDistanceForRange(from: string, to: string): number {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `
+      SELECT COALESCE(SUM(distance_m), 0) AS totalDistanceM
+      FROM activities
+      WHERE activity_type_key IN (${RUNNING_IN_CLAUSE})
+        AND calendar_date >= ?
+        AND calendar_date <= ?
+      `,
+    )
+    .get(...RUNNING_TYPE_KEYS, from, to) as
+    | { totalDistanceM: number | null }
+    | undefined;
+
+  const total = row?.totalDistanceM;
+  return total != null && Number.isFinite(total) ? total : 0;
+}
+
+/**
  * Earliest and latest calendar_date among running activities.
  * Returns null when the table has no matching rows.
  */

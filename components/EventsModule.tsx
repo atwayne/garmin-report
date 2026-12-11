@@ -11,7 +11,14 @@ import {
   type RaceEvent,
   type RaceEventInput,
 } from "@/lib/eventTypes";
+import { toLocalDateString } from "@/lib/format";
 import type { HomeModuleId } from "@/lib/homeModule";
+import {
+  buildIcalendar,
+  downloadIcs,
+  eventsIcsFilename,
+  raceEventsToIcalEvents,
+} from "@/lib/icalendar";
 
 type EventsModuleProps = {
   /** Active home module — used to gate URL sync */
@@ -21,6 +28,8 @@ type EventsModuleProps = {
 /** GET /api/events payload */
 type EventsApiResponse = {
   events?: RaceEvent[];
+  /** Stable iCalendar UID namespace for this plan database */
+  calendarUidNamespace?: string;
   error?: string;
 };
 
@@ -63,9 +72,14 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
   const formTitleId = useId();
 
   const [events, setEvents] = useState<RaceEvent[]>([]);
+  const [calendarUidNamespace, setCalendarUidNamespace] = useState<string | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"idle" | "saving" | "deleting">("idle");
+  const [busy, setBusy] = useState<"idle" | "saving" | "deleting" | "exporting">(
+    "idle",
+  );
 
   /** null = creating; number = editing that event id */
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -93,6 +107,7 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
         throw new Error(data.error ?? "Failed to load events");
       }
       setEvents(data.events ?? []);
+      setCalendarUidNamespace(data.calendarUidNamespace?.trim() || null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load events");
       setEvents([]);
@@ -116,6 +131,7 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
         }
         if (cancelled) return;
         setEvents(data.events ?? []);
+        setCalendarUidNamespace(data.calendarUidNamespace?.trim() || null);
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Failed to load events");
@@ -203,6 +219,33 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
     }
   }
 
+  /** Download upcoming races as a standard .ics calendar file */
+  function handleExportIcs() {
+    const today = toLocalDateString(new Date());
+    const icalEvents = raceEventsToIcalEvents(events, today);
+    if (icalEvents.length === 0) {
+      setError("No upcoming race events to export");
+      return;
+    }
+    if (!calendarUidNamespace) {
+      setError("Calendar export is not ready yet — reload and try again");
+      return;
+    }
+
+    setBusy("exporting");
+    setError(null);
+    try {
+      const ics = buildIcalendar(icalEvents, calendarUidNamespace);
+      if (!ics) {
+        setError("No upcoming race events to export");
+        return;
+      }
+      downloadIcs(ics, eventsIcsFilename(today));
+    } finally {
+      setBusy("idle");
+    }
+  }
+
   async function handleDelete(event: RaceEvent) {
     if (event.isPlanTarget) return;
     const confirmed = window.confirm(
@@ -235,6 +278,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
   const locksPlanTarget = editingEvent?.isPlanTarget === true;
   const savePayload = toSavePayload(draft);
   const draftReady = isRaceEventInputReady(savePayload);
+  const today = toLocalDateString(new Date());
+  const upcomingExportCount = raceEventsToIcalEvents(events, today).length;
 
   if (loading) {
     return (
@@ -260,16 +305,36 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
             training plan.
           </p>
         </div>
-        {!formOpen ? (
+        <div className="events-module__header-actions">
           <button
             type="button"
-            className="btn btn--active"
-            onClick={startCreate}
-            disabled={busy !== "idle"}
+            className="btn"
+            onClick={handleExportIcs}
+            disabled={
+              busy !== "idle" ||
+              upcomingExportCount === 0 ||
+              !calendarUidNamespace
+            }
+            title={
+              upcomingExportCount === 0
+                ? "No upcoming race events to export"
+                : "Download upcoming races as .ics"
+            }
+            aria-label="Export upcoming race events to iCalendar"
           >
-            Add event
+            {busy === "exporting" ? "Exporting…" : "Export .ics"}
           </button>
-        ) : null}
+          {!formOpen ? (
+            <button
+              type="button"
+              className="btn btn--active"
+              onClick={startCreate}
+              disabled={busy !== "idle"}
+            >
+              Add event
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {error ? <p className="error events-module__error">{error}</p> : null}

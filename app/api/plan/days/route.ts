@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listPlanDays } from "@/lib/planDb";
+import {
+  getOrCreateCalendarUidNamespace,
+  listCompletedPlanDates,
+  listPlanDays,
+} from "@/lib/planDb";
 
 /** True when value looks like a calendar date YYYY-MM-DD */
 function isIsoDate(value: string): boolean {
@@ -10,6 +14,8 @@ function isIsoDate(value: string): boolean {
  * GET /api/plan/days?from=YYYY-MM-DD&to=YYYY-MM-DD
  * Returns durable per-date prescriptions in an inclusive range.
  * Survives rolling 7-day window advances for historical analysis.
+ * Also returns linked completed dates and the calendar UID namespace
+ * so clients can build stable iCalendar exports.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -32,7 +38,15 @@ export async function GET(request: NextRequest) {
     }
 
     const days = listPlanDays(from, to);
-    return NextResponse.json({ from, to, days });
+    const completedDates = listCompletedPlanDates(from, to);
+    const calendarUidNamespace = getOrCreateCalendarUidNamespace();
+    return NextResponse.json({
+      from,
+      to,
+      days,
+      completedDates,
+      calendarUidNamespace,
+    });
   } catch (error) {
     const message =
       error instanceof Error

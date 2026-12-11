@@ -292,6 +292,15 @@ function migratePlanDb(db: Database.Database): void {
       ON activity_tags(tag_id);
     CREATE INDEX IF NOT EXISTS idx_activity_tags_activity_id
       ON activity_tags(activity_id);
+
+    -- Independent weekly / monthly running distance goals (issue #19)
+    CREATE TABLE IF NOT EXISTS distance_goals (
+      period_kind TEXT NOT NULL CHECK (period_kind IN ('week', 'month')),
+      period_start TEXT NOT NULL,
+      target_distance_m REAL NOT NULL CHECK (target_distance_m > 0),
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (period_kind, period_start)
+    );
   `);
 
   // Older DBs created before agent_instruction still need the column
@@ -300,6 +309,8 @@ function migratePlanDb(db: Database.Database): void {
   ensurePlanStateColumn(db, "event_id", "INTEGER");
   ensurePlanStateColumn(db, "event_distance_km", "REAL");
   ensurePlanStateColumn(db, "event_goal_type", "TEXT");
+  // Stable namespace for iCalendar UIDs across re-exports (issue #20)
+  ensurePlanStateColumn(db, "calendar_uid_namespace", "TEXT");
 
   // Seed the singleton row so UPDATEs always have a target
   const existing = db
@@ -1011,4 +1022,27 @@ export function setActivityPlanDate(
     link: { activityId, plannedDate: trimmed },
     updatedAt,
   };
+}
+
+/**
+ * Stable DNS-like namespace for iCalendar UIDs, created once per plan DB.
+ * Re-exports keep the same UID so calendar apps update instead of duplicating.
+ */
+export function getOrCreateCalendarUidNamespace(): string {
+  const db = getPlanDb();
+  const row = db
+    .prepare("SELECT calendar_uid_namespace FROM plan_state WHERE id = 1")
+    .get() as { calendar_uid_namespace: string | null } | undefined;
+
+  const existing = row?.calendar_uid_namespace?.trim();
+  if (existing) return existing;
+
+  // Random suffix keeps multi-install calendars from colliding on race-1 / plan dates
+  const namespace = `garmin-report-${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}.local`;
+  db.prepare(
+    `UPDATE plan_state
+     SET calendar_uid_namespace = @namespace
+     WHERE id = 1`,
+  ).run({ namespace });
+  return namespace;
 }

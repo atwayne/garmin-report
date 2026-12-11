@@ -452,6 +452,14 @@ select {
   margin-bottom: 1rem;
 }
 
+.events-module__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .events-module__title {
   margin: 0 0 0.35rem;
   font-size: 1.15rem;
@@ -688,6 +696,18 @@ select {
 
 .plan-result__heading-row .plan-result__heading {
   margin: 0;
+}
+
+.plan-result__heading-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.plan-days__export {
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
 }
 
 /* Compact refresh icon next to “Upcoming days” */
@@ -1313,6 +1333,151 @@ select {
 }
 
 /* Homepage: shared toolbar + adaptive content for list/chart */
+/* Weekly / monthly distance goals on the Workouts module */
+.distance-goals {
+  margin-bottom: 1rem;
+}
+
+.distance-goals__header {
+  margin-bottom: 0.85rem;
+}
+
+.distance-goals__title {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.distance-goals__copy {
+  margin: 0;
+  max-width: 48rem;
+}
+
+.distance-goals__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.85rem;
+}
+
+.distance-goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.distance-goal-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.distance-goal-card__title {
+  margin: 0 0 0.2rem;
+  font-size: 0.98rem;
+}
+
+.distance-goal-card__period {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.distance-goal-card__nav {
+  display: inline-flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.distance-goal-card__step {
+  min-width: 2rem;
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.distance-goal-card__error {
+  margin: 0;
+}
+
+.distance-goal-card__actual {
+  margin: 0;
+  font-weight: 550;
+}
+
+.distance-goal-card__progress {
+  position: relative;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+
+.distance-goal-card__progress-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.distance-goal-card__progress-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text);
+  mix-blend-mode: difference;
+}
+
+.distance-goal-card__hint {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.distance-goal-card__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.distance-goal-card__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.distance-goal-card__field-label {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.distance-goal-card__input {
+  max-width: 10rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.distance-goal-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.distance-goal-card__readonly {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .home__toolbar {
   display: flex;
   flex-wrap: wrap;

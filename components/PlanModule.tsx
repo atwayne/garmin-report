@@ -10,7 +10,13 @@ import {
 import { toLocalDateString } from "@/lib/format";
 import type { RecentWorkoutSummary } from "@/lib/formatRecentWorkouts";
 import type { HomeModuleId } from "@/lib/homeModule";
-import { buildPlanOverview } from "@/lib/planOverview";
+import {
+  buildIcalendar,
+  downloadIcs,
+  planDaysToIcalEvents,
+  planIcsFilename,
+} from "@/lib/icalendar";
+import { buildPlanOverview, getPlanDateSpan } from "@/lib/planOverview";
 import {
   DEFAULT_PLAN_REFRESH_OPTIONS,
   EMPTY_PLAN_GOAL,
@@ -20,6 +26,7 @@ import {
   isPlanGoalReady,
   isPlanPreferencesReady,
   isPlanReadyToBuild,
+  type PlanDayWorkout,
   type PlanGoal,
   type PlanMessage,
   type PlanPhase,
@@ -158,7 +165,13 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
     trainingDays: [],
   });
   const [busy, setBusy] = useState<
-    "idle" | "saving-goal" | "saving-prefs" | "building" | "refreshing" | "saving-plan"
+    | "idle"
+    | "saving-goal"
+    | "saving-prefs"
+    | "building"
+    | "refreshing"
+    | "saving-plan"
+    | "exporting"
   >("idle");
 
   // Keep module=plan in the address bar while Plan is the active tab
@@ -438,6 +451,80 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       setChatInput("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to build plan");
+    } finally {
+      setBusy("idle");
+    }
+  }
+
+  /**
+   * Export upcoming planned workouts as .ics.
+   * Merges durable plan_days from today onward with an unsaved on-screen draft.
+   */
+  async function handleExportPlanIcs() {
+    setBusy("exporting");
+    setError(null);
+    try {
+      const today = toLocalDateString(new Date());
+      // Prefer the plan phase end so future saved days beyond 7 are included
+      const phaseEnd = plan ? getPlanDateSpan(plan.phases)?.endDate : null;
+      const fallbackEnd = (() => {
+        const [year, month, day] = today.split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        date.setDate(date.getDate() + 400);
+        return toLocalDateString(date);
+      })();
+      const exportTo =
+        phaseEnd && phaseEnd >= today ? phaseEnd : fallbackEnd;
+
+      const response = await fetch(
+        `/api/plan/days?from=${encodeURIComponent(today)}&to=${encodeURIComponent(exportTo)}`,
+      );
+      const data = (await response.json()) as {
+        days?: PlanDayWorkout[];
+        completedDates?: string[];
+        calendarUidNamespace?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to load plan days for export");
+      }
+
+      const namespace = data.calendarUidNamespace?.trim();
+      if (!namespace) {
+        throw new Error("Calendar export is not ready yet — reload and try again");
+      }
+
+      // Overlay an unsaved draft by date so export matches what the athlete sees
+      const byDate = new Map<string, PlanDayWorkout>();
+      for (const day of data.days ?? []) {
+        if (day.date?.trim()) byDate.set(day.date.trim(), day);
+      }
+      if (unsavedPlan && plan?.upcomingDays) {
+        for (const day of plan.upcomingDays) {
+          if (day.date?.trim()) byDate.set(day.date.trim(), day);
+        }
+      }
+
+      const completedDates = new Set([
+        ...(data.completedDates ?? []),
+        ...completedPlanDates,
+      ]);
+
+      const icalEvents = planDaysToIcalEvents([...byDate.values()], {
+        today,
+        completedDates,
+      });
+      const ics = buildIcalendar(icalEvents, namespace);
+      if (!ics) {
+        throw new Error("No upcoming planned workouts to export");
+      }
+      downloadIcs(ics, planIcsFilename(today));
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to export planned workouts",
+      );
     } finally {
       setBusy("idle");
     }
@@ -874,39 +961,51 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
               {/* Heading + quick refresh (same action as bottom “Refresh upcoming 7 days”) */}
               <div className="plan-result__heading-row">
                 <h3 className="plan-result__heading">Upcoming days</h3>
-                <button
-                  type="button"
-                  className="plan-days__refresh"
-                  disabled={busy !== "idle" || !readyToBuild}
-                  aria-label={
-                    refreshing
-                      ? "Refreshing upcoming days"
-                      : "Refresh upcoming 7 days"
-                  }
-                  title="Refresh upcoming 7 days"
-                  onClick={() => void handleRefreshUpcoming()}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    aria-hidden="true"
-                    className={
-                      refreshing
-                        ? "plan-days__refresh-icon plan-days__refresh-icon--spin"
-                        : "plan-days__refresh-icon"
-                    }
+                <div className="plan-result__heading-actions">
+                  <button
+                    type="button"
+                    className="btn plan-days__export"
+                    disabled={busy !== "idle"}
+                    aria-label="Export upcoming planned workouts to iCalendar"
+                    title="Export upcoming planned workouts (.ics)"
+                    onClick={() => void handleExportPlanIcs()}
                   >
-                    <path
-                      d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
+                    {busy === "exporting" ? "Exporting…" : "Export .ics"}
+                  </button>
+                  <button
+                    type="button"
+                    className="plan-days__refresh"
+                    disabled={busy !== "idle" || !readyToBuild}
+                    aria-label={
+                      refreshing
+                        ? "Refreshing upcoming days"
+                        : "Refresh upcoming 7 days"
+                    }
+                    title="Refresh upcoming 7 days"
+                    onClick={() => void handleRefreshUpcoming()}
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden="true"
+                      className={
+                        refreshing
+                          ? "plan-days__refresh-icon plan-days__refresh-icon--spin"
+                          : "plan-days__refresh-icon"
+                      }
+                    >
+                      <path
+                        d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
               </div>
               <ul className="plan-days">
                 {(upcomingDaysExpanded
