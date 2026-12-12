@@ -1,3 +1,8 @@
+import {
+  buildCoachMemoryInstructions,
+  formatActiveCoachMemoriesPrompt,
+  persistCoachMemoryUpdatesFromResponse,
+} from "@/lib/coachMemoryLlm";
 import { formatEventDistanceKm, type RaceEvent } from "@/lib/eventTypes";
 import { appendLlmLog } from "@/lib/planDb";
 import {
@@ -119,6 +124,16 @@ function buildJsonShapeInstructions(): string {
     // Purpose text shown under each upcoming workout in the UI
     '      "notes": string | null  // concise workout-specific purpose (why this session), not a generic reuse',
     "    }",
+    "  ],",
+    '  "newMemories": [',
+    "    {",
+    '      "information": string, // newly generated memory text only',
+    '      "createdAt": string,   // YYYY-MM-DD',
+    '      "expiresAt": string    // YYYY-MM-DD',
+    "    }",
+    "  ],",
+    '  "outdatedMemories": [',
+    '    { "id": number }         // existing memories that are no longer relevant',
     "  ]",
     "}",
   ].join("\n");
@@ -156,6 +171,7 @@ function buildSystemPrompt(
       "You are an experienced running coach refreshing the athlete's near-term week.",
       "Respond with a single JSON object only. Do not wrap it in markdown fences.",
       "Do not include any keys other than those defined below.",
+      buildCoachMemoryInstructions(),
       "",
       buildJsonShapeInstructions(),
       "",
@@ -175,6 +191,7 @@ function buildSystemPrompt(
     "You are an experienced running coach designing a marathon / race training plan.",
     "Respond with a single JSON object only. Do not wrap it in markdown fences.",
     "Do not include any keys other than those defined below.",
+    buildCoachMemoryInstructions(),
     "",
     buildJsonShapeInstructions(),
     "",
@@ -214,6 +231,9 @@ export function buildPlanUserPrompt(input: {
   if (input.extraNotes.trim()) {
     sections.push("", "Additional athlete notes:", input.extraNotes.trim());
   }
+
+  // Active memories are standing context for plan generation and week refresh
+  sections.push("", formatActiveCoachMemoriesPrompt());
 
   if (input.messages.length > 0) {
     sections.push("", "Recent feedback history:", formatMessageHistory(input.messages));
@@ -467,6 +487,8 @@ export async function buildTrainingPlanWithDeepseek(input: {
   });
 
   const parsed = parseStructuredTrainingPlan(rawContent);
+  // Persist memory deltas without changing the structured plan protocol
+  persistCoachMemoryUpdatesFromResponse(rawContent);
   const plan = preservePhasesOnRefresh(parsed, input.existingPlan, mode);
   return {
     plan,

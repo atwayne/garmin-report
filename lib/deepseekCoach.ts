@@ -9,6 +9,11 @@ import {
   formatPace,
   formatPaceRange,
 } from "@/lib/format";
+import {
+  buildCoachMemoryInstructions,
+  formatActiveCoachMemoriesPrompt,
+  persistCoachMemoryUpdatesFromResponse,
+} from "@/lib/coachMemoryLlm";
 import { appendLlmLog } from "@/lib/planDb";
 
 /** DeepSeek chat completions endpoint (OpenAI-compatible) */
@@ -193,8 +198,12 @@ export async function analyseActivityWithDeepseek(
     "When recent workouts, sleep/HRV, or today's plan are provided, use them for context on freshness and intent.",
     "Highlight strengths, call out risks or recovery needs, and suggest 2–4 concrete next steps.",
     "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
+    "Keep the coaching write-up as Markdown.",
+    "After the Markdown analysis, append a JSON object with only newMemories and outdatedMemories.",
+    buildCoachMemoryInstructions(),
   ].join(" ");
-  const userPrompt = `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}${extraPrompt}`;
+  const memoriesPrompt = formatActiveCoachMemoriesPrompt();
+  const userPrompt = `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}${extraPrompt}\n\n${memoriesPrompt}`;
   // Readable audit text for the LLM history page
   const requestLog = [
     `[system]\n${systemPrompt}`,
@@ -239,8 +248,8 @@ export async function analyseActivityWithDeepseek(
     throw new Error(errorMessage);
   }
 
-  const analysis = payload.choices?.[0]?.message?.content?.trim();
-  if (!analysis) {
+  const rawAnalysis = payload.choices?.[0]?.message?.content?.trim();
+  if (!rawAnalysis) {
     const errorMessage = "DeepSeek returned an empty coach response";
     appendLlmLog({
       source: "coach",
@@ -255,11 +264,142 @@ export async function analyseActivityWithDeepseek(
     source: "coach",
     model: payload.model ?? DEEPSEEK_MODEL,
     request: requestLog,
-    response: analysis,
+    response: rawAnalysis,
   });
+
+  // Persist memory deltas, then keep the Markdown write-up as the UI protocol
+  const parsedMemories = persistCoachMemoryUpdatesFromResponse(rawAnalysis);
+  const analysisFromJson =
+    parsedMemories.json && typeof parsedMemories.json.analysis === "string"
+      ? parsedMemories.json.analysis.trim()
+      : "";
+  const analysis = analysisFromJson || parsedMemories.remainder || rawAnalysis;
+  if (!analysis) {
+    throw new Error("DeepSeek returned an empty coach response");
+  }
 
   return {
     analysis,
+    model: payload.model ?? DEEPSEEK_MODEL,
+  };
+}
+
+/** Shape returned after a Tell Coach message */
+export type CoachMessageResult = {
+  reply: string;
+  model: string;
+};
+
+/**
+ * Send a free-form athlete message to the coach LLM.
+ * Returns a Markdown/plain reply and persists any memory deltas.
+ */
+export async function sendCoachMessageWithDeepseek(
+  message: string,
+  extraContext?: string | null,
+): Promise<CoachMessageResult> {
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("DEEPSEEK_API_KEY is not configured");
+  }
+
+  const systemPrompt = [
+    "You are an experienced running coach talking with the athlete.",
+    "Respond with a single JSON object only. Do not wrap it in markdown fences.",
+    'Required JSON shape: { "reply": string, "newMemories": array, "outdatedMemories": array }.',
+    "reply is concise, actionable coaching feedback in Markdown or plain text.",
+    "Avoid fluff and medical diagnoses.",
+    buildCoachMemoryInstructions(),
+  ].join(" ");
+
+  const memoriesPrompt = formatActiveCoachMemoriesPrompt();
+  const contextBlock = extraContext?.trim()
+    ? `\n\n${extraContext.trim()}`
+    : "";
+  const userPrompt = [
+    "Athlete message to the coach:",
+    message.trim(),
+    contextBlock,
+    "",
+    memoriesPrompt,
+    "",
+    "Return only the JSON object defined in the system instructions.",
+  ].join("\n");
+
+  const requestLog = [
+    `[system]\n${systemPrompt}`,
+    "",
+    `[user]\n${userPrompt}`,
+  ].join("\n");
+
+  const response = await fetch(DEEPSEEK_CHAT_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: DEEPSEEK_MODEL,
+      thinking: { type: "disabled" },
+      stream: false,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+    }),
+  });
+
+  const payload = (await response.json()) as {
+    error?: { message?: string };
+    model?: string;
+    choices?: Array<{ message?: { content?: string | null } }>;
+  };
+
+  if (!response.ok) {
+    const errorMessage =
+      payload.error?.message ?? `DeepSeek request failed (${response.status})`;
+    appendLlmLog({
+      source: "coach",
+      model: payload.model ?? DEEPSEEK_MODEL,
+      request: requestLog,
+      error: errorMessage,
+    });
+    throw new Error(errorMessage);
+  }
+
+  const rawContent = payload.choices?.[0]?.message?.content?.trim();
+  if (!rawContent) {
+    const errorMessage = "DeepSeek returned an empty coach response";
+    appendLlmLog({
+      source: "coach",
+      model: payload.model ?? DEEPSEEK_MODEL,
+      request: requestLog,
+      error: errorMessage,
+    });
+    throw new Error(errorMessage);
+  }
+
+  appendLlmLog({
+    source: "coach",
+    model: payload.model ?? DEEPSEEK_MODEL,
+    request: requestLog,
+    response: rawContent,
+  });
+
+  const parsedMemories = persistCoachMemoryUpdatesFromResponse(rawContent);
+  const replyFromJson =
+    parsedMemories.json && typeof parsedMemories.json.reply === "string"
+      ? parsedMemories.json.reply.trim()
+      : "";
+  // Fall back to leftover text if the model omitted the reply field
+  const reply = replyFromJson || parsedMemories.remainder;
+  if (!reply) {
+    throw new Error("DeepSeek returned an empty coach response");
+  }
+
+  return {
+    reply,
     model: payload.model ?? DEEPSEEK_MODEL,
   };
 }

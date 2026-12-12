@@ -112,6 +112,23 @@ function LlmLogCard({ entry }: { entry: LlmLogEntry }) {
             {entry.model ? ` · ${entry.model}` : ""}
           </p>
         </div>
+        {/* New memories in theme green; memories the model deleted in theme red */}
+        <div className="llm-history__memory-badges">
+          <span
+            className="llm-history__memory-badge llm-history__memory-badge--new"
+            title="New memories"
+            aria-label={`${entry.newMemoryCount ?? 0} new memories`}
+          >
+            {entry.newMemoryCount ?? 0}
+          </span>
+          <span
+            className="llm-history__memory-badge llm-history__memory-badge--deleted"
+            title="Deleted memories"
+            aria-label={`${entry.deletedMemoryCount ?? 0} deleted memories`}
+          >
+            {entry.deletedMemoryCount ?? 0}
+          </span>
+        </div>
       </header>
 
       <FoldableMessage label="Request" text={entry.request} />

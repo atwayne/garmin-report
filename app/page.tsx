@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CoachModule } from "@/components/CoachModule";
 import { EventsModule } from "@/components/EventsModule";
 import { GoalsModule } from "@/components/GoalsModule";
 import {
@@ -162,6 +163,16 @@ function HomePageContent() {
         hidden={activeModule !== "events"}
       >
         <EventsModule homeModule={activeModule} />
+      </div>
+
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id="home-module-panel-coach"
+        aria-labelledby="home-module-tab-coach"
+        hidden={activeModule !== "coach"}
+      >
+        <CoachModule homeModule={activeModule} />
       </div>
     </main>
   );

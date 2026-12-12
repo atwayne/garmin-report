@@ -301,6 +301,22 @@ function migratePlanDb(db: Database.Database): void {
       updated_at TEXT NOT NULL,
       PRIMARY KEY (period_kind, period_start)
     );
+
+    -- LLM-generated training memories for the desktop Coach page (issue #25)
+    CREATE TABLE IF NOT EXISTS coach_memories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      information TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0,
+      deleted_at TEXT,
+      deleted_by TEXT CHECK (
+        deleted_by IS NULL OR deleted_by IN ('Coach', 'user')
+      )
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_coach_memories_active
+      ON coach_memories(deleted, expires_at);
   `);
 
   // Older DBs created before agent_instruction still need the column

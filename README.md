@@ -30,6 +30,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - **Goals** module with independent **weekly** and **monthly** distance goals (progress against recorded runs)
 - Activity list linking to detail pages (metrics + FIT laps)
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
+- Desktop **Coach** page for messaging the LLM and reviewing generated training memories
 - Per-item **iCalendar (.ics)** export for plan workouts and race events, including future workouts on the mobile Plan view
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
 - Dedicated **mobile** layout on phones and tablets for browsing activities, opening run details with coach analysis, and viewing the upcoming training plan
@@ -59,3 +60,6 @@ Helm chart, image/chart release scripts, and install/upgrade docs: [`docs/deploy
 - `GET /api/plan/calendar/[date]` — inline `text/calendar` event for one future plan workout (`date` may end in `.ics`)
 - `GET/POST /api/events` — list / create race events
 - `GET/PUT/DELETE /api/events/[id]` — read / update / delete a race event (plan target locks date, distance, and delete)
+- `GET /api/coach/memories` — list non-deleted training memories
+- `DELETE /api/coach/memories/[id]` — soft-delete a training memory as the athlete
+- `POST /api/coach/message` — send a Tell Coach message and persist returned memory updates

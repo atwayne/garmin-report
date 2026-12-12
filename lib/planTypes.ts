@@ -273,4 +273,8 @@ export type LlmLogEntry = {
   /** Error message when the call failed before a usable response */
   error: string | null;
   createdAt: string;
+  /** Count of newMemories returned by the model for this exchange */
+  newMemoryCount?: number;
+  /** Count of outdatedMemories the model marked for deletion */
+  deletedMemoryCount?: number;
 };
