@@ -209,6 +209,20 @@ function planDayDescription(day: PlanDayWorkout): string | undefined {
 }
 
 /**
+ * True when a plan day can be exported as a future (today or later) workout.
+ * Past days, rest days, completed workouts, and missing dates are excluded.
+ */
+export function canExportPlanDayIcs(
+  day: PlanDayWorkout,
+  options?: {
+    today?: string;
+    completedDates?: Iterable<string>;
+  },
+): boolean {
+  return planDayToIcalEvent(day, options) != null;
+}
+
+/**
  * Map one plan day to an iCalendar event.
  * Returns null for missing dates, rest days, past days, or completed workouts.
  */

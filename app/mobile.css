@@ -585,6 +585,34 @@ html[data-layout="mobile"] body {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+/* Per-day .ics export icon — matches the desktop Plan export control */
+.mobile-plan__export {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  margin-left: auto;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.mobile-plan__export:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mobile-plan__export:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .mobile-tabs {
   position: fixed;
   left: 0;

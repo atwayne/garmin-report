@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toLocalDateString } from "@/lib/format";
+import { canExportPlanDayIcs } from "@/lib/icalendar";
 import { buildPlanOverview, isPlanRestDay } from "@/lib/planOverview";
 import type {
   PlanGoal,
@@ -19,6 +20,40 @@ type PlanApiState = {
 /** True when today's local calendar date falls inside the phase window */
 function isCurrentPhase(phase: PlanPhase, today: string): boolean {
   return phase.startDate <= today && today <= phase.endDate;
+}
+
+/** Inline calendar URL for one plan day, using the viewer's local today */
+function planDayCalendarHref(date: string, today: string): string {
+  return `/api/plan/calendar/${encodeURIComponent(date)}.ics?today=${encodeURIComponent(today)}`;
+}
+
+/** Calendar / .ics export glyph (matches desktop Plan export) */
+function ExportIcsIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect
+        x="3"
+        y="5"
+        width="18"
+        height="16"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M3 10h18M8 3v4M16 3v4"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 /** Read-only upcoming training plan for phones and tablets */
@@ -166,6 +201,11 @@ export function MobilePlan() {
               const isToday = day.date === today;
               const completed = completedPlanDates.includes(day.date);
               const rest = isPlanRestDay(day);
+              // Future (today or later) unfinished workouts only — past days stay hidden
+              const canExportIcs = canExportPlanDayIcs(day, {
+                today,
+                completedDates: completedPlanDates,
+              });
               return (
                 <li
                   key={day.date}
@@ -193,6 +233,16 @@ export function MobilePlan() {
                     >
                       {day.type}
                     </span>
+                    {canExportIcs ? (
+                      <a
+                        className="mobile-plan__export"
+                        href={planDayCalendarHref(day.date, today)}
+                        title="Add this workout to calendar"
+                        aria-label={`Export ${day.title || day.type} on ${day.date} to iCalendar`}
+                      >
+                        <ExportIcsIcon />
+                      </a>
+                    ) : null}
                   </div>
                   <div className="mobile-plan__day-title">{day.title}</div>
                   {day.description ? (

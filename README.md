@@ -30,7 +30,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - **Goals** module with independent **weekly** and **monthly** distance goals (progress against recorded runs)
 - Activity list linking to detail pages (metrics + FIT laps)
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
-- Per-item **iCalendar (.ics)** export for plan workouts and race events
+- Per-item **iCalendar (.ics)** export for plan workouts and race events, including future workouts on the mobile Plan view
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
 - Dedicated **mobile** layout on phones and tablets for browsing activities, opening run details with coach analysis, and viewing the upcoming training plan
 
@@ -56,5 +56,6 @@ Helm chart, image/chart release scripts, and install/upgrade docs: [`docs/deploy
 - `GET /api/distance-goals?kind=week|month&start=YYYY-MM-DD` — period target + actual running distance
 - `PUT /api/distance-goals` — create/update a weekly or monthly distance goal (current/future periods only)
 - `GET /api/plan/days?from=YYYY-MM-DD&to=YYYY-MM-DD` — historical day prescriptions (date-keyed; survives the rolling 7-day window)
+- `GET /api/plan/calendar/[date]` — inline `text/calendar` event for one future plan workout (`date` may end in `.ics`)
 - `GET/POST /api/events` — list / create race events
 - `GET/PUT/DELETE /api/events/[id]` — read / update / delete a race event (plan target locks date, distance, and delete)
