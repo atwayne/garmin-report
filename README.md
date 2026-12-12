@@ -15,7 +15,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). To check the mobile layout from a phone or tablet on the same network, use the **Network** URL printed by `npm run dev` (for example `http://192.168.x.x:3000`). Restart the dev server after config changes so LAN devices can load HMR and other Next.js dev assets.
 
 Set these in `.env.local` (`~` and absolute paths are supported; relative paths resolve from the repo root). On startup the server logs the resolved paths:
 
@@ -32,6 +32,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
 - Per-item **iCalendar (.ics)** export for plan workouts and race events
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
+- Dedicated **mobile** layout on phones and tablets for browsing activities, opening run details with coach analysis, and viewing the upcoming training plan
 
 Running activity types included: `running`, `track_running`, `trail_running`.
 

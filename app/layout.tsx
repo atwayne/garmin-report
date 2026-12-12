@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import { LlmHistoryButton } from "@/components/LlmHistoryButton";
+import { AppFrame } from "@/components/AppFrame";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import "./globals.css";
+import "./mobile.css";
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -20,6 +20,13 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Garmin Running Report",
   description: "Browse running activities and totals from your Garmin SQLite export",
+};
+
+/** Device-width layout with safe-area coverage for phones and tablets */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 /** Inline script applies stored theme before paint to reduce flash */
@@ -45,21 +52,7 @@ export default function RootLayout({
       </head>
       <body className={`${plexSans.variable} ${plexMono.variable}`}>
         <ThemeProvider>
-          <div className="app-shell">
-            <header className="app-header">
-              <div>
-                <h1 className="app-header__title">Garmin Running Report</h1>
-                <p className="app-header__subtitle">
-                  Distance, pace, and effort from your local Garmin database
-                </p>
-              </div>
-              <div className="app-header__actions">
-                <LlmHistoryButton />
-                <ThemeSwitcher />
-              </div>
-            </header>
-            {children}
-          </div>
+          <AppFrame>{children}</AppFrame>
         </ThemeProvider>
       </body>
     </html>

@@ -339,6 +339,8 @@ export function WorkoutPlanLink({ activityId }: WorkoutPlanLinkProps) {
                       type="radio"
                       name="workout-plan-link"
                       value={NO_PLAN_VALUE}
+                      // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                      suppressHydrationWarning
                       checked={dialog.draftDate == null}
                       disabled={dialog.saving}
                       onChange={() =>
@@ -359,6 +361,8 @@ export function WorkoutPlanLink({ activityId }: WorkoutPlanLinkProps) {
                         type="radio"
                         name="workout-plan-link"
                         value={dialog.draftDate}
+                        // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                        suppressHydrationWarning
                         checked
                         disabled={dialog.saving}
                         onChange={() => undefined}
@@ -387,6 +391,8 @@ export function WorkoutPlanLink({ activityId }: WorkoutPlanLinkProps) {
                           type="radio"
                           name="workout-plan-link"
                           value={day.date}
+                          // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                          suppressHydrationWarning
                           checked={dialog.draftDate === day.date}
                           disabled={dialog.saving}
                           onChange={() =>

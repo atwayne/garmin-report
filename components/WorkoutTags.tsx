@@ -312,6 +312,8 @@ export function WorkoutTags({ activityId }: WorkoutTagsProps) {
                 <input
                   ref={inputRef}
                   id="workout-tag-input"
+                  // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                  suppressHydrationWarning
                   className="detail-tags__input"
                   type="text"
                   placeholder={draft.length === 0 ? "Add tag…" : "Add…"}

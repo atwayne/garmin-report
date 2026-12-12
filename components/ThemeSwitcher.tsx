@@ -15,6 +15,8 @@ export function ThemeSwitcher() {
         value={theme}
         onChange={(event) => setTheme(event.target.value as ThemeId)}
         aria-label="Color theme"
+        // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+        suppressHydrationWarning
       >
         {THEME_OPTIONS.map((option) => (
           <option key={option.id} value={option.id}>

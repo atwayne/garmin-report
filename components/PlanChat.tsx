@@ -91,6 +91,8 @@ export function PlanChat({
       <div className="plan-chat__composer">
         <textarea
           id="plan-chat-input"
+          // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+          suppressHydrationWarning
           className="plan-chat__input"
           rows={3}
           placeholder={
@@ -118,6 +120,8 @@ export function PlanChat({
             <label className="filter-check">
               <input
                 type="checkbox"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 checked={refreshOptions.includeWorkouts}
                 disabled={planBusy}
                 onChange={(event) =>
@@ -132,6 +136,8 @@ export function PlanChat({
             <label className="filter-check">
               <input
                 type="checkbox"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 checked={refreshOptions.includeSleep}
                 disabled={planBusy}
                 onChange={(event) =>
@@ -146,6 +152,8 @@ export function PlanChat({
             <label className="filter-check">
               <input
                 type="checkbox"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 checked={refreshOptions.includeHrv}
                 disabled={planBusy}
                 onChange={(event) =>

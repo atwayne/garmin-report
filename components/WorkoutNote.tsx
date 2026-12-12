@@ -197,6 +197,8 @@ export function WorkoutNote({ activityId }: WorkoutNoteProps) {
           </label>
           <textarea
             id="workout-note-input"
+            // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+            suppressHydrationWarning
             className="workout-note__input"
             rows={4}
             placeholder="e.g. Legs heavy after yesterday's long run; mild tightness on the left calf…"

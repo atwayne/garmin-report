@@ -314,6 +314,8 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
                 <label className="filter-check">
                   <input
                     type="checkbox"
+                    // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                    suppressHydrationWarning
                     checked={contextOptions.includeHealth}
                     onChange={(event) =>
                       setContextOptions((prev) => ({
@@ -327,6 +329,8 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
                 <label className="filter-check">
                   <input
                     type="checkbox"
+                    // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                    suppressHydrationWarning
                     checked={contextOptions.includeWorkouts}
                     onChange={(event) =>
                       setContextOptions((prev) => ({
@@ -340,6 +344,8 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
                 <label className="filter-check">
                   <input
                     type="checkbox"
+                    // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                    suppressHydrationWarning
                     checked={contextOptions.includePlan}
                     onChange={(event) =>
                       setContextOptions((prev) => ({

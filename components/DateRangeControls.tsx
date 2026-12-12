@@ -48,6 +48,8 @@ export function DateRangeControls({
             type="date"
             value={from}
             onChange={(event) => onChange({ from: event.target.value, to })}
+            // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+            suppressHydrationWarning
           />
         </label>
         <label className="date-range__field">
@@ -56,6 +58,8 @@ export function DateRangeControls({
             type="date"
             value={to}
             onChange={(event) => onChange({ from, to: event.target.value })}
+            // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+            suppressHydrationWarning
           />
         </label>
       </div>

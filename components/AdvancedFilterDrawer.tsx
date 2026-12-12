@@ -204,6 +204,8 @@ export function AdvancedFilterDrawer({
               <label className="filter-check">
                 <input
                   type="checkbox"
+                  // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                  suppressHydrationWarning
                   checked={value.raceOnly}
                   onChange={(event) =>
                     onChange({ ...value, raceOnly: event.target.checked })
@@ -228,6 +230,8 @@ export function AdvancedFilterDrawer({
                       min={0}
                       step="0.1"
                       placeholder="Any"
+                      // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                      suppressHydrationWarning
                       value={value.minDistanceKm}
                       onChange={(event) =>
                         onChange({
@@ -248,6 +252,8 @@ export function AdvancedFilterDrawer({
                       min={0}
                       step="0.1"
                       placeholder="Any"
+                      // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                      suppressHydrationWarning
                       value={value.maxDistanceKm}
                       onChange={(event) =>
                         onChange({

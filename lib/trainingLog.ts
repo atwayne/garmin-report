@@ -77,6 +77,33 @@ const SHORT_MONTHS = [
 ] as const;
 
 /**
+ * List-badge text for Garmin training-effect enums.
+ * Keys match the values stored in activities.training_effect_label.
+ */
+export const TRAINING_EFFECT_LIST_LABEL: Record<string, string> = {
+  AEROBIC_BASE: "aerobic_base",
+  RECOVERY: "recovery",
+  TEMPO: "tempo",
+  LACTATE_THRESHOLD: "lactate_threshold",
+  VO2MAX: "vo2max",
+  UNKNOWN: "unknown",
+  ANAEROBIC_CAPACITY: "anaerobic_capacity",
+  SPEED: "speed",
+};
+
+/**
+ * Workout-effect label for activity-list badges.
+ * Returns null when the activity has no stored training-effect label.
+ */
+export function formatTrainingEffectListLabel(
+  label: string | null | undefined,
+): string | null {
+  const raw = label?.trim();
+  if (!raw) return null;
+  return TRAINING_EFFECT_LIST_LABEL[raw] ?? raw.toLowerCase();
+}
+
+/**
  * Normalize Garmin TE labels (enum or display text) for category lookup.
  * Examples: "VO2 Max" → "VO2MAX", "Lactate Threshold" → "LACTATETHRESHOLD".
  */

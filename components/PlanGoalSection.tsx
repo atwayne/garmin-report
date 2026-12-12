@@ -63,6 +63,8 @@ export function PlanGoalSection({
             <span className="plan-goal__prefix">Training for</span>
             <select
               className="plan-goal__input plan-goal__input--select"
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
               value={draftEventId ?? ""}
               disabled={eventsLoading || busy !== "idle"}
               aria-label="Target race event"

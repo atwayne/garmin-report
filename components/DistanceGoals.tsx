@@ -344,6 +344,8 @@ export function DistanceGoalSection({
               <input
                 className="distance-goal-section__input"
                 type="text"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 inputMode="decimal"
                 aria-label="Goal (km)"
                 placeholder="km"

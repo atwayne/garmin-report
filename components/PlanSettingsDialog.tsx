@@ -128,6 +128,8 @@ export function PlanSettingsDialog({
                   <label key={day} className="filter-check">
                     <input
                       type="checkbox"
+                      // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                      suppressHydrationWarning
                       checked={checked}
                       onChange={(event) => {
                         const nextDays = toggleTrainingDay(
@@ -156,6 +158,8 @@ export function PlanSettingsDialog({
           <label className="plan-settings__field">
             <span>Long run day</span>
             <select
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
               value={draftPrefs.longRunDay ?? ""}
               onChange={(event) =>
                 onDraftPrefsChange((prev) => ({
@@ -181,6 +185,8 @@ export function PlanSettingsDialog({
                 min={1}
                 step={1}
                 placeholder="90"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 value={draftPrefs.weeklyMileageMinKm ?? ""}
                 onChange={(event) =>
                   onDraftPrefsChange((prev) => ({
@@ -199,6 +205,8 @@ export function PlanSettingsDialog({
                 min={1}
                 step={1}
                 placeholder="100"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 value={draftPrefs.weeklyMileageMaxKm ?? ""}
                 onChange={(event) =>
                   onDraftPrefsChange((prev) => ({
@@ -221,6 +229,8 @@ export function PlanSettingsDialog({
             </p>
             <textarea
               rows={12}
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
               value={draftPrefs.agentInstruction}
               onChange={(event) =>
                 onDraftPrefsChange((prev) => ({

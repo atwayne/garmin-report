@@ -495,6 +495,8 @@ function ActivityDetailContent() {
               <input
                 type="checkbox"
                 role="switch"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 className="toggle__input"
                 checked={intervalsOnly}
                 aria-checked={intervalsOnly}

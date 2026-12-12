@@ -418,6 +418,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
             <input
               className="events-form__input"
               type="text"
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
               placeholder="Wuxi Marathon"
               value={draft.name}
               onChange={(event) =>
@@ -431,6 +433,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
             <input
               className="events-form__input events-form__input--date"
               type="date"
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
               value={draft.eventDate}
               disabled={locksPlanTarget}
               onChange={(event) =>
@@ -479,6 +483,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
                 <input
                   className="events-form__input events-form__input--distance"
                   type="number"
+                  // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                  suppressHydrationWarning
                   min={0.1}
                   step={0.1}
                   placeholder="km"
@@ -511,6 +517,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
               <input
                 type="radio"
                 name="event-goal-type"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 checked={draft.goalType === "time"}
                 onChange={() =>
                   setDraft((prev) => ({
@@ -528,6 +536,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
                 <input
                   className="events-form__input events-form__input--time"
                   type="time"
+                  // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                  suppressHydrationWarning
                   step={1}
                   value={toTimeInputValue(draft.targetTime)}
                   onChange={(event) =>
@@ -543,6 +553,8 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
               <input
                 type="radio"
                 name="event-goal-type"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
                 checked={draft.goalType === "finish"}
                 onChange={() =>
                   setDraft((prev) => ({
