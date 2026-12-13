@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import type {
-  PlanMessage,
   PlanRefreshContextOptions,
   StructuredTrainingPlan,
 } from "@/lib/planTypes";
@@ -18,7 +16,8 @@ type PlanChatBusy =
   | "exporting";
 
 type PlanChatProps = {
-  messages: PlanMessage[];
+  /** Coach line from the latest feedback submit; null until then, and after reload */
+  feedbackReply: string | null;
   chatInput: string;
   plan: StructuredTrainingPlan | null;
   refreshOptions: PlanRefreshContextOptions;
@@ -39,10 +38,11 @@ type PlanChatProps = {
 };
 
 /**
- * Feedback history/input, optional Garmin refresh toggles, and build/save actions.
+ * Feedback input, the latest coach reply, refresh toggles, and build/save actions.
+ * Older turns stay in SQLite and are not listed here.
  */
 export function PlanChat({
-  messages,
+  feedbackReply,
   chatInput,
   plan,
   refreshOptions,
@@ -58,30 +58,19 @@ export function PlanChat({
   onRefreshUpcoming,
   onSavePlan,
 }: PlanChatProps) {
-  const chatEndRef = useRef<HTMLDivElement>(null);
   const planBusy = building || refreshing;
-
-  // Keep the chat scroller pinned to the latest message
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages.length, busy]);
+  // Send is only for a written note; Refine plan can still run with an empty box
+  const canSendFeedback = readyToBuild && busy === "idle" && chatInput.trim().length > 0;
 
   return (
     <div className="plan-chat">
-      {messages.length > 0 ? (
-        <div className="plan-chat__history" aria-live="polite">
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={`plan-chat__bubble plan-chat__bubble--${message.role}`}
-            >
-              <div className="plan-chat__role muted">
-                {message.role === "user" ? "You" : "Coach"}
-              </div>
-              <div className="plan-chat__content">{message.content}</div>
-            </div>
-          ))}
-          <div ref={chatEndRef} />
+      {feedbackReply ? (
+        <div
+          className="plan-chat__bubble plan-chat__bubble--assistant"
+          aria-live="polite"
+        >
+          <div className="plan-chat__role muted">Coach</div>
+          <div className="plan-chat__content">{feedbackReply}</div>
         </div>
       ) : null}
 
@@ -104,6 +93,38 @@ export function PlanChat({
           onChange={(event) => onChatInputChange(event.target.value)}
           disabled={planBusy}
         />
+        <button
+          type="button"
+          className="plan-chat__send"
+          aria-label="Send feedback"
+          title="Send feedback"
+          disabled={!canSendFeedback}
+          onClick={onBuildOrRefine}
+        >
+          {/* Paper-plane send mark, same stroke weight as the other plan icons */}
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M22 2 11 13"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M22 2 15 22 11 13 2 9 22 2Z"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
       </div>
 
       {/* Light week refresh: optional Garmin context without rewriting phases */}

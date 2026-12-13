@@ -38,8 +38,19 @@ type PlanGoalSectionProps = {
   onStartEdit: () => void;
 };
 
+/** Finish-time label, or "Finish" when the race has no time goal */
+function formatGoalTarget(
+  goalType: "time" | "finish" | null,
+  targetTime: string | null,
+): string {
+  const time = targetTime?.trim() ?? "";
+  if (goalType === "finish" || time.length === 0) return "Finish";
+  return time;
+}
+
 /**
- * Race goal bar: pick a target event, preview it, or show the linked goal.
+ * Race goal card. The saved goal uses the same labeled 2×2 grid as the
+ * overview so the two cards line up in one row.
  */
 export function PlanGoalSection({
   editingGoal,
@@ -56,11 +67,11 @@ export function PlanGoalSection({
   onStartEdit,
 }: PlanGoalSectionProps) {
   return (
-    <div className="plan-goal">
+    <div className="plan-goal" aria-label="Plan goal">
       {editingGoal ? (
-        <div className="plan-goal__edit plan-goal__edit--select">
-          <label className="plan-goal__select-label">
-            <span className="plan-goal__prefix">Training for</span>
+        <div className="plan-goal__edit">
+          <label className="plan-goal__field">
+            <span className="plan-goal__label">Event</span>
             <select
               className="plan-goal__input plan-goal__input--select"
               // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
@@ -88,16 +99,29 @@ export function PlanGoalSection({
             </select>
           </label>
           {selectedDraftEvent ? (
-            <p className="plan-goal__preview muted">
-              {selectedDraftEvent.eventDate}
-              {" · "}
-              {formatEventDistanceKm(selectedDraftEvent.distanceKm)}
-              {" · "}
-              {selectedDraftEvent.goalType === "time" &&
-              selectedDraftEvent.targetTime
-                ? `target ${selectedDraftEvent.targetTime}`
-                : "finish"}
-            </p>
+            <div className="plan-goal__grid">
+              <div className="plan-goal__item">
+                <span className="plan-goal__label">Date</span>
+                <span className="plan-goal__value">
+                  {selectedDraftEvent.eventDate}
+                </span>
+              </div>
+              <div className="plan-goal__item">
+                <span className="plan-goal__label">Distance</span>
+                <span className="plan-goal__value">
+                  {formatEventDistanceKm(selectedDraftEvent.distanceKm)}
+                </span>
+              </div>
+              <div className="plan-goal__item">
+                <span className="plan-goal__label">Goal</span>
+                <span className="plan-goal__value">
+                  {formatGoalTarget(
+                    selectedDraftEvent.goalType,
+                    selectedDraftEvent.targetTime,
+                  )}
+                </span>
+              </div>
+            </div>
           ) : null}
           <div className="plan-goal__actions">
             <button
@@ -127,35 +151,63 @@ export function PlanGoalSection({
           ) : null}
         </div>
       ) : (
-        <div className="plan-goal__view">
-          <p className="plan-goal__line">
-            Training for <strong>{goal.eventName}</strong>
-            {goal.distanceKm != null ? (
-              <>
-                {" "}
-                <strong>({formatEventDistanceKm(goal.distanceKm)})</strong>
-              </>
-            ) : null}{" "}
-            on <strong>{goal.eventDate}</strong>
-            {goal.goalType === "finish" || !goal.targetTime.trim() ? (
-              <>
-                , goal <strong>finish</strong>
-              </>
-            ) : (
-              <>
-                , target <strong>{goal.targetTime}</strong>
-              </>
-            )}
-          </p>
+        <>
+          {/* Pencil sits in the corner so the four fields stay in a 2×2 grid */}
           <button
             type="button"
-            className="btn"
+            className="plan-goal__edit-btn"
+            aria-label="Change event"
+            title="Change event"
             onClick={onStartEdit}
             disabled={busy !== "idle"}
           >
-            Change event
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 20h9"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+              <path
+                d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
-        </div>
+          <div className="plan-goal__grid">
+            <div className="plan-goal__item">
+              <span className="plan-goal__label">Event</span>
+              <span className="plan-goal__value">{goal.eventName}</span>
+            </div>
+            <div className="plan-goal__item plan-goal__item--corner">
+              <span className="plan-goal__label">Date</span>
+              <span className="plan-goal__value">{goal.eventDate}</span>
+            </div>
+            <div className="plan-goal__item">
+              <span className="plan-goal__label">Distance</span>
+              <span className="plan-goal__value">
+                {goal.distanceKm != null
+                  ? formatEventDistanceKm(goal.distanceKm)
+                  : "—"}
+              </span>
+            </div>
+            <div className="plan-goal__item">
+              <span className="plan-goal__label">Goal</span>
+              <span className="plan-goal__value">
+                {formatGoalTarget(goal.goalType, goal.targetTime)}
+              </span>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

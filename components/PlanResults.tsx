@@ -1,6 +1,5 @@
 "use client";
 
-import type { RecentWorkoutSummary } from "@/lib/formatRecentWorkouts";
 import {
   isPlanRestDay,
   type PlanOverview,
@@ -21,52 +20,8 @@ type PlanResultsBusy =
   | "saving-plan"
   | "exporting";
 
-/** One calendar day bucket for the completed-activities list */
-type CompletedDayGroup = {
-  date: string;
-  dayOfWeek: string;
-  activities: RecentWorkoutSummary[];
-};
-
 /** How many upcoming days stay visible before the expand control */
 const UPCOMING_DAYS_COLLAPSED = 4;
-
-/** Local weekday label for a YYYY-MM-DD calendar date */
-function weekdayLabelForDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  if (!year || !month || !day) return "";
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    weekday: "long",
-  });
-}
-
-/**
- * Group recent workout summaries by calendar date (newest first).
- * Multiple activities on the same day stay in start-time order from the API.
- */
-function groupCompletedByDate(
-  activities: RecentWorkoutSummary[],
-): CompletedDayGroup[] {
-  const groups: CompletedDayGroup[] = [];
-  const indexByDate = new Map<string, number>();
-
-  for (const activity of activities) {
-    const date = activity.calendarDate ?? "unknown-date";
-    const existing = indexByDate.get(date);
-    if (existing != null) {
-      groups[existing].activities.push(activity);
-      continue;
-    }
-    indexByDate.set(date, groups.length);
-    groups.push({
-      date,
-      dayOfWeek: date === "unknown-date" ? "" : weekdayLabelForDate(date),
-      activities: [activity],
-    });
-  }
-
-  return groups;
-}
 
 /**
  * True when today's local calendar date falls inside the phase window
@@ -112,20 +67,79 @@ function ExportIcsIcon() {
   );
 }
 
+type PlanOverviewCardProps = {
+  /** Compact overview strip derived from the plan */
+  overview: PlanOverview;
+  /** Local today (YYYY-MM-DD) for the "Today" label on the next workout */
+  today: string;
+};
+
+/**
+ * Compact plan dates, progress, race countdown, and next workout.
+ * Rendered beside the goal so the two share one row.
+ */
+export function PlanOverviewCard({ overview, today }: PlanOverviewCardProps) {
+  return (
+    <div className="plan-overview" aria-label="Training overview">
+      <div className="plan-overview__grid">
+        <div className="plan-overview__item">
+          <span className="plan-overview__label">Plan</span>
+          <span className="plan-overview__value plan-overview__value--inline">
+            {overview.startDate}
+            <span className="plan-overview__sep">→</span>
+            {overview.endDate}
+          </span>
+        </div>
+        <div className="plan-overview__item">
+          <span className="plan-overview__label">Progress</span>
+          <span className="plan-overview__value">
+            {overview.progressLabel}
+          </span>
+        </div>
+        {overview.raceCountdownLabel ? (
+          <div className="plan-overview__item">
+            <span className="plan-overview__label">Race</span>
+            <span className="plan-overview__value">
+              {overview.raceCountdownLabel}
+            </span>
+          </div>
+        ) : null}
+        <div className="plan-overview__item plan-overview__item--next">
+          <span className="plan-overview__label">Next</span>
+          {overview.nextWorkout ? (
+            <span className="plan-overview__value plan-overview__value--stack">
+              <span className="plan-overview__next-title">
+                {overview.nextWorkout.title}
+              </span>
+              <span className="plan-overview__next-meta muted">
+                {overview.nextWorkout.date === today
+                  ? "Today"
+                  : overview.nextWorkout.date}
+                {overview.nextWorkout.distanceKm != null
+                  ? ` · ${overview.nextWorkout.distanceKm} km`
+                  : ""}
+                {` · ${overview.nextWorkout.type}`}
+              </span>
+            </span>
+          ) : (
+            <span className="plan-overview__value muted">
+              No upcoming workout
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type PlanResultsProps = {
   /** Structured plan when one exists; null shows the empty-state copy */
   plan: StructuredTrainingPlan | null;
-  /** Compact overview strip derived from the plan */
-  overview: PlanOverview | null;
-  /** Local today (YYYY-MM-DD) for "Today" badges and next-workout labels */
+  /** Local today (YYYY-MM-DD) for "Today" badges */
   today: string;
   unsavedPlan: boolean;
   model: string | null;
   updatedAt: string | null;
-  completedRange: { from: string; to: string } | null;
-  completedLoading: boolean;
-  completedError: string | null;
-  completedActivities: RecentWorkoutSummary[];
   completedPlanDates: string[];
   upcomingDaysExpanded: boolean;
   readyToBuild: boolean;
@@ -137,20 +151,15 @@ type PlanResultsProps = {
 };
 
 /**
- * Training overview plus structured plan output: completed activities,
- * phases, and upcoming days.
+ * Structured plan output: phases and upcoming days.
+ * The overview card lives beside the goal, outside this block.
  */
 export function PlanResults({
   plan,
-  overview,
   today,
   unsavedPlan,
   model,
   updatedAt,
-  completedRange,
-  completedLoading,
-  completedError,
-  completedActivities,
   completedPlanDates,
   upcomingDaysExpanded,
   readyToBuild,
@@ -160,63 +169,8 @@ export function PlanResults({
   onExportPlanDayIcs,
   onToggleUpcomingDaysExpanded,
 }: PlanResultsProps) {
-  const completedGroups = groupCompletedByDate(completedActivities);
-
   return (
     <>
-      {/* Compact training overview: dates, progress, race countdown, next workout */}
-      {overview ? (
-        <div className="plan-overview" aria-label="Training overview">
-          <div className="plan-overview__grid">
-            <div className="plan-overview__item">
-              <span className="plan-overview__label">Plan</span>
-              <span className="plan-overview__value plan-overview__value--inline">
-                {overview.startDate}
-                <span className="plan-overview__sep">→</span>
-                {overview.endDate}
-              </span>
-            </div>
-            <div className="plan-overview__item">
-              <span className="plan-overview__label">Progress</span>
-              <span className="plan-overview__value">
-                {overview.progressLabel}
-              </span>
-            </div>
-            {overview.raceCountdownLabel ? (
-              <div className="plan-overview__item">
-                <span className="plan-overview__label">Race</span>
-                <span className="plan-overview__value">
-                  {overview.raceCountdownLabel}
-                </span>
-              </div>
-            ) : null}
-            <div className="plan-overview__item plan-overview__item--next">
-              <span className="plan-overview__label">Next</span>
-              {overview.nextWorkout ? (
-                <span className="plan-overview__value plan-overview__value--stack">
-                  <span className="plan-overview__next-title">
-                    {overview.nextWorkout.title}
-                  </span>
-                  <span className="plan-overview__next-meta muted">
-                    {overview.nextWorkout.date === today
-                      ? "Today"
-                      : overview.nextWorkout.date}
-                    {overview.nextWorkout.distanceKm != null
-                      ? ` · ${overview.nextWorkout.distanceKm} km`
-                      : ""}
-                    {` · ${overview.nextWorkout.type}`}
-                  </span>
-                </span>
-              ) : (
-                <span className="plan-overview__value muted">
-                  No upcoming workout
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {/* Structured plan output */}
       {plan ? (
         <div className="plan-result">
@@ -224,63 +178,6 @@ export function PlanResults({
             {unsavedPlan ? "Unsaved plan" : "Saved plan"}
             {model ? ` · via ${model}` : ""}
             {!unsavedPlan && updatedAt ? ` · ${formatSavedAt(updatedAt)}` : ""}
-          </div>
-
-          {/* Recent recorded runs: last three days, multiple per day allowed */}
-          <div className="plan-result__section plan-completed">
-            <h3 className="plan-result__heading">Completed activities</h3>
-            {completedRange ? (
-              <p className="plan-completed__range muted">
-                {completedRange.from} → {completedRange.to}
-              </p>
-            ) : null}
-            {completedLoading ? (
-              <p className="muted">Loading recent activities…</p>
-            ) : completedError ? (
-              <p className="error">{completedError}</p>
-            ) : completedGroups.length === 0 ? (
-              <p className="muted">
-                No recorded running workouts in the last three days.
-              </p>
-            ) : (
-              <ul className="plan-completed__days">
-                {completedGroups.map((group) => (
-                  <li key={group.date} className="plan-completed__day">
-                    <div className="plan-completed__when">
-                      <span className="plan-completed__date">{group.date}</span>
-                      {group.dayOfWeek ? (
-                        <span className="plan-completed__dow muted">
-                          {group.dayOfWeek}
-                        </span>
-                      ) : null}
-                      {group.date === today ? (
-                        <span className="plan-days__today-badge">Today</span>
-                      ) : null}
-                      {group.activities.length > 1 ? (
-                        <span className="plan-completed__count muted">
-                          {group.activities.length} activities
-                        </span>
-                      ) : null}
-                    </div>
-                    <ul className="plan-completed__activities">
-                      {group.activities.map((activity) => (
-                        <li
-                          key={activity.activityId}
-                          className="plan-completed__activity"
-                        >
-                          <div className="plan-completed__name">
-                            {activity.activityName}
-                          </div>
-                          <div className="plan-completed__detail">
-                            {activity.detail}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
 
           {plan.summary ? (

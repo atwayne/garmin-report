@@ -115,7 +115,7 @@ export function formatRecentWorkouts(
 }
 
 /**
- * Structured recent-run summaries for UI (e.g. plan completed activities).
+ * Structured recent-run summaries for LLM prompts.
  * Uses the same description logic as formatRecentWorkouts / formatWorkoutLine.
  */
 export function listRecentWorkoutSummaries(

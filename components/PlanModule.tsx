@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RaceEvent } from "@/lib/eventTypes";
 import { toLocalDateString } from "@/lib/format";
-import type { RecentWorkoutSummary } from "@/lib/formatRecentWorkouts";
 import type { HomeModuleId } from "@/lib/homeModule";
 import {
   buildIcalendar,
@@ -29,7 +28,7 @@ import {
 } from "@/lib/planTypes";
 import { PlanChat } from "@/components/PlanChat";
 import { PlanGoalSection } from "@/components/PlanGoalSection";
-import { PlanResults } from "@/components/PlanResults";
+import { PlanOverviewCard, PlanResults } from "@/components/PlanResults";
 import {
   PlanSettingsDialog,
   buildPlanPreferencesDraft,
@@ -40,13 +39,23 @@ type PlanModuleProps = {
   homeModule: HomeModuleId;
 };
 
-/** GET /api/plan/completed payload */
-type CompletedActivitiesApi = {
-  from: string;
-  to: string;
-  activities: RecentWorkoutSummary[];
-  error?: string;
-};
+/**
+ * Coach acknowledgement for a feedback submit.
+ * Empty notes do not replace the on-screen reply; a reload starts blank.
+ */
+function replyForSubmittedFeedback(
+  submittedMessage: string,
+  messages: PlanMessage[] | undefined,
+): string | null {
+  if (!submittedMessage) return null;
+  for (let index = (messages?.length ?? 0) - 1; index >= 0; index -= 1) {
+    const message = messages?.[index];
+    if (message?.role === "assistant" && message.content.trim()) {
+      return message.content;
+    }
+  }
+  return null;
+}
 
 /** API payload shape for GET /api/plan */
 type PlanApiState = {
@@ -76,8 +85,9 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   const [plan, setPlan] = useState<StructuredTrainingPlan | null>(null);
   const [model, setModel] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [messages, setMessages] = useState<PlanMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
+  /** Coach reply for this visit only; a reload does not restore it */
+  const [feedbackReply, setFeedbackReply] = useState<string | null>(null);
   const [editingGoal, setEditingGoal] = useState(false);
   /** Event id chosen in the goal picker (from the Events module) */
   const [draftEventId, setDraftEventId] = useState<number | null>(null);
@@ -112,16 +122,6 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
   const [refreshOptions, setRefreshOptions] = useState<PlanRefreshContextOptions>({
     ...DEFAULT_PLAN_REFRESH_OPTIONS,
   });
-  /** Running activities from the last three local calendar days */
-  const [completedActivities, setCompletedActivities] = useState<
-    RecentWorkoutSummary[]
-  >([]);
-  const [completedRange, setCompletedRange] = useState<{
-    from: string;
-    to: string;
-  } | null>(null);
-  const [completedLoading, setCompletedLoading] = useState(true);
-  const [completedError, setCompletedError] = useState<string | null>(null);
   /** Upcoming week list starts folded to four days; expand reveals the rest */
   const [upcomingDaysExpanded, setUpcomingDaysExpanded] = useState(false);
   /** Planned dates with a linked recorded activity (for next-workout logic) */
@@ -152,7 +152,6 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       setModel(data.model);
     }
     setUpdatedAt(data.updatedAt);
-    setMessages(data.messages ?? []);
     // Only replace when the endpoint includes completion data (GET /api/plan)
     if (data.completedPlanDates) {
       setCompletedPlanDates(data.completedPlanDates);
@@ -233,40 +232,6 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       cancelled = true;
     };
   }, [editingGoal]);
-
-  // Load last-three-days completed runs for the completed activities section
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadCompleted() {
-      setCompletedLoading(true);
-      setCompletedError(null);
-      try {
-        const response = await fetch("/api/plan/completed");
-        const data = (await response.json()) as CompletedActivitiesApi;
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load completed activities");
-        }
-        if (cancelled) return;
-        setCompletedActivities(data.activities ?? []);
-        setCompletedRange({ from: data.from, to: data.to });
-      } catch (err) {
-        if (cancelled) return;
-        setCompletedError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load completed activities",
-        );
-      } finally {
-        if (!cancelled) setCompletedLoading(false);
-      }
-    }
-
-    void loadCompleted();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Keep refs aligned with state for save-after-refresh
   useEffect(() => {
@@ -350,6 +315,9 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       planRef.current = data.plan;
       modelRef.current = data.model;
       setChatInput("");
+      // Show only this visit's coach line; stored plan_messages stay in SQLite
+      const reply = replyForSubmittedFeedback(message, data.messages);
+      if (reply) setFeedbackReply(reply);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to build plan");
     } finally {
@@ -449,6 +417,8 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       planRef.current = data.plan;
       modelRef.current = data.model;
       setChatInput("");
+      const reply = replyForSubmittedFeedback(message, data.messages);
+      if (reply) setFeedbackReply(reply);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to refresh upcoming days",
@@ -534,13 +504,7 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       aria-labelledby="home-module-tab-plan"
     >
       <div className="plan-module__header">
-        <div>
-          <h2 className="plan-module__title">Plan</h2>
-          <p className="plan-module__copy muted">
-            Pick a race from Events, set preferences, then build a structured
-            coach plan you can refine with feedback.
-          </p>
-        </div>
+        <h2 className="plan-module__title">Plan</h2>
         <button
           type="button"
           className="plan-module__settings-btn"
@@ -571,34 +535,41 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
         </button>
       </div>
 
-      <PlanGoalSection
-        editingGoal={editingGoal}
-        goal={goal}
-        events={events}
-        eventsLoading={eventsLoading}
-        draftEventId={draftEventId}
-        selectedDraftEvent={selectedDraftEvent ?? null}
-        busy={busy}
-        goalDraftReady={goalDraftReady}
-        onDraftEventIdChange={setDraftEventId}
-        onSaveGoal={() => void handleSaveGoal()}
-        onCancelEdit={() => setEditingGoal(false)}
-        onStartEdit={startEditGoal}
-      />
+      {/* Goal and overview share one row so the plan header stays short */}
+      <div
+        className={
+          overview
+            ? "plan-module__lead"
+            : "plan-module__lead plan-module__lead--single"
+        }
+      >
+        <PlanGoalSection
+          editingGoal={editingGoal}
+          goal={goal}
+          events={events}
+          eventsLoading={eventsLoading}
+          draftEventId={draftEventId}
+          selectedDraftEvent={selectedDraftEvent ?? null}
+          busy={busy}
+          goalDraftReady={goalDraftReady}
+          onDraftEventIdChange={setDraftEventId}
+          onSaveGoal={() => void handleSaveGoal()}
+          onCancelEdit={() => setEditingGoal(false)}
+          onStartEdit={startEditGoal}
+        />
+        {overview ? (
+          <PlanOverviewCard overview={overview} today={today} />
+        ) : null}
+      </div>
 
       {error ? <p className="error plan-module__error">{error}</p> : null}
 
       <PlanResults
         plan={plan}
-        overview={overview}
         today={today}
         unsavedPlan={unsavedPlan}
         model={model}
         updatedAt={updatedAt}
-        completedRange={completedRange}
-        completedLoading={completedLoading}
-        completedError={completedError}
-        completedActivities={completedActivities}
         completedPlanDates={completedPlanDates}
         upcomingDaysExpanded={upcomingDaysExpanded}
         readyToBuild={readyToBuild}
@@ -612,7 +583,7 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
       />
 
       <PlanChat
-        messages={messages}
+        feedbackReply={feedbackReply}
         chatInput={chatInput}
         plan={plan}
         refreshOptions={refreshOptions}
