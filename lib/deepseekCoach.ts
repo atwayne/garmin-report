@@ -200,7 +200,8 @@ export async function analyseActivityWithDeepseek(
     "Use clear short paragraphs or bullet points. Avoid fluff and medical diagnoses.",
     "Keep the coaching write-up as Markdown.",
     "After the Markdown analysis, append a JSON object with only newMemories and outdatedMemories.",
-    buildCoachMemoryInstructions(),
+    // Single-activity analysis should not store the session unless it is a pattern
+    buildCoachMemoryInstructions({ singleActivity: true }),
   ].join(" ");
   const memoriesPrompt = formatActiveCoachMemoriesPrompt();
   const userPrompt = `Please analyse this running workout and coach me on it:\n\n${metricsPrompt}${extraPrompt}\n\n${memoriesPrompt}`;

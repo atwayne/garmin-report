@@ -265,8 +265,9 @@ export function CoachModule({ homeModule }: CoachModuleProps) {
           <p className="muted">Loading memories…</p>
         ) : memories.length === 0 ? (
           <p className="muted coach-memories__empty">
-            No memories yet. The coach creates them from your messages, workout
-            analysis, and plan updates.
+            No memories yet. The coach creates them from durable facts,
+            preferences, injuries, and patterns that should influence later
+            requests.
           </p>
         ) : (
           <ul className="coach-memories__list">

@@ -14,9 +14,20 @@ import {
 } from "@/lib/coachMemoryTypes";
 import { localIsoDate, shiftIsoDate } from "@/lib/planRefreshContext";
 
+/** Optional flags that change which memories the model may create or use */
+export type CoachMemoryInstructionOptions = {
+  /**
+   * True when the request analyses one recorded activity.
+   * Single sessions stay out of memory unless they show a pattern or trend.
+   */
+  singleActivity?: boolean;
+};
+
 /** Shared instructions so every LLM flow returns memory deltas only */
-export function buildCoachMemoryInstructions(): string {
-  return [
+export function buildCoachMemoryInstructions(
+  options?: CoachMemoryInstructionOptions,
+): string {
+  const lines = [
     "Training memories:",
     "- Use the active training memories in the user prompt as standing athlete context.",
     "- Additionally return JSON arrays named newMemories and outdatedMemories.",
@@ -27,7 +38,22 @@ export function buildCoachMemoryInstructions(): string {
     "- Use empty arrays when there is nothing new or nothing outdated.",
     "- Create memories for durable facts, preferences, injuries, constraints, and coaching observations that should influence future requests.",
     "- Set expiration from how long the fact should remain relevant.",
-  ].join("\n");
+    // Recent workout summaries are attached to later requests, so they should not become memories
+    "- Ignore memories that only restate recent workout summaries. Do not create memories from recent workout summaries. Those recorded sessions are sent with later requests as context and do not need to be stored.",
+    // Sleep and HRV snapshots are attached to later requests, so they should not become memories
+    "- Ignore memories that only restate sleep or HRV readings. Do not create memories from sleep or HRV data. Those readings are sent with later requests as context and do not need to be stored.",
+    "- Durable athlete-stated preferences, constraints, injuries, personal bests, and standing habits may still be stored when the athlete provides them.",
+  ];
+
+  if (options?.singleActivity) {
+    lines.push(
+      // One session is already available as activity context on later requests
+      "- Do not record this single activity as a memory unless it reveals a pattern or trend that needs attention.",
+      "- Session metrics, lap details, and one-off observations from this workout will be sent as part of later requests; do not store them as memories.",
+    );
+  }
+
+  return lines.join("\n");
 }
 
 /** Compact active-memory block included in every LLM user prompt */
