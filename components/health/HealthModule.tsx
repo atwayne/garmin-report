@@ -1,16 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
-import {
-  HealthBodyBatteryChart,
-  HealthHrvChart,
-  HealthRestingHrChart,
-  HealthSleepChart,
-  HealthVo2MaxChart,
-} from "@/components/health/HealthCharts";
-import { getQuickRange } from "@/lib/format";
 import type { HealthModuleId } from "@/lib/homeModule";
 import type {
   DailyBodyBattery,
@@ -20,6 +13,46 @@ import type {
   DailyVo2Max,
 } from "@/lib/health";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
+
+/** Chart loading placeholder while recharts chunks download */
+const chartLoading = () => <p className="muted">Loading chart…</p>;
+
+/** Dynamic health chart panels — recharts stays out of the initial home bundle */
+const HealthHrvChart = dynamic(
+  () =>
+    import("@/components/health/HealthHrvChart").then(
+      (mod) => mod.HealthHrvChart,
+    ),
+  { loading: chartLoading },
+);
+const HealthSleepChart = dynamic(
+  () =>
+    import("@/components/health/HealthSleepChart").then(
+      (mod) => mod.HealthSleepChart,
+    ),
+  { loading: chartLoading },
+);
+const HealthBodyBatteryChart = dynamic(
+  () =>
+    import("@/components/health/HealthBodyBatteryChart").then(
+      (mod) => mod.HealthBodyBatteryChart,
+    ),
+  { loading: chartLoading },
+);
+const HealthRestingHrChart = dynamic(
+  () =>
+    import("@/components/health/HealthRestingHrChart").then(
+      (mod) => mod.HealthRestingHrChart,
+    ),
+  { loading: chartLoading },
+);
+const HealthVo2MaxChart = dynamic(
+  () =>
+    import("@/components/health/HealthVo2MaxChart").then(
+      (mod) => mod.HealthVo2MaxChart,
+    ),
+  { loading: chartLoading },
+);
 
 type HealthResponse = {
   from: string;
@@ -41,11 +74,6 @@ type HealthModuleProps = {
   initialFrom: string;
   initialTo: string;
 };
-
-/** Default month range when Health has no URL from/to */
-export function getDefaultHealthRange() {
-  return getQuickRange("month");
-}
 
 /** Render the single chart that matches the active Health leaf */
 function HealthMetricChart({

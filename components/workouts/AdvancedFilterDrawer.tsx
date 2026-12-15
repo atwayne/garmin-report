@@ -6,24 +6,18 @@ import {
   normalizeTagName,
   type WorkoutTag,
 } from "@/lib/tagTypes";
+import {
+  DEFAULT_ADVANCED_FILTERS,
+  hasActiveAdvancedFilters,
+  type AdvancedFilters,
+} from "@/lib/workoutFilters";
 
-/** Advanced list filters controlled from the home toolbar drawer */
-export type AdvancedFilters = {
-  raceOnly: boolean;
-  /** Empty string means no minimum bound */
-  minDistanceKm: string;
-  /** Empty string means no maximum bound */
-  maxDistanceKm: string;
-  /** Selected athlete tags (case-insensitive); empty means no tag filter */
-  tags: string[];
-};
-
-export const DEFAULT_ADVANCED_FILTERS: AdvancedFilters = {
-  raceOnly: false,
-  minDistanceKm: "",
-  maxDistanceKm: "",
-  tags: [],
-};
+/** Re-export filter types/helpers for existing workout module imports */
+export type { AdvancedFilters } from "@/lib/workoutFilters";
+export {
+  DEFAULT_ADVANCED_FILTERS,
+  hasActiveAdvancedFilters,
+} from "@/lib/workoutFilters";
 
 /** Preset distance bands (km) for common race distances */
 const DISTANCE_PRESETS = [
@@ -35,16 +29,6 @@ type AdvancedFilterDrawerProps = {
   value: AdvancedFilters;
   onChange: (next: AdvancedFilters) => void;
 };
-
-/** True when any advanced filter differs from the defaults */
-export function hasActiveAdvancedFilters(value: AdvancedFilters): boolean {
-  return (
-    value.raceOnly ||
-    value.minDistanceKm.trim() !== "" ||
-    value.maxDistanceKm.trim() !== "" ||
-    value.tags.length > 0
-  );
-}
 
 /** Toolbar trigger + slide-in drawer for race / distance / tag filters */
 export function AdvancedFilterDrawer({

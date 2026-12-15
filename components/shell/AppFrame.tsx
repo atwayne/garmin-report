@@ -1,9 +1,25 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useSyncExternalStore } from "react";
 import { ThemeSwitcher } from "@/components/shell/ThemeSwitcher";
-import { MobileExperience } from "@/components/mobile/MobileExperience";
 import { MOBILE_LAYOUT_MEDIA_QUERY } from "@/lib/mobileLayout";
+
+/** Desktop users should not download the mobile experience tree */
+const MobileExperience = dynamic(
+  () =>
+    import("@/components/mobile/MobileExperience").then(
+      (mod) => mod.MobileExperience,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="layout-boot-mobile" role="status">
+        Loading…
+      </div>
+    ),
+  },
+);
 
 type LayoutMode = "pending" | "mobile" | "desktop";
 

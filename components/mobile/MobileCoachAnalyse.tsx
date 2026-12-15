@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { Markdown } from "@/components/ui/Markdown";
 import {
   DEFAULT_COACH_ANALYSE_OPTIONS,
   type CoachAnalyseContextOptions,
@@ -338,7 +338,7 @@ export function MobileCoachAnalyse({ activityId }: MobileCoachAnalyseProps) {
           </p>
           {/* Coach model returns Markdown; render headings/lists/emphasis properly */}
           <div className="coach-response__body mobile-coach__body">
-            <ReactMarkdown>{analysisText}</ReactMarkdown>
+            <Markdown>{analysisText}</Markdown>
           </div>
         </div>
       ) : null}

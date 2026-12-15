@@ -196,6 +196,20 @@ export const EMPTY_PLAN_PREFERENCES: PlanPreferences = {
   agentInstruction: DEFAULT_AGENT_INSTRUCTION,
 };
 
+/** Seed draft prefs from saved preferences (used when opening the dialog) */
+export function buildPlanPreferencesDraft(
+  preferences: PlanPreferences,
+): PlanPreferences {
+  return {
+    ...EMPTY_PLAN_PREFERENCES,
+    ...preferences,
+    trainingDays: [...preferences.trainingDays],
+    agentInstruction:
+      preferences.agentInstruction?.trim() ||
+      EMPTY_PLAN_PREFERENCES.agentInstruction,
+  };
+}
+
 /**
  * Normalize stored / form agent instruction text.
  * Blank values fall back to the built-in default principles.

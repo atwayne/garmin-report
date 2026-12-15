@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getDefaultHealthRange } from "@/components/health/HealthModule";
 import { DesktopModuleShell } from "@/components/home/DesktopModuleShell";
 import {
   SHARED_COACH_PANEL,
@@ -10,9 +9,9 @@ import {
   STANDALONE_HOME_MODULE_PANELS,
 } from "@/components/home/homeModulePanels";
 import {
+  getDefaultHealthRange,
   getDefaultWorkoutRange,
-  readAdvancedFilters,
-} from "@/components/workouts/WorkoutsModule";
+} from "@/lib/homeRanges";
 import {
   isCoachModuleId,
   isHealthModuleId,
@@ -23,6 +22,7 @@ import {
   type HomeModuleId,
 } from "@/lib/homeModule";
 import { setHomeModuleInUrl } from "@/lib/homeUrl";
+import { readAdvancedFilters } from "@/lib/workoutFilters";
 
 /** Home page wrapper so useSearchParams is under Suspense */
 export default function HomePage() {
@@ -33,7 +33,7 @@ export default function HomePage() {
   );
 }
 
-/** Module shell: panels stay mounted so switching leaves keeps state */
+/** Module shell: first visit mounts a panel; later visits keep it hidden to preserve state */
 function HomePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -54,10 +54,37 @@ function HomePageContent() {
     () => (isCoachModuleId(initialModule) ? initialModule : "ask-coach"),
   );
 
+  /**
+   * Panels that have been activated at least once.
+   * First activation mounts the panel; afterward it stays mounted + hidden.
+   */
+  const [visitedModules, setVisitedModules] = useState<Set<HomeModuleId>>(
+    () => new Set([initialModule]),
+  );
+
   const healthActive = isHealthModuleId(activeModule);
   const coachActive = isCoachModuleId(activeModule);
   const healthMetric = healthActive ? activeModule : lastHealthMetric;
   const coachSection = coachActive ? activeModule : lastCoachSection;
+
+  /** Shared Health panel mounts after any Health leaf is visited */
+  const healthVisited =
+    healthActive ||
+    [...visitedModules].some((id) => isHealthModuleId(id));
+  /** Shared Coach panel mounts after Ask Coach / Memories is visited */
+  const coachVisited =
+    coachActive ||
+    [...visitedModules].some((id) => isCoachModuleId(id));
+
+  /** Mark a leaf as visited so its panel stays mounted for state */
+  const markVisited = (moduleId: HomeModuleId) => {
+    setVisitedModules((prev) => {
+      if (prev.has(moduleId)) return prev;
+      const next = new Set(prev);
+      next.add(moduleId);
+      return next;
+    });
+  };
 
   // Page owns `module` on first load so `/` gains a stable bookmarkable value
   useEffect(() => {
@@ -75,6 +102,7 @@ function HomePageContent() {
     const fromUrl = resolveHomeModuleId(moduleParam);
     if (!fromUrl) return;
     setActiveModule((current) => (current === fromUrl ? current : fromUrl));
+    markVisited(fromUrl);
     if (isHealthModuleId(fromUrl)) setLastHealthMetric(fromUrl);
     if (isCoachModuleId(fromUrl)) setLastCoachSection(fromUrl);
   }, [moduleParam]);
@@ -82,6 +110,7 @@ function HomePageContent() {
   /** Keep `module` in the address bar in sync for every nav selection */
   const handleModuleChange = (moduleId: HomeModuleId) => {
     setActiveModule(moduleId);
+    markVisited(moduleId);
     if (isHealthModuleId(moduleId)) setLastHealthMetric(moduleId);
     if (isCoachModuleId(moduleId)) setLastCoachSection(moduleId);
     setHomeModuleInUrl(router, moduleId);
@@ -127,52 +156,59 @@ function HomePageContent() {
       activeModule={activeModule}
       onModuleChange={handleModuleChange}
     >
-      {/* Keep standalone panels mounted; hide inactive ones to preserve state */}
-      {STANDALONE_HOME_MODULE_PANELS.map((panel) => (
-        <div
-          key={panel.id}
-          className="home__module-panel"
-          role="tabpanel"
-          id={`home-module-panel-${panel.id}`}
-          aria-labelledby={`home-module-tab-${panel.id}`}
-          hidden={activeModule !== panel.id}
-        >
-          {panel.render({
-            ...panelContextBase,
-            active: activeModule === panel.id,
-          })}
-        </div>
-      ))}
+      {/* Mount standalone panels on first visit; hide inactive ones afterward */}
+      {STANDALONE_HOME_MODULE_PANELS.map((panel) => {
+        if (!visitedModules.has(panel.id)) return null;
+        return (
+          <div
+            key={panel.id}
+            className="home__module-panel"
+            role="tabpanel"
+            id={`home-module-panel-${panel.id}`}
+            aria-labelledby={`home-module-tab-${panel.id}`}
+            hidden={activeModule !== panel.id}
+          >
+            {panel.render({
+              ...panelContextBase,
+              active: activeModule === panel.id,
+            })}
+          </div>
+        );
+      })}
 
       {/* One HealthModule for all Health L2 leaves */}
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id={`home-module-panel-${healthMetric}`}
-        aria-labelledby={`home-module-tab-${healthMetric}`}
-        hidden={!healthActive}
-      >
-        {SHARED_HEALTH_PANEL.render({
-          ...panelContextBase,
-          active: healthActive,
-          healthMetric,
-        })}
-      </div>
+      {healthVisited ? (
+        <div
+          className="home__module-panel"
+          role="tabpanel"
+          id={`home-module-panel-${healthMetric}`}
+          aria-labelledby={`home-module-tab-${healthMetric}`}
+          hidden={!healthActive}
+        >
+          {SHARED_HEALTH_PANEL.render({
+            ...panelContextBase,
+            active: healthActive,
+            healthMetric,
+          })}
+        </div>
+      ) : null}
 
       {/* One CoachModule for Ask Coach + Training Memories */}
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id={`home-module-panel-${coachSection}`}
-        aria-labelledby={`home-module-tab-${coachSection}`}
-        hidden={!coachActive}
-      >
-        {SHARED_COACH_PANEL.render({
-          ...panelContextBase,
-          active: coachActive,
-          coachSection,
-        })}
-      </div>
+      {coachVisited ? (
+        <div
+          className="home__module-panel"
+          role="tabpanel"
+          id={`home-module-panel-${coachSection}`}
+          aria-labelledby={`home-module-tab-${coachSection}`}
+          hidden={!coachActive}
+        >
+          {SHARED_COACH_PANEL.render({
+            ...panelContextBase,
+            active: coachActive,
+            coachSection,
+          })}
+        </div>
+      ) : null}
     </DesktopModuleShell>
   );
 }

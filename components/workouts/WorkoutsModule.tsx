@@ -1,23 +1,35 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AdvancedFilterDrawer,
-  type AdvancedFilters,
-} from "@/components/workouts/AdvancedFilterDrawer";
 import { ActivityList } from "@/components/workouts/ActivityList";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
-import { ShareReport } from "@/components/workouts/ShareReport";
 import { TotalsSummary } from "@/components/workouts/TotalsSummary";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import {
   fetchActivitiesCached,
   peekActivitiesCache,
 } from "@/lib/activitiesClient";
-import { getQuickRange } from "@/lib/format";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
+import type { AdvancedFilters } from "@/lib/workoutFilters";
+
+/** Rarely opened overlay — keep out of the initial Workouts chunk */
+const AdvancedFilterDrawer = dynamic(
+  () =>
+    import("@/components/workouts/AdvancedFilterDrawer").then(
+      (mod) => mod.AdvancedFilterDrawer,
+    ),
+  { loading: () => null },
+);
+
+/** Rarely opened overlay — keep out of the initial Workouts chunk */
+const ShareReport = dynamic(
+  () =>
+    import("@/components/workouts/ShareReport").then((mod) => mod.ShareReport),
+  { loading: () => null },
+);
 
 type WorkoutsModuleProps = {
   /** Whether Workouts is the selected home leaf (gates private URL sync) */
@@ -27,23 +39,6 @@ type WorkoutsModuleProps = {
   initialTo: string;
   initialFilters: AdvancedFilters;
 };
-
-/** Read optional advanced filters from the address bar */
-export function readAdvancedFilters(
-  searchParams: URLSearchParams,
-): AdvancedFilters {
-  const raceParam = searchParams.get("race");
-  const minKm = searchParams.get("minKm") ?? "";
-  const maxKm = searchParams.get("maxKm") ?? "";
-  // Repeated tag= params keep multi-select shareable in the URL
-  const tags = dedupeTagNames(searchParams.getAll("tag"));
-  return {
-    raceOnly: raceParam === "1" || raceParam === "true",
-    minDistanceKm: minKm,
-    maxDistanceKm: maxKm,
-    tags,
-  };
-}
 
 /** Append advanced filters to a URLSearchParams builder */
 function appendAdvancedFilters(
@@ -62,11 +57,6 @@ function appendAdvancedFilters(
   for (const tag of dedupeTagNames(filters.tags)) {
     params.append("tag", tag);
   }
-}
-
-/** Default month range used when the URL has no from/to */
-export function getDefaultWorkoutRange() {
-  return getQuickRange("month");
 }
 
 /**

@@ -2,12 +2,14 @@
 
 import { useEffect, useId, useRef } from "react";
 import {
-  EMPTY_PLAN_PREFERENCES,
   WEEKDAYS,
   WEEKDAY_LABELS,
   type PlanPreferences,
   type Weekday,
 } from "@/lib/planTypes";
+
+/** Re-export draft helper so callers can keep importing from this module */
+export { buildPlanPreferencesDraft } from "@/lib/planTypes";
 
 /** Busy flags shared with PlanModule action handlers */
 type PlanSettingsBusy =
@@ -257,16 +259,3 @@ export function PlanSettingsDialog({
   );
 }
 
-/** Seed draft prefs from saved preferences (used when opening the dialog) */
-export function buildPlanPreferencesDraft(
-  preferences: PlanPreferences,
-): PlanPreferences {
-  return {
-    ...EMPTY_PLAN_PREFERENCES,
-    ...preferences,
-    trainingDays: [...preferences.trainingDays],
-    agentInstruction:
-      preferences.agentInstruction?.trim() ||
-      EMPTY_PLAN_PREFERENCES.agentInstruction,
-  };
-}

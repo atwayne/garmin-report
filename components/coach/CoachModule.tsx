@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { Markdown } from "@/components/ui/Markdown";
 import type { CoachReviewPeriod } from "@/lib/coachReviewTypes";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
 import type { CoachModuleId } from "@/lib/homeModule";
@@ -450,7 +450,7 @@ export function CoachModule({ section, active }: CoachModuleProps) {
                 Coach reply{replyModel ? ` · via ${replyModel}` : ""}
               </p>
               <div className="coach-response__body">
-                <ReactMarkdown>{reply}</ReactMarkdown>
+                <Markdown>{reply}</Markdown>
               </div>
             </div>
           ) : null}
@@ -485,7 +485,7 @@ export function CoachModule({ section, active }: CoachModuleProps) {
                 <p className="error">{reviewReply.saveError}</p>
               ) : null}
               <div className="coach-response__body">
-                <ReactMarkdown>{reviewReply.review}</ReactMarkdown>
+                <Markdown>{reviewReply.review}</Markdown>
               </div>
             </div>
           ) : null}

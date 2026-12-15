@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RaceEvent } from "@/lib/eventTypes";
 import { toLocalDateString } from "@/lib/format";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/icalendar";
 import { buildPlanOverview, isPlanRestDay } from "@/lib/planOverview";
 import {
+  buildPlanPreferencesDraft,
   DEFAULT_PLAN_REFRESH_OPTIONS,
   EMPTY_PLAN_GOAL,
   EMPTY_PLAN_PREFERENCES,
@@ -27,10 +29,15 @@ import {
 import { PlanChat } from "@/components/plan/PlanChat";
 import { PlanGoalSection } from "@/components/plan/PlanGoalSection";
 import { PlanOverviewCard, PlanResults } from "@/components/plan/PlanResults";
-import {
-  PlanSettingsDialog,
-  buildPlanPreferencesDraft,
-} from "@/components/plan/PlanSettingsDialog";
+
+/** Rarely opened overlay — load only when settings are opened */
+const PlanSettingsDialog = dynamic(
+  () =>
+    import("@/components/plan/PlanSettingsDialog").then(
+      (mod) => mod.PlanSettingsDialog,
+    ),
+  { loading: () => null },
+);
 
 type PlanModuleProps = {
   /** Whether Plan is the selected home tab (gates initial plan load) */
@@ -595,15 +602,18 @@ export function PlanModule({ active }: PlanModuleProps) {
         onSavePlan={() => void handleSavePlan()}
       />
 
-      <PlanSettingsDialog
-        open={settingsOpen}
-        draftPrefs={draftPrefs}
-        busy={busy}
-        prefsDraftReady={prefsDraftReady}
-        onClose={() => setSettingsOpen(false)}
-        onDraftPrefsChange={setDraftPrefs}
-        onSave={() => void handleSavePreferences()}
-      />
+      {/* Mount dialog only while open so its chunk loads on demand */}
+      {settingsOpen ? (
+        <PlanSettingsDialog
+          open={settingsOpen}
+          draftPrefs={draftPrefs}
+          busy={busy}
+          prefsDraftReady={prefsDraftReady}
+          onClose={() => setSettingsOpen(false)}
+          onDraftPrefsChange={setDraftPrefs}
+          onSave={() => void handleSavePreferences()}
+        />
+      ) : null}
     </section>
   );
 }

@@ -1,18 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
-import type { AdvancedFilters } from "@/components/workouts/AdvancedFilterDrawer";
-import { ChartsModule } from "@/components/workouts/ChartsModule";
-import { CoachModule } from "@/components/coach/CoachModule";
-import { LlmHistoryModule } from "@/components/coach/LlmHistoryModule";
-import { EventsModule } from "@/components/events/EventsModule";
-import { FuelingModule } from "@/components/fueling/FuelingModule";
-import { GoalsModule } from "@/components/goals/GoalsModule";
-import { HealthModule } from "@/components/health/HealthModule";
-import { PlanModule } from "@/components/plan/PlanModule";
-import { TodayModule } from "@/components/today/TodayModule";
-import { TrainingLogModule } from "@/components/training-log/TrainingLogModule";
-import { WorkoutsModule } from "@/components/workouts/WorkoutsModule";
+import type { AdvancedFilters } from "@/lib/workoutFilters";
 import {
   COACH_MODULE_IDS,
   HEALTH_MODULE_IDS,
@@ -23,6 +13,75 @@ import {
   type HealthModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
+
+/** Shared loading placeholder while a home panel chunk downloads */
+const panelLoading = () => <p className="muted">Loading…</p>;
+
+/** Dynamically loaded panel modules — deferred until first visit */
+const TodayModule = dynamic(
+  () =>
+    import("@/components/today/TodayModule").then((mod) => mod.TodayModule),
+  { loading: panelLoading },
+);
+const WorkoutsModule = dynamic(
+  () =>
+    import("@/components/workouts/WorkoutsModule").then(
+      (mod) => mod.WorkoutsModule,
+    ),
+  { loading: panelLoading },
+);
+const ChartsModule = dynamic(
+  () =>
+    import("@/components/workouts/ChartsModule").then(
+      (mod) => mod.ChartsModule,
+    ),
+  { loading: panelLoading },
+);
+const TrainingLogModule = dynamic(
+  () =>
+    import("@/components/training-log/TrainingLogModule").then(
+      (mod) => mod.TrainingLogModule,
+    ),
+  { loading: panelLoading },
+);
+const PlanModule = dynamic(
+  () => import("@/components/plan/PlanModule").then((mod) => mod.PlanModule),
+  { loading: panelLoading },
+);
+const GoalsModule = dynamic(
+  () =>
+    import("@/components/goals/GoalsModule").then((mod) => mod.GoalsModule),
+  { loading: panelLoading },
+);
+const EventsModule = dynamic(
+  () =>
+    import("@/components/events/EventsModule").then((mod) => mod.EventsModule),
+  { loading: panelLoading },
+);
+const FuelingModule = dynamic(
+  () =>
+    import("@/components/fueling/FuelingModule").then(
+      (mod) => mod.FuelingModule,
+    ),
+  { loading: panelLoading },
+);
+const HealthModule = dynamic(
+  () =>
+    import("@/components/health/HealthModule").then((mod) => mod.HealthModule),
+  { loading: panelLoading },
+);
+const CoachModule = dynamic(
+  () =>
+    import("@/components/coach/CoachModule").then((mod) => mod.CoachModule),
+  { loading: panelLoading },
+);
+const LlmHistoryModule = dynamic(
+  () =>
+    import("@/components/coach/LlmHistoryModule").then(
+      (mod) => mod.LlmHistoryModule,
+    ),
+  { loading: panelLoading },
+);
 
 /** URL-seeded values passed into Workouts / Charts on first mount */
 export type WorkoutPanelSeeds = {
