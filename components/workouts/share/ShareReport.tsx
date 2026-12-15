@@ -23,7 +23,10 @@ import {
   groupMileageByRange,
   type MileageGroup,
 } from "@/lib/mileageGroups";
-import { useCourseThumbnail } from "@/lib/useCourseThumbnail";
+import {
+  preloadCourseThumbnails,
+  useCourseThumbnail,
+} from "@/lib/useCourseThumbnail";
 
 type ShareReportProps = {
   activities: ActivitySummary[];
@@ -89,23 +92,68 @@ function ShareCardChart({ groups }: { groups: MileageGroup[] }) {
   );
 }
 
-/** Compact course SVG for one mosaic cell (no-op when missing) */
-function ShareThumbCellImage({ activityId }: { activityId: number }) {
-  const svgMarkup = useCourseThumbnail(activityId);
+/**
+ * Compact course SVG for one mosaic cell.
+ * Fetches only after the cell intersects the viewport (or forceLoad for export).
+ */
+function ShareThumbCellImage({
+  activityId,
+  forceLoad,
+}: {
+  activityId: number;
+  /** When true, skip visibility gating so PNG export includes every cell */
+  forceLoad: boolean;
+}) {
+  const cellRef = useRef<HTMLDivElement>(null);
+  // Stay loaded once seen so scrolling away does not drop inlined markup
+  const [shouldLoad, setShouldLoad] = useState(forceLoad);
 
-  if (!svgMarkup) return null;
+  useEffect(() => {
+    if (forceLoad) {
+      setShouldLoad(true);
+      return;
+    }
+
+    const node = cellRef.current;
+    if (!node || shouldLoad) return;
+
+    // Wide mosaics stay off-screen in the scrollable overlay; load near the edge
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [forceLoad, shouldLoad]);
+
+  // Pass null until visible so useCourseThumbnail does not stampede the API
+  const svgMarkup = useCourseThumbnail(shouldLoad ? activityId : null);
 
   return (
     <div
+      ref={cellRef}
       className="share-card__thumb-svg"
       // Trusted SVG generated locally by garmin-data from FIT GPS points
-      dangerouslySetInnerHTML={{ __html: svgMarkup }}
+      {...(svgMarkup
+        ? { dangerouslySetInnerHTML: { __html: svgMarkup } }
+        : {})}
     />
   );
 }
 
 /** One mosaic cell with category stroke + shared background (issue #12) */
-function ShareThumbCell({ activity }: { activity: ActivitySummary }) {
+function ShareThumbCell({
+  activity,
+  forceLoad,
+}: {
+  activity: ActivitySummary;
+  forceLoad: boolean;
+}) {
   const category = getCourseThumbnailCategory(activity);
   const label = [
     activity.activityName?.trim() || "Run",
@@ -119,7 +167,10 @@ function ShareThumbCell({ activity }: { activity: ActivitySummary }) {
       aria-label={label}
     >
       {activity.hasFitThumbnail ? (
-        <ShareThumbCellImage activityId={activity.activityId} />
+        <ShareThumbCellImage
+          activityId={activity.activityId}
+          forceLoad={forceLoad}
+        />
       ) : null}
     </div>
   );
@@ -149,8 +200,11 @@ function mosaicLayout(count: number): { columns: number; cellRem: number } {
 /** Chronological grid of distance-colored course thumbnails */
 function ShareThumbnailCells({
   activities,
+  forceLoad,
 }: {
   activities: ActivitySummary[];
+  /** Eager-load every cell (PNG export path) */
+  forceLoad: boolean;
 }) {
   // Oldest → newest so the mosaic reads left-to-right through the range
   const ordered = useMemo(
@@ -175,7 +229,7 @@ function ShareThumbnailCells({
       >
         {ordered.map((activity) => (
           <div key={activity.activityId} role="listitem">
-            <ShareThumbCell activity={activity} />
+            <ShareThumbCell activity={activity} forceLoad={forceLoad} />
           </div>
         ))}
       </div>
@@ -191,6 +245,7 @@ function ShareCard({
   to,
   rangeTitle,
   cardRef,
+  forceLoadThumbs,
 }: {
   activities: ActivitySummary[];
   totals: ActivityTotals;
@@ -200,6 +255,8 @@ function ShareCard({
   rangeTitle: string;
   /** DOM node targeted by the PNG export */
   cardRef: RefObject<HTMLElement | null>;
+  /** Eager-load mosaic SVGs before html-to-image capture */
+  forceLoadThumbs: boolean;
 }) {
   const { grain, groups } = useMemo(
     () => groupMileageByRange(activities, from, to),
@@ -255,7 +312,10 @@ function ShareCard({
           </section>
         </div>
 
-        <ShareThumbnailCells activities={activities} />
+        <ShareThumbnailCells
+          activities={activities}
+          forceLoad={forceLoadThumbs}
+        />
       </div>
 
       <footer className="share-card__footer">
@@ -278,6 +338,8 @@ export function ShareReport({
   const [saveState, setSaveState] = useState<"idle" | "saving" | "error">(
     "idle",
   );
+  // Export forces every mosaic cell to fetch so off-screen SVGs are in the DOM
+  const [forceLoadThumbs, setForceLoadThumbs] = useState(false);
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLElement | null>(null);
@@ -288,9 +350,12 @@ export function ShareReport({
     [from, to],
   );
 
-  // Reset export feedback whenever the dialog reopens
+  // Reset export feedback and lazy-load gating whenever the dialog reopens
   useEffect(() => {
-    if (open) setSaveState("idle");
+    if (open) {
+      setSaveState("idle");
+      setForceLoadThumbs(false);
+    }
   }, [open]);
 
   /** Capture the share card DOM node and download it as a PNG */
@@ -298,13 +363,28 @@ export function ShareReport({
     if (!cardRef.current || saveState === "saving") return;
 
     setSaveState("saving");
+    // Enable every mosaic cell before preloading so markup can mount into the card
+    setForceLoadThumbs(true);
     try {
+      const thumbnailIds = activities
+        .filter((activity) => activity.hasFitThumbnail)
+        .map((activity) => activity.activityId);
+      // Bounded concurrency avoids a second stampede when exporting a wide range
+      await preloadCourseThumbnails(thumbnailIds);
+
       // Lazy-load so the capture library stays out of the initial bundle
       const { toPng } = await import("html-to-image");
-      // Wait a frame so layout/fonts settle before rasterizing
+      // Double rAF: let React commit cached SVGs, then let layout/fonts settle
       await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => resolve());
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
       });
+
+      if (!cardRef.current) {
+        setSaveState("error");
+        return;
+      }
 
       const dataUrl = await toPng(cardRef.current, {
         pixelRatio: 2,
@@ -387,6 +467,7 @@ export function ShareReport({
             to={to}
             rangeTitle={rangeTitle}
             cardRef={cardRef}
+            forceLoadThumbs={forceLoadThumbs}
           />
         </Modal>
       ) : null}
