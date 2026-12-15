@@ -6,6 +6,7 @@ import { DeleteIcon, EditIcon } from "@/components/ui/icons";
 import { Markdown } from "@/components/ui/Markdown";
 import type { CoachReviewPeriod } from "@/lib/coachReviewTypes";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
+import { formatSavedAt } from "@/lib/format";
 import type { CoachModuleId } from "@/lib/homeModule";
 
 type CoachModuleProps = {
@@ -70,13 +71,6 @@ function formatMemoryDate(value: string): string {
     month: "short",
     day: "numeric",
   });
-}
-
-/** Prefer a readable local timestamp when the saved ISO string parses */
-function formatSavedAt(savedAt: string): string {
-  const date = new Date(savedAt);
-  if (Number.isNaN(date.getTime())) return savedAt;
-  return date.toLocaleString();
 }
 
 /**

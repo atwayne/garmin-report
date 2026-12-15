@@ -126,6 +126,13 @@ export function formatHrvMs(value: number | null | undefined): string {
   return `${Math.round(value)} ms`;
 }
 
+/** Prefer a readable local timestamp when the saved ISO string parses */
+export function formatSavedAt(savedAt: string): string {
+  const date = new Date(savedAt);
+  if (Number.isNaN(date.getTime())) return savedAt;
+  return date.toLocaleString();
+}
+
 /** Format a body-battery integer level */
 export function formatBodyBattery(
   value: number | null | undefined,

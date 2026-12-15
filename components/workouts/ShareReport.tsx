@@ -23,6 +23,7 @@ import {
   groupMileageByRange,
   type MileageGroup,
 } from "@/lib/mileageGroups";
+import { useCourseThumbnail } from "@/lib/useCourseThumbnail";
 
 type ShareReportProps = {
   activities: ActivitySummary[];
@@ -90,32 +91,7 @@ function ShareCardChart({ groups }: { groups: MileageGroup[] }) {
 
 /** Compact course SVG for one mosaic cell (no-op when missing) */
 function ShareThumbCellImage({ activityId }: { activityId: number }) {
-  const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const response = await fetch(
-          `/api/activities/${activityId}/thumbnail`,
-        );
-        if (!response.ok) {
-          if (!cancelled) setSvgMarkup(null);
-          return;
-        }
-        const markup = await response.text();
-        if (!cancelled) setSvgMarkup(markup);
-      } catch {
-        if (!cancelled) setSvgMarkup(null);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [activityId]);
+  const svgMarkup = useCourseThumbnail(activityId);
 
   if (!svgMarkup) return null;
 

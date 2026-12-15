@@ -6,6 +6,7 @@ import {
   printPlanWeek,
 } from "@/components/plan/PlanWeekPrint";
 import { ExportIcon } from "@/components/ui/icons";
+import { formatSavedAt } from "@/lib/format";
 import {
   isPlanRestDay,
   type PlanOverview,
@@ -35,13 +36,6 @@ const UPCOMING_DAYS_COLLAPSED = 4;
  */
 function isCurrentPhase(phase: PlanPhase, today: string): boolean {
   return phase.startDate <= today && today <= phase.endDate;
-}
-
-/** Prefer a readable local timestamp when the saved ISO string parses */
-function formatSavedAt(savedAt: string): string {
-  const date = new Date(savedAt);
-  if (Number.isNaN(date.getTime())) return savedAt;
-  return date.toLocaleString();
 }
 
 type PlanOverviewCardProps = {

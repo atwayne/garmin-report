@@ -1,14 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
+import { CourseThumbnail } from "@/components/workouts/CourseThumbnail";
 import { MobileCoachAnalyse } from "@/components/mobile/MobileCoachAnalyse";
-import type { ActivityDetail, ActivityLap } from "@/lib/activities";
-import {
-  getCourseThumbnailCategory,
-  type CourseThumbnailCategory,
-} from "@/lib/courseThumbnail";
+import { getCourseThumbnailCategory } from "@/lib/courseThumbnail";
 import {
   formatCalories,
   formatDate,
@@ -21,78 +18,17 @@ import {
   formatPaceRange,
 } from "@/lib/format";
 import { HOME_MODULES } from "@/lib/homeModule";
+import {
+  findFastestLapIndex,
+  formatLapIntensity,
+  getLapPace,
+} from "@/lib/laps";
 import { DEFAULT_MOBILE_HOME_TAB } from "@/lib/mobileLayout";
+import { useActivityDetail } from "@/lib/useActivityDetail";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
 
 /** Back-link label for the default mobile home tab (workouts projection) */
 const MOBILE_HOME_BACK_LABEL = HOME_MODULES[DEFAULT_MOBILE_HOME_TAB].label;
-
-/** Title-case FIT intensity labels for lap cards */
-function formatLapIntensity(intensity: string | null | undefined): string {
-  if (!intensity) return "—";
-  return intensity.charAt(0).toUpperCase() + intensity.slice(1).toLowerCase();
-}
-
-/** Prefer stored FIT pace; fall back to distance/duration */
-function getLapPace(lap: ActivityLap): number | null {
-  if (lap.averagePaceSPerKm != null && lap.averagePaceSPerKm > 0) {
-    return lap.averagePaceSPerKm;
-  }
-  if (lap.distanceM && lap.distanceM > 0 && lap.durationS != null) {
-    return lap.durationS / (lap.distanceM / 1000);
-  }
-  return null;
-}
-
-/**
- * Loads the course-shape SVG and inlines it so theme tokens can color strokes.
- */
-function MobileCourseThumbnail({
-  activityId,
-  category,
-}: {
-  activityId: number;
-  category: CourseThumbnailCategory;
-}) {
-  const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const response = await fetch(
-          `/api/activities/${activityId}/thumbnail`,
-        );
-        if (!response.ok) {
-          if (!cancelled) setSvgMarkup(null);
-          return;
-        }
-        const markup = await response.text();
-        if (!cancelled) setSvgMarkup(markup);
-      } catch {
-        if (!cancelled) setSvgMarkup(null);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [activityId]);
-
-  if (!svgMarkup) return null;
-
-  return (
-    <div
-      className={`course-thumb course-thumb--${category} mobile-course-thumb`}
-      role="img"
-      aria-label="Course shape"
-      // Trusted SVG generated locally by garmin-data from FIT GPS points
-      dangerouslySetInnerHTML={{ __html: svgMarkup }}
-    />
-  );
-}
 
 type MobileActivityDetailProps = {
   activityId: string;
@@ -102,60 +38,11 @@ type MobileActivityDetailProps = {
 export function MobileActivityDetail({
   activityId,
 }: MobileActivityDetailProps) {
-  const [activity, setActivity] = useState<ActivityDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!activityId) return;
-
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const response = await fetch(`/api/activities/${activityId}`);
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load activity");
-        }
-
-        if (!cancelled) {
-          setActivity(data as ActivityDetail);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          const message =
-            err instanceof Error ? err.message : "Failed to load activity";
-          setError(message);
-          setActivity(null);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [activityId]);
+  const { activity, loading, error } = useActivityDetail(activityId);
 
   const fastestLapIndex = useMemo(() => {
     if (!activity) return null;
-    let bestIndex: number | null = null;
-    let bestPace = Number.POSITIVE_INFINITY;
-    for (const lap of activity.laps) {
-      const pace = getLapPace(lap);
-      if (pace != null && pace > 0 && pace < bestPace) {
-        bestPace = pace;
-        bestIndex = lap.lapIndex;
-      }
-    }
-    return bestIndex;
+    return findFastestLapIndex(activity.laps);
   }, [activity]);
 
   // Interval work steps are the most useful comparison after a quality session
@@ -242,9 +129,10 @@ export function MobileActivityDetail({
             </div>
           </div>
           {activity.hasFitThumbnail ? (
-            <MobileCourseThumbnail
+            <CourseThumbnail
               activityId={activity.activityId}
               category={getCourseThumbnailCategory(activity)}
+              className="mobile-course-thumb"
             />
           ) : null}
         </div>

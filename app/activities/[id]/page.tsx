@@ -5,19 +5,13 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CoachAnalyse } from "@/components/coach/CoachAnalyse";
 import { DesktopModuleShell } from "@/components/home/DesktopModuleShell";
+import { CourseThumbnail } from "@/components/workouts/CourseThumbnail";
 import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
 import { WorkoutNote } from "@/components/workouts/WorkoutNote";
 import { WorkoutPlanLink } from "@/components/workouts/WorkoutPlanLink";
 import { WorkoutTags } from "@/components/workouts/WorkoutTags";
-import type {
-  ActivityDetail,
-  ActivityLap,
-  WorkoutStepComparison,
-} from "@/lib/activities";
-import {
-  getCourseThumbnailCategory,
-  type CourseThumbnailCategory,
-} from "@/lib/courseThumbnail";
+import type { WorkoutStepComparison } from "@/lib/activities";
+import { getCourseThumbnailCategory } from "@/lib/courseThumbnail";
 import {
   formatCalories,
   formatDate,
@@ -36,101 +30,16 @@ import {
   type HomeModuleId,
 } from "@/lib/homeModule";
 import { serializeHomeSearchParams } from "@/lib/homeUrl";
+import {
+  findFastestLapIndex,
+  formatLapIntensity,
+  getLapPace,
+  matchesLapTypeFilter,
+  uniqueLapIntensities,
+  type LapTypeFilterId,
+} from "@/lib/laps";
+import { useActivityDetail } from "@/lib/useActivityDetail";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
-
-/** "all" shows every lap; other values are lowercase FIT intensity keys */
-type LapTypeFilterId = "all" | string;
-
-/** Title-case FIT intensity labels for the laps table */
-function formatLapIntensity(intensity: string | null | undefined): string {
-  if (!intensity) return "—";
-  return intensity.charAt(0).toUpperCase() + intensity.slice(1).toLowerCase();
-}
-
-/** Prefer stored FIT pace; fall back to distance/duration */
-function getLapPace(lap: ActivityLap): number | null {
-  if (lap.averagePaceSPerKm != null && lap.averagePaceSPerKm > 0) {
-    return lap.averagePaceSPerKm;
-  }
-  if (lap.distanceM && lap.distanceM > 0 && lap.durationS != null) {
-    return lap.durationS / (lap.distanceM / 1000);
-  }
-  return null;
-}
-
-/** Unique intensity values present on this activity's laps, first-seen order */
-function uniqueLapIntensities(laps: ActivityLap[]): string[] {
-  const seen = new Set<string>();
-  const types: string[] = [];
-  for (const lap of laps) {
-    const intensity = lap.intensity?.trim().toLowerCase();
-    if (!intensity || seen.has(intensity)) continue;
-    seen.add(intensity);
-    types.push(intensity);
-  }
-  return types;
-}
-
-/** Whether a lap matches the active type filter */
-function matchesLapTypeFilter(
-  lap: ActivityLap,
-  filter: LapTypeFilterId,
-): boolean {
-  if (filter === "all") return true;
-  return (lap.intensity ?? "").toLowerCase() === filter;
-}
-
-/**
- * Loads the course-shape SVG and inlines it so app theme tokens can override
- * the file's prefers-color-scheme strokes (see garmin-data schema notes).
- * Category modifier selects the stroke color (issue #12).
- */
-function CourseThumbnail({
-  activityId,
-  category,
-}: {
-  activityId: number;
-  category: CourseThumbnailCategory;
-}) {
-  const [svgMarkup, setSvgMarkup] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const response = await fetch(
-          `/api/activities/${activityId}/thumbnail`,
-        );
-        if (!response.ok) {
-          if (!cancelled) setSvgMarkup(null);
-          return;
-        }
-        const markup = await response.text();
-        if (!cancelled) setSvgMarkup(markup);
-      } catch {
-        if (!cancelled) setSvgMarkup(null);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [activityId]);
-
-  if (!svgMarkup) return null;
-
-  return (
-    <div
-      className={`course-thumb course-thumb--${category}`}
-      role="img"
-      aria-label="Course shape"
-      // Trusted SVG generated locally by garmin-data from FIT GPS points
-      dangerouslySetInnerHTML={{ __html: svgMarkup }}
-    />
-  );
-}
 
 /** One plan-vs-actual comparison row (single executed interval) */
 function WorkoutCompareRow({
@@ -182,9 +91,7 @@ function ActivityDetailContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activity, setActivity] = useState<ActivityDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { activity, loading, error } = useActivityDetail(params.id);
   const [lapTypeFilter, setLapTypeFilter] = useState<LapTypeFilterId>("all");
   /** When on, hide warmup / recovery / cooldown / other non-work steps */
   const [intervalsOnly, setIntervalsOnly] = useState(true);
@@ -216,46 +123,12 @@ function ActivityDetailContent() {
     router.push(`/?module=${moduleId}`);
   };
 
+  // Reset lap filters when a new activity finishes loading
   useEffect(() => {
-    const id = params.id;
-    if (!id) return;
-
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const response = await fetch(`/api/activities/${id}`);
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load activity");
-        }
-
-        if (!cancelled) {
-          setActivity(data as ActivityDetail);
-          setLapTypeFilter("all");
-          setIntervalsOnly(true);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          const message =
-            err instanceof Error ? err.message : "Failed to load activity";
-          setError(message);
-          setActivity(null);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [params.id]);
+    if (!activity) return;
+    setLapTypeFilter("all");
+    setIntervalsOnly(true);
+  }, [activity?.activityId]);
 
   // Filter chips come only from intensities present on this activity
   const lapTypeOptions = useMemo(() => {
@@ -274,16 +147,7 @@ function ActivityDetailContent() {
   // Fastest lap across the whole activity (lowest positive pace)
   const fastestLapIndex = useMemo(() => {
     if (!activity) return null;
-    let bestIndex: number | null = null;
-    let bestPace = Number.POSITIVE_INFINITY;
-    for (const lap of activity.laps) {
-      const pace = getLapPace(lap);
-      if (pace != null && pace > 0 && pace < bestPace) {
-        bestPace = pace;
-        bestIndex = lap.lapIndex;
-      }
-    }
-    return bestIndex;
+    return findFastestLapIndex(activity.laps);
   }, [activity]);
 
   // Plan-vs-actual rows, optionally limited to interval/active work steps
