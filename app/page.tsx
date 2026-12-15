@@ -2,19 +2,9 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CoachModule } from "@/components/CoachModule";
-import { EventsModule } from "@/components/EventsModule";
-import { FuelingModule } from "@/components/FuelingModule";
-import { GoalsModule } from "@/components/GoalsModule";
-import {
-  HealthModule,
-  getDefaultHealthRange,
-} from "@/components/HealthModule";
+import { getDefaultHealthRange } from "@/components/HealthModule";
 import { HomeModuleTabs } from "@/components/HomeModuleTabs";
-import { PlanModule } from "@/components/PlanModule";
-import { TrainingLogModule } from "@/components/TrainingLogModule";
 import {
-  WorkoutsModule,
   getDefaultWorkoutRange,
   readAdvancedFilters,
   readInitialView,
@@ -24,6 +14,7 @@ import {
   isHomeModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
+import { HOME_MODULE_PANELS } from "@/lib/homeModulePanels";
 import { setHomeModuleInUrl } from "@/lib/homeUrl";
 
 /** Home page wrapper so useSearchParams is under Suspense */
@@ -100,95 +91,18 @@ function HomePageContent() {
       </nav>
 
       {/* Keep panels mounted; hide the inactive ones to preserve state */}
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-workouts"
-        aria-labelledby="home-module-tab-workouts"
-        hidden={activeModule !== "workouts"}
-      >
-        <WorkoutsModule
-          homeModule={activeModule}
-          initialFrom={workoutSeeds.from}
-          initialTo={workoutSeeds.to}
-          initialView={workoutSeeds.view}
-          initialFilters={workoutSeeds.filters}
-        />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-goals"
-        aria-labelledby="home-module-tab-goals"
-        hidden={activeModule !== "goals"}
-      >
-        <GoalsModule homeModule={activeModule} />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-log"
-        aria-labelledby="home-module-tab-log"
-        hidden={activeModule !== "log"}
-      >
-        <TrainingLogModule homeModule={activeModule} />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-health"
-        aria-labelledby="home-module-tab-health"
-        hidden={activeModule !== "health"}
-      >
-        <HealthModule
-          homeModule={activeModule}
-          initialFrom={healthSeeds.from}
-          initialTo={healthSeeds.to}
-        />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-plan"
-        aria-labelledby="home-module-tab-plan"
-        hidden={activeModule !== "plan"}
-      >
-        <PlanModule homeModule={activeModule} />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-events"
-        aria-labelledby="home-module-tab-events"
-        hidden={activeModule !== "events"}
-      >
-        <EventsModule homeModule={activeModule} />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-fueling"
-        aria-labelledby="home-module-tab-fueling"
-        hidden={activeModule !== "fueling"}
-      >
-        <FuelingModule homeModule={activeModule} />
-      </div>
-
-      <div
-        className="home__module-panel"
-        role="tabpanel"
-        id="home-module-panel-coach"
-        aria-labelledby="home-module-tab-coach"
-        hidden={activeModule !== "coach"}
-      >
-        <CoachModule homeModule={activeModule} />
-      </div>
+      {HOME_MODULE_PANELS.map((panel) => (
+        <div
+          key={panel.id}
+          className="home__module-panel"
+          role="tabpanel"
+          id={`home-module-panel-${panel.id}`}
+          aria-labelledby={`home-module-tab-${panel.id}`}
+          hidden={activeModule !== panel.id}
+        >
+          {panel.render({ activeModule, workoutSeeds, healthSeeds })}
+        </div>
+      ))}
     </main>
   );
 }
