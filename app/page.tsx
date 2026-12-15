@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDefaultHealthRange } from "@/components/health/HealthModule";
-import { HomeLeftNav } from "@/components/home/HomeLeftNav";
+import { DesktopModuleShell } from "@/components/home/DesktopModuleShell";
 import {
   SHARED_COACH_PANEL,
   SHARED_HEALTH_PANEL,
@@ -16,6 +16,7 @@ import {
 import {
   isCoachModuleId,
   isHealthModuleId,
+  resolveHomeModuleId,
   resolveInitialHomeModule,
   type CoachModuleId,
   type HealthModuleId,
@@ -64,6 +65,20 @@ function HomePageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once on mount
   }, []);
 
+  // Deep links (e.g. Today → Plan) update search params without remounting.
+  // Only react to URL changes — including activeModule here reverts nav clicks
+  // before router.replace lands, and races Workouts/Charts/Health URL merges.
+  const moduleParam = searchParams.get("module");
+  useEffect(() => {
+    // Ignore bare `/` until the seed effect writes a module value
+    if (!moduleParam) return;
+    const fromUrl = resolveHomeModuleId(moduleParam);
+    if (!fromUrl) return;
+    setActiveModule((current) => (current === fromUrl ? current : fromUrl));
+    if (isHealthModuleId(fromUrl)) setLastHealthMetric(fromUrl);
+    if (isCoachModuleId(fromUrl)) setLastCoachSection(fromUrl);
+  }, [moduleParam]);
+
   /** Keep `module` in the address bar in sync for every nav selection */
   const handleModuleChange = (moduleId: HomeModuleId) => {
     setActiveModule(moduleId);
@@ -108,59 +123,56 @@ function HomePageContent() {
   };
 
   return (
-    <main className="home home--with-nav">
-      <aside className="home__modules-nav" aria-label="Modules">
-        <HomeLeftNav value={activeModule} onChange={handleModuleChange} />
-      </aside>
-
-      <div className="home__panels">
-        {/* Keep standalone panels mounted; hide inactive ones to preserve state */}
-        {STANDALONE_HOME_MODULE_PANELS.map((panel) => (
-          <div
-            key={panel.id}
-            className="home__module-panel"
-            role="tabpanel"
-            id={`home-module-panel-${panel.id}`}
-            aria-labelledby={`home-module-tab-${panel.id}`}
-            hidden={activeModule !== panel.id}
-          >
-            {panel.render({
-              ...panelContextBase,
-              active: activeModule === panel.id,
-            })}
-          </div>
-        ))}
-
-        {/* One HealthModule for all Health L2 leaves */}
+    <DesktopModuleShell
+      activeModule={activeModule}
+      onModuleChange={handleModuleChange}
+    >
+      {/* Keep standalone panels mounted; hide inactive ones to preserve state */}
+      {STANDALONE_HOME_MODULE_PANELS.map((panel) => (
         <div
+          key={panel.id}
           className="home__module-panel"
           role="tabpanel"
-          id={`home-module-panel-${healthMetric}`}
-          aria-labelledby={`home-module-tab-${healthMetric}`}
-          hidden={!healthActive}
+          id={`home-module-panel-${panel.id}`}
+          aria-labelledby={`home-module-tab-${panel.id}`}
+          hidden={activeModule !== panel.id}
         >
-          {SHARED_HEALTH_PANEL.render({
+          {panel.render({
             ...panelContextBase,
-            active: healthActive,
-            healthMetric,
+            active: activeModule === panel.id,
           })}
         </div>
+      ))}
 
-        {/* One CoachModule for Ask Coach + Training Memories */}
-        <div
-          className="home__module-panel"
-          role="tabpanel"
-          id={`home-module-panel-${coachSection}`}
-          aria-labelledby={`home-module-tab-${coachSection}`}
-          hidden={!coachActive}
-        >
-          {SHARED_COACH_PANEL.render({
-            ...panelContextBase,
-            active: coachActive,
-            coachSection,
-          })}
-        </div>
+      {/* One HealthModule for all Health L2 leaves */}
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id={`home-module-panel-${healthMetric}`}
+        aria-labelledby={`home-module-tab-${healthMetric}`}
+        hidden={!healthActive}
+      >
+        {SHARED_HEALTH_PANEL.render({
+          ...panelContextBase,
+          active: healthActive,
+          healthMetric,
+        })}
       </div>
-    </main>
+
+      {/* One CoachModule for Ask Coach + Training Memories */}
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id={`home-module-panel-${coachSection}`}
+        aria-labelledby={`home-module-tab-${coachSection}`}
+        hidden={!coachActive}
+      >
+        {SHARED_COACH_PANEL.render({
+          ...panelContextBase,
+          active: coachActive,
+          coachSection,
+        })}
+      </div>
+    </DesktopModuleShell>
   );
 }

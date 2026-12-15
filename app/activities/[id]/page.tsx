@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CoachAnalyse } from "@/components/coach/CoachAnalyse";
+import { DesktopModuleShell } from "@/components/home/DesktopModuleShell";
 import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
 import { WorkoutNote } from "@/components/workouts/WorkoutNote";
 import { WorkoutPlanLink } from "@/components/workouts/WorkoutPlanLink";
@@ -29,9 +30,12 @@ import {
   formatPaceRange,
 } from "@/lib/format";
 import {
+  DEFAULT_HOME_MODULE,
   HOME_MODULES,
   resolveHomeModuleId,
+  type HomeModuleId,
 } from "@/lib/homeModule";
+import { serializeHomeSearchParams } from "@/lib/homeUrl";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
 
 /** "all" shows every lap; other values are lowercase FIT intensity keys */
@@ -176,6 +180,7 @@ export default function ActivityDetailPage() {
 /** Loads and renders a single running activity with FIT laps */
 function ActivityDetailContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [activity, setActivity] = useState<ActivityDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -184,9 +189,15 @@ function ActivityDetailContent() {
   /** When on, hide warmup / recovery / cooldown / other non-work steps */
   const [intervalsOnly, setIntervalsOnly] = useState(true);
 
+  // Highlight the module that opened this detail page in the left nav
+  const activeModule: HomeModuleId =
+    resolveHomeModuleId(searchParams.get("module")) ?? DEFAULT_HOME_MODULE;
+
   // Return to the source home module with whatever context the list passed through
   const backHref = useMemo(() => {
-    const query = searchParams.toString();
+    const query = serializeHomeSearchParams(
+      new URLSearchParams(searchParams.toString()),
+    );
     return query ? `/?${query}` : "/";
   }, [searchParams]);
 
@@ -199,6 +210,11 @@ function ActivityDetailContent() {
     }
     return "← Back to list";
   }, [searchParams]);
+
+  /** Leave detail and open the chosen home leaf */
+  const handleModuleChange = (moduleId: HomeModuleId) => {
+    router.push(`/?module=${moduleId}`);
+  };
 
   useEffect(() => {
     const id = params.id;
@@ -278,28 +294,41 @@ function ActivityDetailContent() {
   }, [activity, intervalsOnly]);
 
   if (loading) {
-    return <p className="muted">Loading activity…</p>;
+    return (
+      <DesktopModuleShell
+        activeModule={activeModule}
+        onModuleChange={handleModuleChange}
+      >
+        <p className="muted">Loading activity…</p>
+      </DesktopModuleShell>
+    );
   }
 
   if (error) {
     return (
-      <main>
+      <DesktopModuleShell
+        activeModule={activeModule}
+        onModuleChange={handleModuleChange}
+      >
         <Link className="back-link" href={backHref}>
           {backLabel}
         </Link>
         <p className="error">{error}</p>
-      </main>
+      </DesktopModuleShell>
     );
   }
 
   if (!activity) {
     return (
-      <main>
+      <DesktopModuleShell
+        activeModule={activeModule}
+        onModuleChange={handleModuleChange}
+      >
         <Link className="back-link" href={backHref}>
           {backLabel}
         </Link>
         <p className="muted">Activity not found.</p>
-      </main>
+      </DesktopModuleShell>
     );
   }
 
@@ -340,7 +369,10 @@ function ActivityDetailContent() {
   ];
 
   return (
-    <main>
+    <DesktopModuleShell
+      activeModule={activeModule}
+      onModuleChange={handleModuleChange}
+    >
       <Link className="back-link" href={backHref}>
         {backLabel}
       </Link>
@@ -556,6 +588,6 @@ function ActivityDetailContent() {
       ) : null}
 
       <CoachAnalyse activityId={activity.activityId} />
-    </main>
+    </DesktopModuleShell>
   );
 }

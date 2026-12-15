@@ -42,14 +42,74 @@ export function mergeHomeSearchParams(
     }
   }
 
-  const query = params.toString();
-  router.replace(query ? `/?${query}` : "/", { scroll: false });
+  const query = serializeHomeSearchParams(params);
+  const href = query ? `/?${query}` : "/";
+  // Keep location.search current so same-tick merges (e.g. module + from/to)
+  // do not clobber each other by reading a stale window.location
+  window.history.replaceState(window.history.state, "", href);
+  router.replace(href, { scroll: false });
 }
 
-/** Page-owned write: set `module` while preserving every other query key */
+/**
+ * Serialize home query params with `module` always first for readable URLs.
+ * Remaining keys keep their relative insertion order.
+ */
+export function serializeHomeSearchParams(params: URLSearchParams): string {
+  const moduleValue = params.get("module");
+  if (moduleValue == null) {
+    return params.toString();
+  }
+
+  const ordered = new URLSearchParams();
+  ordered.set("module", moduleValue);
+  for (const [key, value] of params.entries()) {
+    if (key === "module") continue;
+    ordered.append(key, value);
+  }
+  return ordered.toString();
+}
+
+/** Leaves that own `from` / `to` in the address bar */
+const DATE_RANGE_MODULE_IDS: ReadonlySet<HomeModuleId> = new Set([
+  "workouts",
+  "charts",
+  "hrv",
+  "sleep",
+  "body-battery",
+  "resting-hr",
+  "vo2-max",
+]);
+
+/** Workouts-only advanced filter keys */
+const WORKOUT_FILTER_KEYS = ["race", "minKm", "maxKm", "tag"] as const;
+
+/**
+ * Page-owned write: set `module` and drop query keys the destination does not own.
+ * Switching to Plan / Calendar / Today / etc. strips leftover date-range params;
+ * Workouts / Charts / Health keep (or rewrite) from/to while those leaves are open.
+ */
 export function setHomeModuleInUrl(
   router: HomeUrlRouter,
   moduleId: HomeModuleId,
 ): void {
-  mergeHomeSearchParams(router, { module: moduleId });
+  const patch: Record<string, HomeSearchParamValue> = {
+    module: moduleId,
+    // Legacy Workouts chart toggle — never belongs on a leaf URL anymore
+    view: null,
+  };
+
+  // Strip date range when the destination leaf does not use it
+  if (!DATE_RANGE_MODULE_IDS.has(moduleId)) {
+    patch.from = null;
+    patch.to = null;
+  }
+
+  // Strip Workouts filters whenever leaving the Workouts leaf
+  if (moduleId !== "workouts") {
+    for (const key of WORKOUT_FILTER_KEYS) {
+      patch[key] = null;
+    }
+  }
+
+  mergeHomeSearchParams(router, patch);
 }
