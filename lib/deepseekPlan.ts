@@ -179,6 +179,7 @@ function buildSystemPrompt(
       "- This is a light refresh, NOT a periodization rewrite.",
       "- Keep the existing phases exactly as given (same names, dates, and focus).",
       "- Only retune upcomingDays for the next 7 days based on recent recorded work and optional recovery data.",
+      "- Leave today's plan unchanged if already completed. Put any suggested second run for the same day in the primary run's notes.",
       "- Typical case: a quality session scheduled for tomorrow was already completed early — redistribute load, avoid stacking hard days, and do not invent a new phase structure.",
       "- If a hard/quality session appears in recent recorded workouts, do not prescribe another hard session on the same or next day unless the athlete explicitly asks.",
       "- Mention briefly in summary what changed in the upcoming week.",
