@@ -1690,8 +1690,17 @@ select {
   font-weight: 550;
 }
 
+/* Progress bar + optional Completed tag share one row */
+.distance-goal-section__progress-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
 .distance-goal-section__progress {
   position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 0.65rem;
   border-radius: 999px;
   background: var(--bg-muted);
@@ -1715,6 +1724,19 @@ select {
   font-weight: 600;
   color: var(--text);
   mix-blend-mode: difference;
+}
+
+/* Status tag for goals that met or exceeded the target */
+.distance-goal-section__status {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
 }
 
 /* Input + Save + Cancel share one row to keep the editor compact */

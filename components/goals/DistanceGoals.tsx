@@ -233,6 +233,8 @@ export function DistanceGoalSection({
     goal != null
       ? distanceGoalPercent(goal.actualDistanceM, goal.targetDistanceM)
       : null;
+  // Cap the bar at 100%; completed goals show a status tag instead of 100%+
+  const completed = percent != null && percent >= 100;
   const barWidth =
     percent == null ? 0 : Math.min(100, Math.max(0, Math.round(percent)));
 
@@ -320,21 +322,31 @@ export function DistanceGoalSection({
           </p>
 
           {goal.targetDistanceM != null ? (
-            <div
-              className="distance-goal-section__progress"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(percent ?? 0)}
-              aria-label={`${label} progress`}
-            >
+            <div className="distance-goal-section__progress-row">
               <div
-                className="distance-goal-section__progress-bar"
-                style={{ width: `${barWidth}%` }}
-              />
-              <span className="distance-goal-section__progress-label">
-                {percent != null ? `${Math.round(percent)}%` : ""}
-              </span>
+                className="distance-goal-section__progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={barWidth}
+                aria-label={
+                  completed ? `${label} completed` : `${label} progress`
+                }
+              >
+                <div
+                  className="distance-goal-section__progress-bar"
+                  style={{ width: `${barWidth}%` }}
+                />
+                {/* Over-100% is replaced by the Completed status tag below */}
+                {!completed && percent != null ? (
+                  <span className="distance-goal-section__progress-label">
+                    {`${Math.round(percent)}%`}
+                  </span>
+                ) : null}
+              </div>
+              {completed ? (
+                <span className="distance-goal-section__status">Completed</span>
+              ) : null}
             </div>
           ) : null}
 
