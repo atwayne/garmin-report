@@ -26,7 +26,7 @@ type TrainingLogResponse = {
 };
 
 type TrainingLogModuleProps = {
-  /** Whether Log is the selected home tab (reserved for visibility gating) */
+  /** Whether Log is the selected home tab (gates training-log loads) */
   active: boolean;
 };
 
@@ -184,7 +184,7 @@ function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
  * Weekly calendar training log: Mon–Sun rows, newest week first.
  * Circles encode distance + training-effect category; races stay distinct.
  */
-export function TrainingLogModule(_props: TrainingLogModuleProps) {
+export function TrainingLogModule({ active }: TrainingLogModuleProps) {
   // Page owns `module` in the URL; Log has no private query keys to merge
   const [activities, setActivities] = useState<ActivitySummary[]>([]);
   /** Weekly goal targets keyed by Monday YYYY-MM-DD */
@@ -228,9 +228,11 @@ export function TrainingLogModule(_props: TrainingLogModuleProps) {
     }
   }, []);
 
+  // Load when visible so goal/activity edits on other tabs show up on return
   useEffect(() => {
+    if (!active) return;
     void loadLog();
-  }, [loadLog]);
+  }, [active, loadLog]);
 
   const weeks = useMemo(
     () => buildTrainingLogWeeks(activities, new Date(), weeklyGoals),

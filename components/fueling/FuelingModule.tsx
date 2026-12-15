@@ -68,7 +68,7 @@ function DeleteGelIcon() {
 }
 
 type FuelingModuleProps = {
-  /** Whether Fueling is the selected home tab (reserved for visibility gating) */
+  /** Whether Fueling is the selected home tab (gates gel catalog loads) */
   active: boolean;
 };
 
@@ -98,7 +98,7 @@ function toSavePayload(draft: FuelGelInput): FuelGelInput {
  * Fueling module: create and manage gel definitions used on workout logs.
  * Carb and caffeine values are stored per serving.
  */
-export function FuelingModule(_props: FuelingModuleProps) {
+export function FuelingModule({ active }: FuelingModuleProps) {
   // Page owns `module` in the URL; Fueling has no private query keys
   const formTitleId = useId();
 
@@ -116,7 +116,7 @@ export function FuelingModule(_props: FuelingModuleProps) {
   const [carbsText, setCarbsText] = useState("");
   const [caffeineText, setCaffeineText] = useState("0");
 
-  /** Fetch the gel catalog from SQLite (used after saves) */
+  /** Fetch the gel catalog from SQLite (used after saves while visible) */
   async function refreshGels() {
     setLoading(true);
     setError(null);
@@ -135,8 +135,9 @@ export function FuelingModule(_props: FuelingModuleProps) {
     }
   }
 
-  // Load gels once on mount
+  // Load gels when the tab is visible (and again when returning to it)
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
 
     async function loadGels() {
@@ -163,7 +164,7 @@ export function FuelingModule(_props: FuelingModuleProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [active]);
 
   /** Open the form for a new gel */
   function startCreate() {

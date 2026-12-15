@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DateRangeControls } from "@/components/workouts/DateRangeControls";
+import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import {
   HealthBodyBatteryChart,
   HealthHrvChart,

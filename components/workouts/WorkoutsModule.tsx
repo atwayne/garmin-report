@@ -7,7 +7,7 @@ import {
   type AdvancedFilters,
 } from "@/components/workouts/AdvancedFilterDrawer";
 import { ActivityList } from "@/components/workouts/ActivityList";
-import { DateRangeControls } from "@/components/workouts/DateRangeControls";
+import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import { MileageChart } from "@/components/workouts/MileageChart";
 import { ShareReport } from "@/components/workouts/ShareReport";
 import { TotalsSummary } from "@/components/workouts/TotalsSummary";

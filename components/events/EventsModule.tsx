@@ -100,7 +100,7 @@ function DeleteEventIcon() {
 }
 
 type EventsModuleProps = {
-  /** Whether Events is the selected home tab (reserved for visibility gating) */
+  /** Whether Events is the selected home tab (gates event list loads) */
   active: boolean;
 };
 
@@ -146,7 +146,7 @@ function toSavePayload(draft: RaceEventInput): RaceEventInput {
  * Events module: create and manage upcoming races used by the Plan module.
  * Plan-target events lock date/distance and block deletion.
  */
-export function EventsModule(_props: EventsModuleProps) {
+export function EventsModule({ active }: EventsModuleProps) {
   // Page owns `module` in the URL; Events has no private query keys
   const formTitleId = useId();
 
@@ -169,7 +169,7 @@ export function EventsModule(_props: EventsModuleProps) {
   /** Which distance preset chip is selected; "custom" when typing freely */
   const [distanceMode, setDistanceMode] = useState<string>("marathon");
 
-  /** Fetch the full event list from SQLite (used on mount and after saves) */
+  /** Fetch the full event list from SQLite (used after saves while visible) */
   async function refreshEvents() {
     setLoading(true);
     setError(null);
@@ -189,8 +189,9 @@ export function EventsModule(_props: EventsModuleProps) {
     }
   }
 
-  // Load events once on mount (async work lives inside the effect)
+  // Load events when the tab is visible (and again when returning to it)
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
 
     async function loadEvents() {
@@ -218,7 +219,7 @@ export function EventsModule(_props: EventsModuleProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [active]);
 
   /** Open the form for a new race */
   function startCreate() {

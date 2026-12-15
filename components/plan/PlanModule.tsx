@@ -33,7 +33,7 @@ import {
 } from "@/components/plan/PlanSettingsDialog";
 
 type PlanModuleProps = {
-  /** Whether Plan is the selected home tab (reserved for visibility gating) */
+  /** Whether Plan is the selected home tab (gates initial plan load) */
   active: boolean;
 };
 
@@ -72,7 +72,7 @@ type PlanApiState = {
  * Coach / training plan module: feature coordinator for goal, results, chat,
  * and preferences — backed by SQLite + the configured LLM provider.
  */
-export function PlanModule(_props: PlanModuleProps) {
+export function PlanModule({ active }: PlanModuleProps) {
   // Page owns `module` in the URL; Plan has no private query keys
   const [loading, setLoading] = useState(true);
   const [goal, setGoal] = useState<PlanGoal>({ ...EMPTY_PLAN_GOAL });
@@ -157,8 +157,9 @@ export function PlanModule(_props: PlanModuleProps) {
     }
   }
 
-  // Load any existing plan from SQLite on mount
+  // Load plan when the tab is visible; skip work while inactive
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
 
     async function loadPlan() {
@@ -189,11 +190,11 @@ export function PlanModule(_props: PlanModuleProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [active]);
 
-  // Refresh the Events list whenever the goal picker opens
+  // Refresh the Events list when the goal picker opens on the visible tab
   useEffect(() => {
-    if (!editingGoal) return;
+    if (!active || !editingGoal) return;
     let cancelled = false;
 
     async function loadEvents() {
@@ -223,7 +224,7 @@ export function PlanModule(_props: PlanModuleProps) {
     return () => {
       cancelled = true;
     };
-  }, [editingGoal]);
+  }, [active, editingGoal]);
 
   // Keep refs aligned with state for save-after-refresh
   useEffect(() => {
