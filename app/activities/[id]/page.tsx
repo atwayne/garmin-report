@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CoachAnalyse } from "@/components/CoachAnalyse";
+import { WorkoutFueling } from "@/components/WorkoutFueling";
 import { WorkoutNote } from "@/components/WorkoutNote";
 import { WorkoutPlanLink } from "@/components/WorkoutPlanLink";
 import { WorkoutTags } from "@/components/WorkoutTags";
@@ -481,6 +482,9 @@ function ActivityDetailContent() {
 
       {/* Athlete context saved with the workout and sent to coach analysis */}
       <WorkoutNote activityId={activity.activityId} />
+
+      {/* Gel / water log toggled from the fueling icon; feeds coach analysis */}
+      <WorkoutFueling activityId={activity.activityId} />
 
       {activity.workoutComparison ? (
         <section className="panel">

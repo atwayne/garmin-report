@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { WorkoutFueling } from "@/components/WorkoutFueling";
 import { MobileCoachAnalyse } from "@/components/mobile/MobileCoachAnalyse";
 import type { ActivityDetail, ActivityLap } from "@/lib/activities";
 import {
@@ -252,6 +253,12 @@ export function MobileActivityDetail({
           ))}
         </div>
       </section>
+
+      {/* Same fueling editor as desktop so phone logs still reach coach analysis */}
+      <WorkoutFueling
+        activityId={activity.activityId}
+        layout="mobile"
+      />
 
       <MobileCoachAnalyse activityId={activity.activityId} />
 

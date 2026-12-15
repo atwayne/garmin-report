@@ -6,6 +6,7 @@ export type HomeModuleId =
   | "health"
   | "plan"
   | "events"
+  | "fueling"
   | "coach";
 
 /** Module metadata for the tab UI */
@@ -21,6 +22,7 @@ export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
   log: { id: "log", label: "Log" },
   health: { id: "health", label: "Health" },
   events: { id: "events", label: "Events" },
+  fueling: { id: "fueling", label: "Fueling" },
   plan: { id: "plan", label: "Plan" },
   coach: { id: "coach", label: "Coach" },
 };
@@ -32,6 +34,7 @@ export const HOME_MODULE_OPTIONS: HomeModuleDefinition[] = [
   HOME_MODULES.log,
   HOME_MODULES.health,
   HOME_MODULES.events,
+  HOME_MODULES.fueling,
   HOME_MODULES.plan,
   HOME_MODULES.coach,
 ];

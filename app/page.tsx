@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CoachModule } from "@/components/CoachModule";
 import { EventsModule } from "@/components/EventsModule";
+import { FuelingModule } from "@/components/FuelingModule";
 import { GoalsModule } from "@/components/GoalsModule";
 import {
   HealthModule,
@@ -163,6 +164,16 @@ function HomePageContent() {
         hidden={activeModule !== "events"}
       >
         <EventsModule homeModule={activeModule} />
+      </div>
+
+      <div
+        className="home__module-panel"
+        role="tabpanel"
+        id="home-module-panel-fueling"
+        aria-labelledby="home-module-tab-fueling"
+        hidden={activeModule !== "fueling"}
+      >
+        <FuelingModule homeModule={activeModule} />
       </div>
 
       <div

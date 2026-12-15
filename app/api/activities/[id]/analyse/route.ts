@@ -5,6 +5,8 @@ import {
   writeCoachAnalysis,
 } from "@/lib/coachStorage";
 import { analyseActivityWithDeepseek } from "@/lib/deepseekCoach";
+import { listActivityFueling } from "@/lib/fuelingDb";
+import { formatActivityFuelingPrompt } from "@/lib/fuelingTypes";
 import { getActivityNote, getActivityPlan } from "@/lib/planDb";
 import {
   formatAssociatedPlan,
@@ -124,6 +126,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const associatedPlanText = associatedPlan
       ? formatAssociatedPlan(associatedPlan)
       : null;
+    // Always attach recorded gels / water when present (optional flags do not gate it)
+    const fuelingText = formatActivityFuelingPrompt(
+      listActivityFueling(activityId),
+    );
 
     const result = await analyseActivityWithDeepseek(activity, {
       workoutsText: loaded?.workoutsText ?? null,
@@ -132,6 +138,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       planText: associatedPlanText ? null : (loaded?.planText ?? null),
       associatedPlanText,
       athleteNote,
+      fuelingText,
     });
     return NextResponse.json(result);
   } catch (error) {

@@ -2610,6 +2610,159 @@ select {
   line-height: 1.35;
 }
 
+/* Workout fueling log toggled from the detail-page icon button */
+.workout-fueling .splits-header,
+.workout-fueling__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.workout-fueling .splits-title,
+.workout-fueling .mobile-card__title {
+  margin: 0;
+}
+
+.workout-fueling__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.workout-fueling__icon-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.workout-fueling__icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.workout-fueling__icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.workout-fueling__icon-btn--active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+
+.workout-fueling__summary {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.workout-fueling__list {
+  list-style: none;
+  margin: 0 0 0.95rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.workout-fueling__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.workout-fueling__item-body {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.workout-fueling__item-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.workout-fueling__item-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+}
+
+.workout-fueling__item-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.workout-fueling__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.workout-fueling__form-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.workout-fueling__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.workout-fueling__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.workout-fueling__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.workout-fueling__input {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  max-width: 18rem;
+}
+
+.workout-fueling__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.workout-fueling__hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
 /* Scheduled plan association on the activity detail page */
 .workout-plan-link-panel .splits-header {
   margin-bottom: 0.85rem;

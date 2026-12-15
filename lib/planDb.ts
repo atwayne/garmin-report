@@ -317,6 +317,33 @@ function migratePlanDb(db: Database.Database): void {
 
     CREATE INDEX IF NOT EXISTS idx_coach_memories_active
       ON coach_memories(deleted, expires_at);
+
+    -- Nutrition products managed in the Fueling module (issue #26)
+    CREATE TABLE IF NOT EXISTS fuel_gels (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      carbs_g REAL NOT NULL CHECK (carbs_g >= 0),
+      caffeine_mg REAL NOT NULL CHECK (caffeine_mg >= 0),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    -- Gel servings and water logged against a recorded activity
+    CREATE TABLE IF NOT EXISTS activity_fueling (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      activity_id INTEGER NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('gel', 'water')),
+      gel_id INTEGER REFERENCES fuel_gels(id),
+      quantity REAL NOT NULL CHECK (quantity > 0),
+      distance_km REAL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_activity_fueling_activity_id
+      ON activity_fueling(activity_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_fueling_gel_id
+      ON activity_fueling(gel_id);
   `);
 
   // Older DBs created before agent_instruction still need the column

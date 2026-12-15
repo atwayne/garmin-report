@@ -30,6 +30,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - **Goals** module with independent **weekly** and **monthly** distance goals (progress against recorded runs)
 - Activity list linking to detail pages (metrics + FIT laps)
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
+- **Fueling** module for gel definitions (carbs g / serving, caffeine mg / serving) and per-workout gel or water logs
 - Desktop **Coach** page for messaging the LLM and reviewing generated training memories
 - Per-item **iCalendar (.ics)** export for plan workouts and race events, including future workouts on the mobile Plan view
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
@@ -58,6 +59,10 @@ Helm chart, image/chart release scripts, and install/upgrade docs: [`docs/deploy
 - `PUT /api/distance-goals` — create/update a weekly or monthly distance goal (current/future periods only)
 - `GET /api/plan/days?from=YYYY-MM-DD&to=YYYY-MM-DD` — historical day prescriptions (date-keyed; survives the rolling 7-day window)
 - `GET /api/plan/calendar/[date]` — inline `text/calendar` event for one future plan workout (`date` may end in `.ics`)
+- `GET/POST /api/fueling/gels` — list / create gel definitions
+- `GET/PUT/DELETE /api/fueling/gels/[id]` — read / update / delete a gel definition
+- `GET/POST /api/activities/[id]/fueling` — list / add workout fueling (gels or water)
+- `PUT/DELETE /api/activities/[id]/fueling/[entryId]` — update / remove a workout fueling entry
 - `GET/POST /api/events` — list / create race events
 - `GET/PUT/DELETE /api/events/[id]` — read / update / delete a race event (plan target locks date, distance, and delete)
 - `GET /api/coach/memories` — list non-deleted training memories
