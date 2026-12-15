@@ -14,9 +14,11 @@ import {
 import type { DailyRestingHr } from "@/lib/health";
 import { formatHr, formatShortDate } from "@/lib/format";
 import {
+  AverageReferenceLine,
   HealthChartFrame,
   chartAxisProps,
   chartDateLabel,
+  chartSeriesAverage,
   legendStyle,
   tooltipStyle,
   useChartTheme,
@@ -50,6 +52,12 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
     return null;
   }, [data]);
 
+  // Mean resting HR across days with data in the selected range
+  const averageHr = useMemo(
+    () => chartSeriesAverage(data.map((d) => d.restingHr)),
+    [data],
+  );
+
   // Empty when every day lacks a resting HR value (missing days stay null-safe)
   const empty = !loading && data.every((d) => d.restingHr == null);
 
@@ -60,6 +68,13 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
       subtitle="Daily resting HR with 7-day average"
       loading={loading}
       empty={empty}
+      average={
+        averageHr != null ? (
+          <span className="health-chart__latest-value">
+            {formatHr(averageHr)}
+          </span>
+        ) : null
+      }
       latest={
         <>
           <span className="health-chart__latest-value">
@@ -96,6 +111,7 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
               value === "restingHr" ? "Resting HR" : "7-day avg"
             }
           />
+          <AverageReferenceLine value={averageHr} theme={theme} />
           <Line
             type="monotone"
             dataKey="weeklyAvg"

@@ -13,9 +13,11 @@ import {
 import type { DailyVo2Max } from "@/lib/health";
 import { formatShortDate, formatVo2Max } from "@/lib/format";
 import {
+  AverageReferenceLine,
   HealthChartFrame,
   chartAxisProps,
   chartDateLabel,
+  chartSeriesAverage,
   tooltipStyle,
   useChartTheme,
 } from "@/components/health/charts/healthChartShared";
@@ -48,6 +50,12 @@ export function HealthVo2MaxChart({ rows, loading }: Vo2MaxChartProps) {
     return null;
   }, [data]);
 
+  // Mean VO₂ max across days with readings in the selected range
+  const averageVo2 = useMemo(
+    () => chartSeriesAverage(data.map((d) => d.vo2Max)),
+    [data],
+  );
+
   // Empty when every day lacks a VO₂ max reading
   const empty = !loading && data.every((d) => d.vo2Max == null);
 
@@ -58,6 +66,13 @@ export function HealthVo2MaxChart({ rows, loading }: Vo2MaxChartProps) {
       subtitle="Running VO₂ max over time"
       loading={loading}
       empty={empty}
+      average={
+        averageVo2 != null ? (
+          <span className="health-chart__latest-value">
+            {formatVo2Max(averageVo2)}
+          </span>
+        ) : null
+      }
       latest={
         <>
           <span className="health-chart__latest-value">
@@ -102,6 +117,7 @@ export function HealthVo2MaxChart({ rows, loading }: Vo2MaxChartProps) {
             labelFormatter={chartDateLabel}
             formatter={(value) => [formatVo2Max(Number(value)), "VO₂ max"]}
           />
+          <AverageReferenceLine value={averageVo2} theme={theme} />
           <Area
             type="monotone"
             dataKey="vo2Max"

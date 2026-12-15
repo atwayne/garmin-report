@@ -13,9 +13,11 @@ import {
 import type { DailySleep } from "@/lib/health";
 import { formatShortDate, formatSleepHours } from "@/lib/format";
 import {
+  AverageReferenceLine,
   HealthChartFrame,
   chartAxisProps,
   chartDateLabel,
+  chartSeriesAverage,
   tooltipStyle,
   useChartTheme,
 } from "@/components/health/charts/healthChartShared";
@@ -52,6 +54,12 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
     return null;
   }, [data]);
 
+  // Mean sleep hours across nights with data in the selected range
+  const averageHours = useMemo(
+    () => chartSeriesAverage(data.map((d) => d.hours)),
+    [data],
+  );
+
   const empty = !loading && data.every((d) => d.hours == null);
 
   return (
@@ -61,6 +69,13 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
       subtitle="Total sleep time per night"
       loading={loading}
       empty={empty}
+      average={
+        averageHours != null ? (
+          <span className="health-chart__latest-value">
+            {formatSleepHours(averageHours * 3600)}
+          </span>
+        ) : null
+      }
       latest={
         <>
           <span className="health-chart__latest-value">
@@ -104,6 +119,7 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
               "Sleep",
             ]}
           />
+          <AverageReferenceLine value={averageHours} theme={theme} />
           <Area
             type="monotone"
             dataKey="hours"

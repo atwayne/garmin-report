@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
+import { ReferenceLine } from "recharts";
 import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import { useChartTheme, type ChartTheme } from "@/components/shell/ThemeProvider";
 
@@ -72,11 +73,53 @@ export function chartDateLabel(
   return payload?.[0]?.payload?.date ?? "";
 }
 
+/** Mean of finite numeric series values; null when nothing is plottable */
+export function chartSeriesAverage(
+  values: ReadonlyArray<number | null | undefined>,
+): number | null {
+  let sum = 0;
+  let count = 0;
+  for (const value of values) {
+    if (value == null || Number.isNaN(value)) continue;
+    sum += value;
+    count += 1;
+  }
+  return count > 0 ? sum / count : null;
+}
+
+/** Horizontal dotted average marker shared by sleep / rest HR / VO₂ charts */
+export function AverageReferenceLine({
+  value,
+  theme,
+}: {
+  value: number | null;
+  theme: ChartTheme;
+}) {
+  if (value == null) return null;
+  return (
+    <ReferenceLine
+      y={value}
+      stroke={theme.textMuted}
+      strokeWidth={1.5}
+      strokeDasharray="4 4"
+      ifOverflow="extendDomain"
+      label={{
+        value: "Avg",
+        position: "insideTopRight",
+        fill: theme.textMuted,
+        fontSize: 11,
+      }}
+    />
+  );
+}
+
 type HealthChartFrameProps = {
   /** Accessible heading id for aria-labelledby */
   titleId: string;
   title: string;
   subtitle: string;
+  /** Optional range average shown before Latest */
+  average?: ReactNode;
   /** Formatted latest reading (and optional meta siblings) */
   latest: ReactNode;
   loading?: boolean;
@@ -92,6 +135,7 @@ export function HealthChartFrame({
   titleId,
   title,
   subtitle,
+  average,
   latest,
   loading,
   empty,
@@ -106,10 +150,18 @@ export function HealthChartFrame({
           </h3>
           <p className="health-chart__subtitle muted">{subtitle}</p>
         </div>
-        <p className="health-chart__latest">
-          <span className="health-chart__latest-label">Latest</span>
-          {latest}
-        </p>
+        <div className="health-chart__stats">
+          {average != null ? (
+            <p className="health-chart__latest">
+              <span className="health-chart__latest-label">Average</span>
+              {average}
+            </p>
+          ) : null}
+          <p className="health-chart__latest">
+            <span className="health-chart__latest-label">Latest</span>
+            {latest}
+          </p>
+        </div>
       </header>
 
       <ChartStatus loading={loading} empty={empty} />
