@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import { MileageChart } from "@/components/workouts/MileageChart";
-import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import {
   activitiesRangeQuery,
-  fetchActivitiesCached,
-  peekActivitiesCache,
+  type ActivitiesListResponse,
 } from "@/lib/activitiesClient";
+import { useApiResource } from "@/lib/clientApi";
 import { getQuickRange } from "@/lib/format";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 
@@ -39,12 +38,6 @@ export function ChartsModule({
 
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
-  const [activities, setActivities] = useState<ActivitySummary[]>([]);
-  const [totals, setTotals] = useState<ActivityTotals | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  /** Query string last applied to local state (skip refetch when still valid) */
-  const loadedQueryRef = useRef<string | null>(null);
 
   // Sync private Charts keys only while visible; the page owns `module`
   useEffect(() => {
@@ -57,53 +50,17 @@ export function ChartsModule({
     () => activitiesRangeQuery(from, to),
     [from, to],
   );
+  const activitiesUrl = `/api/activities?${activitiesQuery}`;
 
-  const loadActivities = useCallback(async (query: string) => {
-    // Hit the shared cache first so Workouts → Charts reuses the same payload
-    const cached = peekActivitiesCache(query);
-    if (!cached) {
-      setLoading(true);
-    }
-    setError(null);
+  // Shared GET cache with Workouts; debounce range edits; abort on change
+  const { data, loading, error } = useApiResource<ActivitiesListResponse>(
+    activitiesUrl,
+    [activitiesQuery],
+    { enabled: active, cache: true, debounceMs: 250 },
+  );
 
-    try {
-      const data = await fetchActivitiesCached(query);
-      setActivities(data.activities);
-      setTotals(data.totals);
-      loadedQueryRef.current = query;
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to load activities";
-      setError(message);
-      setActivities([]);
-      setTotals(null);
-      loadedQueryRef.current = null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Fetch only while visible; debounce range edits; keep UI when data is valid
-  useEffect(() => {
-    if (!active) return;
-    if (loadedQueryRef.current === activitiesQuery) return;
-
-    // Workouts may have already fetched this range — hydrate without a loading flash
-    const cached = peekActivitiesCache(activitiesQuery);
-    if (cached) {
-      setActivities(cached.activities);
-      setTotals(cached.totals);
-      setError(null);
-      setLoading(false);
-      loadedQueryRef.current = activitiesQuery;
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      void loadActivities(activitiesQuery);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [active, activitiesQuery, loadActivities]);
+  const activities = data?.activities ?? [];
+  const totals = data?.totals ?? null;
 
   return (
     <div className="charts-module">

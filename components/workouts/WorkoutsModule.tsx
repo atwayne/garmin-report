@@ -1,16 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActivityList } from "@/components/workouts/ActivityList";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import { TotalsSummary } from "@/components/workouts/TotalsSummary";
-import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
-import {
-  fetchActivitiesCached,
-  peekActivitiesCache,
-} from "@/lib/activitiesClient";
+import type { ActivitiesListResponse } from "@/lib/activitiesClient";
+import { useApiResource } from "@/lib/clientApi";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
 import type { AdvancedFilters } from "@/lib/workoutFilters";
@@ -75,12 +72,6 @@ export function WorkoutsModule({
   const [to, setTo] = useState(initialTo);
   const [advancedFilters, setAdvancedFilters] =
     useState<AdvancedFilters>(initialFilters);
-  const [activities, setActivities] = useState<ActivitySummary[]>([]);
-  const [totals, setTotals] = useState<ActivityTotals | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  /** Query string last applied to local state (skip refetch when still valid) */
-  const loadedQueryRef = useRef<string | null>(null);
 
   // Sync private Workouts keys only while visible; the page owns `module`
   useEffect(() => {
@@ -110,52 +101,17 @@ export function WorkoutsModule({
     return params.toString();
   }, [from, to, advancedFilters]);
 
-  const loadActivities = useCallback(async (query: string) => {
-    // Reuse shared cache so Charts with the same range does not hit the network
-    const cached = peekActivitiesCache(query);
-    if (!cached) {
-      setLoading(true);
-    }
-    setError(null);
+  const activitiesUrl = `/api/activities?${activitiesQuery}`;
 
-    try {
-      const data = await fetchActivitiesCached(query);
-      setActivities(data.activities);
-      setTotals(data.totals);
-      loadedQueryRef.current = query;
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to load activities";
-      setError(message);
-      setActivities([]);
-      setTotals(null);
-      loadedQueryRef.current = null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Shared GET cache with Charts; debounce filter typing; abort on query change
+  const { data, loading, error } = useApiResource<ActivitiesListResponse>(
+    activitiesUrl,
+    [activitiesQuery],
+    { enabled: active, cache: true, debounceMs: 250 },
+  );
 
-  // Fetch only while visible; debounce filter typing; keep UI when data is valid
-  useEffect(() => {
-    if (!active) return;
-    if (loadedQueryRef.current === activitiesQuery) return;
-
-    // Charts/Workouts share a cache — hydrate immediately when the key already landed
-    const cached = peekActivitiesCache(activitiesQuery);
-    if (cached) {
-      setActivities(cached.activities);
-      setTotals(cached.totals);
-      setError(null);
-      setLoading(false);
-      loadedQueryRef.current = activitiesQuery;
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      void loadActivities(activitiesQuery);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [active, activitiesQuery, loadActivities]);
+  const activities = data?.activities ?? [];
+  const totals = data?.totals ?? null;
 
   // Detail pages restore module + date range + advanced filters when returning
   const listQueryString = useMemo(() => {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import { ChevronIcon } from "@/components/ui/icons";
+import { useApiResource } from "@/lib/clientApi";
 import type { LlmLogEntry } from "@/lib/planTypes";
 
 /** Fold long prompt/response bodies past this many characters by default */
@@ -142,52 +143,26 @@ type LlmHistoryViewProps = {
  * Client list of persisted LLM exchanges for the readonly history leaf.
  * Fetches /api/llm-logs so the page stays consistent with other modules.
  */
+type LlmLogsResponse = {
+  logs?: LlmLogEntry[];
+  error?: string;
+};
+
 export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
-  const [logs, setLogs] = useState<LlmLogEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   // Reload whenever the leaf becomes active so later LLM flows show up
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
+  const { data, loading, error } = useApiResource<LlmLogsResponse>(
+    "/api/llm-logs",
+    [active],
+    { enabled: active },
+  );
 
-    async function load() {
-      try {
-        const response = await fetch("/api/llm-logs");
-        const payload = (await response.json()) as {
-          logs?: LlmLogEntry[];
-          error?: string;
-        };
-        if (!response.ok) {
-          throw new Error(payload.error ?? "Failed to load LLM history");
-        }
-        if (!cancelled) {
-          setLogs(payload.logs ?? []);
-          setError(null);
-        }
-      } catch (loadError) {
-        if (!cancelled) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Failed to load LLM history",
-          );
-          setLogs(null);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [active]);
+  const logs = data?.logs ?? null;
 
   if (error) {
     return <AsyncStatus error={error} />;
   }
 
-  if (logs == null) {
+  if (loading || logs == null) {
     return <AsyncStatus loading loadingText="Loading LLM history…" />;
   }
 

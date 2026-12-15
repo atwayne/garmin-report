@@ -1,9 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
+import { useApiResource } from "@/lib/clientApi";
 import type { HealthModuleId } from "@/lib/homeModule";
 import type {
   DailyBodyBattery,
@@ -121,15 +122,6 @@ export function HealthModule({
 
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
-  const [hrv, setHrv] = useState<DailyHrv[]>([]);
-  const [sleep, setSleep] = useState<DailySleep[]>([]);
-  const [bodyBattery, setBodyBattery] = useState<DailyBodyBattery[]>([]);
-  const [restingHr, setRestingHr] = useState<DailyRestingHr[]>([]);
-  const [vo2Max, setVo2Max] = useState<DailyVo2Max[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  /** Range key last applied to local state (skip refetch when still valid) */
-  const loadedRangeRef = useRef<string | null>(null);
 
   // Sync private Health keys only while visible; the page owns `module`
   useEffect(() => {
@@ -137,57 +129,23 @@ export function HealthModule({
     mergeHomeSearchParams(router, { from, to });
   }, [active, from, to, router]);
 
-  /** Stable key for the current Health date range */
-  const healthRangeKey = useMemo(() => `${from}|${to}`, [from, to]);
+  const healthUrl = useMemo(() => {
+    const params = new URLSearchParams({ from, to });
+    return `/api/health?${params.toString()}`;
+  }, [from, to]);
 
-  const loadHealth = useCallback(
-    async (rangeFrom: string, rangeTo: string, rangeKey: string) => {
-      // Caller only invokes when the range is new; show loading for that fetch
-      setLoading(true);
-      setError(null);
-
-      try {
-        const params = new URLSearchParams({ from: rangeFrom, to: rangeTo });
-        const response = await fetch(`/api/health?${params.toString()}`);
-        const data = (await response.json()) as HealthResponse;
-
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load health metrics");
-        }
-
-        setHrv(data.hrv);
-        setSleep(data.sleep);
-        setBodyBattery(data.bodyBattery);
-        setRestingHr(data.restingHr ?? []);
-        setVo2Max(data.vo2Max ?? []);
-        loadedRangeRef.current = rangeKey;
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to load health metrics";
-        setError(message);
-        setHrv([]);
-        setSleep([]);
-        setBodyBattery([]);
-        setRestingHr([]);
-        setVo2Max([]);
-        loadedRangeRef.current = null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
+  // Debounced fetch with abort so rapid range edits do not apply stale rows
+  const { data, loading, error } = useApiResource<HealthResponse>(
+    healthUrl,
+    [from, to],
+    { enabled: active, cache: true, debounceMs: 250 },
   );
 
-  // Fetch only while visible; debounce range edits; keep UI when data is valid
-  useEffect(() => {
-    if (!active) return;
-    if (loadedRangeRef.current === healthRangeKey) return;
-
-    const timer = window.setTimeout(() => {
-      void loadHealth(from, to, healthRangeKey);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [active, from, to, healthRangeKey, loadHealth]);
+  const hrv = data?.hrv ?? [];
+  const sleep = data?.sleep ?? [];
+  const bodyBattery = data?.bodyBattery ?? [];
+  const restingHr = data?.restingHr ?? [];
+  const vo2Max = data?.vo2Max ?? [];
 
   return (
     <div className="health-module">

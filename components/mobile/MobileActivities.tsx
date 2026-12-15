@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
+import { useApiResource } from "@/lib/clientApi";
 import {
   formatDate,
   formatDistanceKm,
@@ -30,60 +31,24 @@ export function MobileActivities() {
   const [preset, setPreset] = useState<MobileRangePresetId>(
     MOBILE_RANGE_PRESET.month,
   );
-  const [activities, setActivities] = useState<ActivitySummary[]>([]);
-  const [totals, setTotals] = useState<ActivityTotals | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const loadActivities = useCallback(async (rangePreset: MobileRangePresetId) => {
-    const range = getQuickRange(rangePreset);
+  // URL encodes the selected quick range so the shared hook can abort on change
+  const activitiesUrl = useMemo(() => {
+    const range = getQuickRange(preset);
+    const params = new URLSearchParams({
+      from: range.from,
+      to: range.to,
+    });
+    return `/api/activities?${params.toString()}`;
+  }, [preset]);
 
-    try {
-      const params = new URLSearchParams({
-        from: range.from,
-        to: range.to,
-      });
-      const response = await fetch(`/api/activities?${params.toString()}`);
-      const data = (await response.json()) as ActivitiesResponse;
+  const { data, loading, error } = useApiResource<ActivitiesResponse>(
+    activitiesUrl,
+    [preset],
+  );
 
-      if (!response.ok) {
-        throw new Error(data.error ?? "Failed to load activities");
-      }
-
-      setActivities(data.activities);
-      setTotals(data.totals);
-      setError(null);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to load activities";
-      setError(message);
-      setActivities([]);
-      setTotals(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function run() {
-      await loadActivities(preset);
-      if (cancelled) return;
-    }
-
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [preset, loadActivities]);
-
-  /** Switch range and show loading until the next fetch settles */
-  function handlePresetChange(next: MobileRangePresetId) {
-    setPreset(next);
-    setLoading(true);
-    setError(null);
-  }
+  const activities = data?.activities ?? [];
+  const totals = data?.totals ?? null;
 
   return (
     <div className="mobile-activities">
@@ -100,7 +65,7 @@ export function MobileActivities() {
                   : "mobile-range__chip"
               }
               aria-pressed={selected}
-              onClick={() => handlePresetChange(option.id)}
+              onClick={() => setPreset(option.id)}
             >
               {option.label}
             </button>
