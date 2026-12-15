@@ -100,7 +100,11 @@ function HomePageContent() {
           aria-labelledby={`home-module-tab-${panel.id}`}
           hidden={activeModule !== panel.id}
         >
-          {panel.render({ activeModule, workoutSeeds, healthSeeds })}
+          {panel.render({
+            active: activeModule === panel.id,
+            workoutSeeds,
+            healthSeeds,
+          })}
         </div>
       ))}
     </main>

@@ -8,8 +8,6 @@ import {
   type FuelGel,
   type FuelGelInput,
 } from "@/lib/fuelingTypes";
-import type { HomeModuleId } from "@/lib/homeModule";
-
 /** Shared 16×16 stroke icon props for fueling action buttons */
 const ICON_PROPS = {
   width: 16,
@@ -70,8 +68,8 @@ function DeleteGelIcon() {
 }
 
 type FuelingModuleProps = {
-  /** Active home module — reserved for visibility gating */
-  homeModule: HomeModuleId;
+  /** Whether Fueling is the selected home tab (reserved for visibility gating) */
+  active: boolean;
 };
 
 /** GET /api/fueling/gels payload */

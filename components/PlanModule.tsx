@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RaceEvent } from "@/lib/eventTypes";
 import { toLocalDateString } from "@/lib/format";
-import type { HomeModuleId } from "@/lib/homeModule";
 import {
   buildIcalendar,
   downloadIcs,
@@ -34,8 +33,8 @@ import {
 } from "@/components/PlanSettingsDialog";
 
 type PlanModuleProps = {
-  /** Active home module — reserved for visibility gating */
-  homeModule: HomeModuleId;
+  /** Whether Plan is the selected home tab (reserved for visibility gating) */
+  active: boolean;
 };
 
 /**

@@ -32,7 +32,8 @@ export type HealthPanelSeeds = {
 
 /** Shared context for every home panel renderer */
 export type HomeModulePanelContext = {
-  activeModule: HomeModuleId;
+  /** Whether this panel is the selected home module */
+  active: boolean;
   workoutSeeds: WorkoutPanelSeeds;
   healthSeeds: HealthPanelSeeds;
 };
@@ -48,32 +49,28 @@ const PANEL_RENDERERS: Record<
   HomeModuleId,
   HomeModulePanelEntry["render"]
 > = {
-  workouts: ({ activeModule, workoutSeeds }) => (
+  workouts: ({ active, workoutSeeds }) => (
     <WorkoutsModule
-      homeModule={activeModule}
+      active={active}
       initialFrom={workoutSeeds.from}
       initialTo={workoutSeeds.to}
       initialView={workoutSeeds.view}
       initialFilters={workoutSeeds.filters}
     />
   ),
-  goals: ({ activeModule }) => <GoalsModule homeModule={activeModule} />,
-  log: ({ activeModule }) => (
-    <TrainingLogModule homeModule={activeModule} />
-  ),
-  health: ({ activeModule, healthSeeds }) => (
+  goals: ({ active }) => <GoalsModule active={active} />,
+  log: ({ active }) => <TrainingLogModule active={active} />,
+  health: ({ active, healthSeeds }) => (
     <HealthModule
-      homeModule={activeModule}
+      active={active}
       initialFrom={healthSeeds.from}
       initialTo={healthSeeds.to}
     />
   ),
-  events: ({ activeModule }) => <EventsModule homeModule={activeModule} />,
-  fueling: ({ activeModule }) => (
-    <FuelingModule homeModule={activeModule} />
-  ),
-  plan: ({ activeModule }) => <PlanModule homeModule={activeModule} />,
-  coach: ({ activeModule }) => <CoachModule homeModule={activeModule} />,
+  events: ({ active }) => <EventsModule active={active} />,
+  fueling: ({ active }) => <FuelingModule active={active} />,
+  plan: ({ active }) => <PlanModule active={active} />,
+  coach: ({ active }) => <CoachModule active={active} />,
 };
 
 /** Ordered panel registry aligned with the tab list */

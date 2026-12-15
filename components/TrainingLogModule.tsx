@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { distanceGoalPercent } from "@/lib/distanceGoalTypes";
 import { formatDistanceKm } from "@/lib/format";
-import type { HomeModuleId } from "@/lib/homeModule";
 import {
   TRAINING_LOG_LEGEND,
   buildTrainingLogWeeks,
@@ -27,8 +26,8 @@ type TrainingLogResponse = {
 };
 
 type TrainingLogModuleProps = {
-  /** Active home module — reserved for visibility gating */
-  homeModule: HomeModuleId;
+  /** Whether Log is the selected home tab (reserved for visibility gating) */
+  active: boolean;
 };
 
 /** Weekday headers above the seven day columns */

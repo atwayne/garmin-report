@@ -3,11 +3,10 @@
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
-import type { HomeModuleId } from "@/lib/homeModule";
 
 type CoachModuleProps = {
-  /** Active home module — used to gate memory reloads */
-  homeModule: HomeModuleId;
+  /** Whether Coach is the selected home tab (gates memory reloads) */
+  active: boolean;
 };
 
 /** Memory row returned by the Coach APIs */
@@ -75,10 +74,8 @@ function formatMemoryDate(value: string): string {
  * Desktop Coach module: Tell Coach composer plus LLM-generated memory list.
  * Memories can be reviewed and deleted, but not created or edited by hand.
  */
-export function CoachModule({ homeModule }: CoachModuleProps) {
+export function CoachModule({ active }: CoachModuleProps) {
   // Page owns `module` in the URL; Coach has no private query keys
-  const active = homeModule === "coach";
-
   const [memories, setMemories] = useState<CoachMemoryView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

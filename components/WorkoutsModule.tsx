@@ -14,7 +14,6 @@ import { TotalsSummary } from "@/components/TotalsSummary";
 import { ViewModeToggle } from "@/components/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
-import { type HomeModuleId } from "@/lib/homeModule";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
 import {
@@ -32,8 +31,8 @@ type ActivitiesResponse = {
 };
 
 type WorkoutsModuleProps = {
-  /** Active home module — kept in the URL so tab switches survive refresh */
-  homeModule: HomeModuleId;
+  /** Whether Workouts is the selected home tab (gates private URL sync) */
+  active: boolean;
   /** Seed values from the address bar on first mount */
   initialFrom: string;
   initialTo: string;
@@ -93,7 +92,7 @@ export function getDefaultWorkoutRange() {
  * Stays mounted while other home modules are shown so filters/data persist.
  */
 export function WorkoutsModule({
-  homeModule,
+  active,
   initialFrom,
   initialTo,
   initialView,
@@ -111,9 +110,9 @@ export function WorkoutsModule({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync private Workouts keys only; the page owns `module`
+  // Sync private Workouts keys only while visible; the page owns `module`
   useEffect(() => {
-    if (homeModule !== "workouts") return;
+    if (!active) return;
     mergeHomeSearchParams(router, {
       from,
       to,
@@ -130,7 +129,7 @@ export function WorkoutsModule({
           : null,
       tag: dedupeTagNames(advancedFilters.tags),
     });
-  }, [homeModule, from, to, viewMode, advancedFilters, router]);
+  }, [active, from, to, viewMode, advancedFilters, router]);
 
   const loadActivities = useCallback(
     async (

@@ -10,7 +10,6 @@ import {
   type RaceEvent,
   type RaceEventInput,
 } from "@/lib/eventTypes";
-import type { HomeModuleId } from "@/lib/homeModule";
 import {
   buildIcalendar,
   downloadIcs,
@@ -101,8 +100,8 @@ function DeleteEventIcon() {
 }
 
 type EventsModuleProps = {
-  /** Active home module — reserved for visibility gating */
-  homeModule: HomeModuleId;
+  /** Whether Events is the selected home tab (reserved for visibility gating) */
+  active: boolean;
 };
 
 /** GET /api/events payload */

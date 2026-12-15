@@ -18,7 +18,6 @@ import type {
   DailySleep,
   DailyVo2Max,
 } from "@/lib/health";
-import { type HomeModuleId } from "@/lib/homeModule";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 
 type HealthResponse = {
@@ -33,8 +32,8 @@ type HealthResponse = {
 };
 
 type HealthModuleProps = {
-  /** Active home module — used to gate URL sync */
-  homeModule: HomeModuleId;
+  /** Whether Health is the selected home tab (gates private URL sync) */
+  active: boolean;
   /** Seed values from the address bar on first mount */
   initialFrom: string;
   initialTo: string;
@@ -50,7 +49,7 @@ export function getDefaultHealthRange() {
  * Stays mounted while other home modules are shown so the range persists.
  */
 export function HealthModule({
-  homeModule,
+  active,
   initialFrom,
   initialTo,
 }: HealthModuleProps) {
@@ -66,11 +65,11 @@ export function HealthModule({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync private Health keys only; the page owns `module`
+  // Sync private Health keys only while visible; the page owns `module`
   useEffect(() => {
-    if (homeModule !== "health") return;
+    if (!active) return;
     mergeHomeSearchParams(router, { from, to });
-  }, [homeModule, from, to, router]);
+  }, [active, from, to, router]);
 
   const loadHealth = useCallback(async (rangeFrom: string, rangeTo: string) => {
     setLoading(true);
