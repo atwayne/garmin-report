@@ -2,19 +2,19 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getDefaultHealthRange } from "@/components/HealthModule";
-import { HomeModuleTabs } from "@/components/HomeModuleTabs";
+import { getDefaultHealthRange } from "@/components/health/HealthModule";
+import { HomeModuleTabs } from "@/components/home/HomeModuleTabs";
 import {
   getDefaultWorkoutRange,
   readAdvancedFilters,
   readInitialView,
-} from "@/components/WorkoutsModule";
+} from "@/components/workouts/WorkoutsModule";
 import {
   DEFAULT_HOME_MODULE,
   isHomeModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
-import { HOME_MODULE_PANELS } from "@/lib/homeModulePanels";
+import { HOME_MODULE_PANELS } from "@/components/home/homeModulePanels";
 import { setHomeModuleInUrl } from "@/lib/homeUrl";
 
 /** Home page wrapper so useSearchParams is under Suspense */

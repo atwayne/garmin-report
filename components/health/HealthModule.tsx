@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DateRangeControls } from "@/components/DateRangeControls";
+import { DateRangeControls } from "@/components/workouts/DateRangeControls";
 import {
   HealthBodyBatteryChart,
   HealthHrvChart,
   HealthRestingHrChart,
   HealthSleepChart,
   HealthVo2MaxChart,
-} from "@/components/HealthCharts";
+} from "@/components/health/HealthCharts";
 import { getQuickRange } from "@/lib/format";
 import type {
   DailyBodyBattery,

@@ -13,7 +13,7 @@ import {
 } from "recharts";
 import type { DailyBodyBattery } from "@/lib/health";
 import { formatBodyBattery, formatShortDate } from "@/lib/format";
-import { ChartStatus, useChartTheme } from "@/components/healthChartShared";
+import { ChartStatus, useChartTheme } from "@/components/health/healthChartShared";
 
 type BodyBatteryChartProps = {
   rows: DailyBodyBattery[];

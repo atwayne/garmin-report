@@ -6,7 +6,7 @@ import { useState } from "react";
 import { MobileActivities } from "@/components/mobile/MobileActivities";
 import { MobileActivityDetail } from "@/components/mobile/MobileActivityDetail";
 import { MobilePlan } from "@/components/mobile/MobilePlan";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { ThemeSwitcher } from "@/components/shell/ThemeSwitcher";
 import {
   MOBILE_HOME_TAB,
   MOBILE_HOME_TAB_OPTIONS,

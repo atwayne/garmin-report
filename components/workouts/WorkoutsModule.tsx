@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import {
   AdvancedFilterDrawer,
   type AdvancedFilters,
-} from "@/components/AdvancedFilterDrawer";
-import { ActivityList } from "@/components/ActivityList";
-import { DateRangeControls } from "@/components/DateRangeControls";
-import { MileageChart } from "@/components/MileageChart";
-import { ShareReport } from "@/components/ShareReport";
-import { TotalsSummary } from "@/components/TotalsSummary";
-import { ViewModeToggle } from "@/components/ViewModeToggle";
+} from "@/components/workouts/AdvancedFilterDrawer";
+import { ActivityList } from "@/components/workouts/ActivityList";
+import { DateRangeControls } from "@/components/workouts/DateRangeControls";
+import { MileageChart } from "@/components/workouts/MileageChart";
+import { ShareReport } from "@/components/workouts/ShareReport";
+import { TotalsSummary } from "@/components/workouts/TotalsSummary";
+import { ViewModeToggle } from "@/components/shell/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";

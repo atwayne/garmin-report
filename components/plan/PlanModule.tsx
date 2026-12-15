@@ -24,13 +24,13 @@ import {
   type PlanRefreshContextOptions,
   type StructuredTrainingPlan,
 } from "@/lib/planTypes";
-import { PlanChat } from "@/components/PlanChat";
-import { PlanGoalSection } from "@/components/PlanGoalSection";
-import { PlanOverviewCard, PlanResults } from "@/components/PlanResults";
+import { PlanChat } from "@/components/plan/PlanChat";
+import { PlanGoalSection } from "@/components/plan/PlanGoalSection";
+import { PlanOverviewCard, PlanResults } from "@/components/plan/PlanResults";
 import {
   PlanSettingsDialog,
   buildPlanPreferencesDraft,
-} from "@/components/PlanSettingsDialog";
+} from "@/components/plan/PlanSettingsDialog";
 
 type PlanModuleProps = {
   /** Whether Plan is the selected home tab (reserved for visibility gating) */

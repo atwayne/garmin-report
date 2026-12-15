@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { CoachAnalyse } from "@/components/CoachAnalyse";
-import { WorkoutFueling } from "@/components/WorkoutFueling";
-import { WorkoutNote } from "@/components/WorkoutNote";
-import { WorkoutPlanLink } from "@/components/WorkoutPlanLink";
-import { WorkoutTags } from "@/components/WorkoutTags";
+import { CoachAnalyse } from "@/components/coach/CoachAnalyse";
+import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
+import { WorkoutNote } from "@/components/workouts/WorkoutNote";
+import { WorkoutPlanLink } from "@/components/workouts/WorkoutPlanLink";
+import { WorkoutTags } from "@/components/workouts/WorkoutTags";
 import type {
   ActivityDetail,
   ActivityLap,

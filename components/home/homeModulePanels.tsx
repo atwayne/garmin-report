@@ -1,15 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { AdvancedFilters } from "@/components/AdvancedFilterDrawer";
-import { CoachModule } from "@/components/CoachModule";
-import { EventsModule } from "@/components/EventsModule";
-import { FuelingModule } from "@/components/FuelingModule";
-import { GoalsModule } from "@/components/GoalsModule";
-import { HealthModule } from "@/components/HealthModule";
-import { PlanModule } from "@/components/PlanModule";
-import { TrainingLogModule } from "@/components/TrainingLogModule";
-import { WorkoutsModule } from "@/components/WorkoutsModule";
+import type { AdvancedFilters } from "@/components/workouts/AdvancedFilterDrawer";
+import { CoachModule } from "@/components/coach/CoachModule";
+import { EventsModule } from "@/components/events/EventsModule";
+import { FuelingModule } from "@/components/fueling/FuelingModule";
+import { GoalsModule } from "@/components/goals/GoalsModule";
+import { HealthModule } from "@/components/health/HealthModule";
+import { PlanModule } from "@/components/plan/PlanModule";
+import { TrainingLogModule } from "@/components/training-log/TrainingLogModule";
+import { WorkoutsModule } from "@/components/workouts/WorkoutsModule";
 import {
   HOME_MODULE_OPTIONS,
   type HomeModuleId,

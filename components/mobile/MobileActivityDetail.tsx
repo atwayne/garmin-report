@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { WorkoutFueling } from "@/components/WorkoutFueling";
+import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
 import { MobileCoachAnalyse } from "@/components/mobile/MobileCoachAnalyse";
 import type { ActivityDetail, ActivityLap } from "@/lib/activities";
 import {

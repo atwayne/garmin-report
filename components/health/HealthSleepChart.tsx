@@ -2,26 +2,25 @@
 
 import { useMemo } from "react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import type { DailyRestingHr } from "@/lib/health";
-import { formatHr, formatShortDate } from "@/lib/format";
-import { ChartStatus, useChartTheme } from "@/components/healthChartShared";
+import type { DailySleep } from "@/lib/health";
+import { formatShortDate, formatSleepHours } from "@/lib/format";
+import { ChartStatus, useChartTheme } from "@/components/health/healthChartShared";
 
-type RestingHrChartProps = {
-  rows: DailyRestingHr[];
+type SleepChartProps = {
+  rows: DailySleep[];
   loading?: boolean;
 };
 
-/** Daily resting heart rate with 7-day average reference */
-export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
+/** Total sleep duration trend in hours */
+export function HealthSleepChart({ rows, loading }: SleepChartProps) {
   const theme = useChartTheme();
 
   const data = useMemo(
@@ -29,41 +28,44 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
       rows.map((row) => ({
         date: row.calendarDate,
         label: formatShortDate(row.calendarDate),
-        restingHr: row.restingHr,
-        weeklyAvg: row.lastSevenDaysAvgRestingHr,
+        hours:
+          row.totalSleepS != null && row.totalSleepS >= 0
+            ? Number((row.totalSleepS / 3600).toFixed(2))
+            : null,
+        sleepScore: row.sleepScore,
+        totalSleepS: row.totalSleepS,
       })),
     [rows],
   );
 
   const latest = useMemo(() => {
     for (let i = data.length - 1; i >= 0; i -= 1) {
-      if (data[i].restingHr != null) return data[i];
+      if (data[i].hours != null) return data[i];
     }
     return null;
   }, [data]);
 
-  // Empty when every day lacks a resting HR value (missing days stay null-safe)
-  const empty = !loading && data.every((d) => d.restingHr == null);
+  const empty = !loading && data.every((d) => d.hours == null);
 
   return (
-    <section className="health-chart" aria-labelledby="health-resting-hr-title">
+    <section className="health-chart" aria-labelledby="health-sleep-title">
       <header className="health-chart__header">
         <div>
-          <h3 id="health-resting-hr-title" className="health-chart__title">
-            Resting heart rate
+          <h3 id="health-sleep-title" className="health-chart__title">
+            Sleep duration
           </h3>
           <p className="health-chart__subtitle muted">
-            Daily resting HR with 7-day average
+            Total sleep time per night
           </p>
         </div>
         <p className="health-chart__latest">
           <span className="health-chart__latest-label">Latest</span>
           <span className="health-chart__latest-value">
-            {formatHr(latest?.restingHr)}
+            {formatSleepHours(latest?.totalSleepS)}
           </span>
-          {latest?.weeklyAvg != null ? (
+          {latest?.sleepScore != null ? (
             <span className="health-chart__latest-meta muted">
-              7-day avg {formatHr(latest.weeklyAvg)}
+              score {latest.sleepScore}
             </span>
           ) : null}
         </p>
@@ -74,10 +76,24 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
       {!loading && !empty ? (
         <div className="health-chart__plot">
           <ResponsiveContainer width="100%" height={240}>
-            <LineChart
+            <AreaChart
               data={data}
               margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             >
+              <defs>
+                <linearGradient id="sleepFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="0%"
+                    stopColor={theme.accent}
+                    stopOpacity={0.35}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={theme.accent}
+                    stopOpacity={0.02}
+                  />
+                </linearGradient>
+              </defs>
               <CartesianGrid
                 stroke={theme.border}
                 strokeDasharray="3 3"
@@ -94,8 +110,9 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
                 tick={{ fill: theme.textMuted, fontSize: 11 }}
                 tickLine={false}
                 axisLine={false}
-                width={44}
-                unit=" bpm"
+                width={36}
+                unit=" h"
+                domain={[0, "auto"]}
               />
               <Tooltip
                 contentStyle={{
@@ -110,39 +127,23 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
                     | undefined;
                   return point?.date ?? "";
                 }}
-                formatter={(value, name) => {
-                  const label =
-                    name === "restingHr" ? "Resting HR" : "7-day avg";
-                  return [formatHr(Number(value)), label];
-                }}
+                formatter={(value) => [
+                  formatSleepHours(Number(value) * 3600),
+                  "Sleep",
+                ]}
               />
-              <Legend
-                wrapperStyle={{ fontSize: 12, color: theme.textMuted }}
-                formatter={(value) =>
-                  value === "restingHr" ? "Resting HR" : "7-day avg"
-                }
-              />
-              <Line
+              <Area
                 type="monotone"
-                dataKey="weeklyAvg"
-                name="weeklyAvg"
-                stroke={theme.textMuted}
-                strokeWidth={1.5}
-                strokeDasharray="5 4"
-                dot={false}
-                connectNulls
-              />
-              <Line
-                type="monotone"
-                dataKey="restingHr"
-                name="restingHr"
+                dataKey="hours"
+                name="Sleep"
                 stroke={theme.accent}
                 strokeWidth={2}
-                dot={{ r: 2.5, fill: theme.accent }}
-                activeDot={{ r: 4 }}
+                fill="url(#sleepFill)"
                 connectNulls
+                dot={{ r: 2, fill: theme.accent }}
+                activeDot={{ r: 4 }}
               />
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
       ) : null}

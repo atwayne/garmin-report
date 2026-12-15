@@ -1,6 +1,6 @@
 "use client";
 
-import { DistanceGoalSection } from "@/components/DistanceGoals";
+import { DistanceGoalSection } from "@/components/goals/DistanceGoals";
 import { DISTANCE_GOAL_KINDS } from "@/lib/distanceGoalTypes";
 
 type GoalsModuleProps = {

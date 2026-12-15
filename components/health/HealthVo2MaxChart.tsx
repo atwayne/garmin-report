@@ -10,17 +10,17 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { DailySleep } from "@/lib/health";
-import { formatShortDate, formatSleepHours } from "@/lib/format";
-import { ChartStatus, useChartTheme } from "@/components/healthChartShared";
+import type { DailyVo2Max } from "@/lib/health";
+import { formatShortDate, formatVo2Max } from "@/lib/format";
+import { ChartStatus, useChartTheme } from "@/components/health/healthChartShared";
 
-type SleepChartProps = {
-  rows: DailySleep[];
+type Vo2MaxChartProps = {
+  rows: DailyVo2Max[];
   loading?: boolean;
 };
 
-/** Total sleep duration trend in hours */
-export function HealthSleepChart({ rows, loading }: SleepChartProps) {
+/** Running VO₂ max trend from daily_vo2_max */
+export function HealthVo2MaxChart({ rows, loading }: Vo2MaxChartProps) {
   const theme = useChartTheme();
 
   const data = useMemo(
@@ -28,44 +28,41 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
       rows.map((row) => ({
         date: row.calendarDate,
         label: formatShortDate(row.calendarDate),
-        hours:
-          row.totalSleepS != null && row.totalSleepS >= 0
-            ? Number((row.totalSleepS / 3600).toFixed(2))
-            : null,
-        sleepScore: row.sleepScore,
-        totalSleepS: row.totalSleepS,
+        vo2Max: row.vo2Max,
+        fitnessAge: row.fitnessAge,
       })),
     [rows],
   );
 
   const latest = useMemo(() => {
     for (let i = data.length - 1; i >= 0; i -= 1) {
-      if (data[i].hours != null) return data[i];
+      if (data[i].vo2Max != null) return data[i];
     }
     return null;
   }, [data]);
 
-  const empty = !loading && data.every((d) => d.hours == null);
+  // Empty when every day lacks a VO₂ max reading
+  const empty = !loading && data.every((d) => d.vo2Max == null);
 
   return (
-    <section className="health-chart" aria-labelledby="health-sleep-title">
+    <section className="health-chart" aria-labelledby="health-vo2-max-title">
       <header className="health-chart__header">
         <div>
-          <h3 id="health-sleep-title" className="health-chart__title">
-            Sleep duration
+          <h3 id="health-vo2-max-title" className="health-chart__title">
+            VO₂ max
           </h3>
           <p className="health-chart__subtitle muted">
-            Total sleep time per night
+            Running VO₂ max over time
           </p>
         </div>
         <p className="health-chart__latest">
           <span className="health-chart__latest-label">Latest</span>
           <span className="health-chart__latest-value">
-            {formatSleepHours(latest?.totalSleepS)}
+            {formatVo2Max(latest?.vo2Max)}
           </span>
-          {latest?.sleepScore != null ? (
+          {latest?.fitnessAge != null ? (
             <span className="health-chart__latest-meta muted">
-              score {latest.sleepScore}
+              fitness age {Math.round(latest.fitnessAge)}
             </span>
           ) : null}
         </p>
@@ -81,7 +78,7 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
               margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             >
               <defs>
-                <linearGradient id="sleepFill" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="vo2Fill" x1="0" y1="0" x2="0" y2="1">
                   <stop
                     offset="0%"
                     stopColor={theme.accent}
@@ -111,8 +108,7 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
                 tickLine={false}
                 axisLine={false}
                 width={36}
-                unit=" h"
-                domain={[0, "auto"]}
+                domain={["dataMin - 1", "dataMax + 1"]}
               />
               <Tooltip
                 contentStyle={{
@@ -127,18 +123,15 @@ export function HealthSleepChart({ rows, loading }: SleepChartProps) {
                     | undefined;
                   return point?.date ?? "";
                 }}
-                formatter={(value) => [
-                  formatSleepHours(Number(value) * 3600),
-                  "Sleep",
-                ]}
+                formatter={(value) => [formatVo2Max(Number(value)), "VO₂ max"]}
               />
               <Area
                 type="monotone"
-                dataKey="hours"
-                name="Sleep"
+                dataKey="vo2Max"
+                name="VO₂ max"
                 stroke={theme.accent}
                 strokeWidth={2}
-                fill="url(#sleepFill)"
+                fill="url(#vo2Fill)"
                 connectNulls
                 dot={{ r: 2, fill: theme.accent }}
                 activeDot={{ r: 4 }}

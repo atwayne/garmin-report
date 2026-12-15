@@ -14,7 +14,7 @@ import {
 } from "recharts";
 import type { DailyHrv } from "@/lib/health";
 import { formatHrvMs, formatShortDate } from "@/lib/format";
-import { ChartStatus, useChartTheme } from "@/components/healthChartShared";
+import { ChartStatus, useChartTheme } from "@/components/health/healthChartShared";
 
 type HrvChartProps = {
   rows: DailyHrv[];

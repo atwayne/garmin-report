@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LlmHistoryView } from "@/components/LlmHistoryView";
+import { LlmHistoryView } from "@/components/shell/LlmHistoryView";
 
 /**
  * Readonly audit of every LLM request/response persisted in training_plan.db.

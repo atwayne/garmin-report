@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import { AppFrame } from "@/components/AppFrame";
-import { ThemeProvider } from "@/components/ThemeProvider";
+import { AppFrame } from "@/components/shell/AppFrame";
+import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import "./globals.css";
 import "./mobile.css";
 
