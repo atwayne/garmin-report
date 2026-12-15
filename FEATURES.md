@@ -4,6 +4,18 @@ Garmin Running Report helps a runner review past training, track race goals, pla
 
 ---
 
+## Today
+
+**Start the morning with only what matters for this day.**
+
+- See today’s planned workout (or rest) beside runs already completed today.
+- Browse the full activity list for the aligned calendar week one year earlier (dates shown).
+- Browse runs from the same calendar date last year, with an honest empty state when none exist.
+
+**Typical scenario:** Open Today before leaving home, confirm the planned session next to anything already logged, then scan last year’s same week of runs.
+
+---
+
 ## Workouts
 
 **See how training is going for any period.**
@@ -134,4 +146,4 @@ Garmin Running Report helps a runner review past training, track race goals, pla
 ## Everyday experience
 
 - Switch between Light and Dark themes; the choice is remembered.
-- Desktop home is organized into modules: Workouts, Goals, Log, Health, Events, Fueling, Plan, and Coach—so each job has its own place without leaving the app.
+- Desktop home is organized into modules: Today, Workouts, Goals, Log, Health, Events, Fueling, Plan, and Coach—so each job has its own place without leaving the app.

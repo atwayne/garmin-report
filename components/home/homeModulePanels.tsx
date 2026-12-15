@@ -8,6 +8,7 @@ import { FuelingModule } from "@/components/fueling/FuelingModule";
 import { GoalsModule } from "@/components/goals/GoalsModule";
 import { HealthModule } from "@/components/health/HealthModule";
 import { PlanModule } from "@/components/plan/PlanModule";
+import { TodayModule } from "@/components/today/TodayModule";
 import { TrainingLogModule } from "@/components/training-log/TrainingLogModule";
 import { WorkoutsModule } from "@/components/workouts/WorkoutsModule";
 import {
@@ -49,6 +50,7 @@ const PANEL_RENDERERS: Record<
   HomeModuleId,
   HomeModulePanelEntry["render"]
 > = {
+  today: ({ active }) => <TodayModule active={active} />,
   workouts: ({ active, workoutSeeds }) => (
     <WorkoutsModule
       active={active}
