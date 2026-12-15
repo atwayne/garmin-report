@@ -1,62 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { useChartTheme, type ChartTheme } from "@/components/shell/ThemeProvider";
 
-/** Theme colors read from CSS variables for Recharts (needs concrete strings) */
-export type ChartTheme = {
-  accent: string;
-  accentSoft: string;
-  text: string;
-  textMuted: string;
-  border: string;
-  danger: string;
-};
-
-/** Fallback palette when CSS vars are unavailable (SSR / first paint) */
-const FALLBACK_THEME: ChartTheme = {
-  accent: "#0f6a56",
-  accentSoft: "#d7efe7",
-  text: "#1c2430",
-  textMuted: "#5b6573",
-  border: "#d2c9b8",
-  danger: "#9b2c2c",
-};
-
-/** Read live theme tokens from the document root */
-function readChartTheme(): ChartTheme {
-  if (typeof window === "undefined") return FALLBACK_THEME;
-  const styles = getComputedStyle(document.documentElement);
-  const pick = (name: string, fallback: string) =>
-    styles.getPropertyValue(name).trim() || fallback;
-  return {
-    accent: pick("--accent", FALLBACK_THEME.accent),
-    accentSoft: pick("--accent-soft", FALLBACK_THEME.accentSoft),
-    text: pick("--text", FALLBACK_THEME.text),
-    textMuted: pick("--text-muted", FALLBACK_THEME.textMuted),
-    border: pick("--border", FALLBACK_THEME.border),
-    danger: pick("--danger", FALLBACK_THEME.danger),
-  };
-}
-
-/** Subscribe to theme attribute changes so charts recolor with the switcher */
-export function useChartTheme(): ChartTheme {
-  const [theme, setTheme] = useState<ChartTheme>(FALLBACK_THEME);
-
-  useEffect(() => {
-    const update = () => setTheme(readChartTheme());
-    update();
-
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  return theme;
-}
+/** Re-export so chart files keep a single import path */
+export type { ChartTheme };
+export { useChartTheme };
 
 /** Shared empty / loading copy for a chart panel */
 export function ChartStatus({
@@ -74,5 +24,99 @@ export function ChartStatus({
       emptyText="No data in this range."
       className="health-chart__status"
     />
+  );
+}
+
+/** Common X/Y axis styling derived from the active chart theme */
+export function chartAxisProps(theme: ChartTheme) {
+  return {
+    x: {
+      tick: { fill: theme.textMuted, fontSize: 11 },
+      tickLine: false as const,
+      axisLine: { stroke: theme.border },
+      minTickGap: 28,
+    },
+    y: {
+      tick: { fill: theme.textMuted, fontSize: 11 },
+      tickLine: false as const,
+      axisLine: false as const,
+    },
+    grid: {
+      stroke: theme.border,
+      strokeDasharray: "3 3",
+      vertical: false as const,
+    },
+  };
+}
+
+/** Tooltip chrome matching elevated surfaces in the active theme */
+export function tooltipStyle(theme: ChartTheme): CSSProperties {
+  return {
+    background: "var(--bg-elevated)",
+    border: `1px solid ${theme.border}`,
+    borderRadius: 8,
+    color: theme.text,
+  };
+}
+
+/** Legend wrapper style shared across multi-series health charts */
+export function legendStyle(theme: ChartTheme): CSSProperties {
+  return { fontSize: 12, color: theme.textMuted };
+}
+
+/** Format tooltip labels from a payload that carries a calendar `date` */
+export function chartDateLabel(
+  _label: unknown,
+  payload: readonly { payload?: { date?: string } }[] | undefined,
+): string {
+  return payload?.[0]?.payload?.date ?? "";
+}
+
+type HealthChartFrameProps = {
+  /** Accessible heading id for aria-labelledby */
+  titleId: string;
+  title: string;
+  subtitle: string;
+  /** Formatted latest reading (and optional meta siblings) */
+  latest: ReactNode;
+  loading?: boolean;
+  empty: boolean;
+  /** Series-specific Recharts plot; rendered only when data is ready */
+  children: ReactNode;
+};
+
+/**
+ * Shared shell for health metric charts: header, latest value, status, plot slot.
+ */
+export function HealthChartFrame({
+  titleId,
+  title,
+  subtitle,
+  latest,
+  loading,
+  empty,
+  children,
+}: HealthChartFrameProps) {
+  return (
+    <section className="health-chart" aria-labelledby={titleId}>
+      <header className="health-chart__header">
+        <div>
+          <h3 id={titleId} className="health-chart__title">
+            {title}
+          </h3>
+          <p className="health-chart__subtitle muted">{subtitle}</p>
+        </div>
+        <p className="health-chart__latest">
+          <span className="health-chart__latest-label">Latest</span>
+          {latest}
+        </p>
+      </header>
+
+      <ChartStatus loading={loading} empty={empty} />
+
+      {!loading && !empty ? (
+        <div className="health-chart__plot">{children}</div>
+      ) : null}
+    </section>
   );
 }
