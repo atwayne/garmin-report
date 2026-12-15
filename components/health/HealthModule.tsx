@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import {
@@ -100,6 +100,8 @@ export function HealthModule({
   const [vo2Max, setVo2Max] = useState<DailyVo2Max[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Range key last applied to local state (skip refetch when still valid) */
+  const loadedRangeRef = useRef<string | null>(null);
 
   // Sync private Health keys only while visible; the page owns `module`
   useEffect(() => {
@@ -107,45 +109,57 @@ export function HealthModule({
     mergeHomeSearchParams(router, { from, to });
   }, [active, from, to, router]);
 
-  const loadHealth = useCallback(async (rangeFrom: string, rangeTo: string) => {
-    setLoading(true);
-    setError(null);
+  /** Stable key for the current Health date range */
+  const healthRangeKey = useMemo(() => `${from}|${to}`, [from, to]);
 
-    try {
-      const params = new URLSearchParams({ from: rangeFrom, to: rangeTo });
-      const response = await fetch(`/api/health?${params.toString()}`);
-      const data = (await response.json()) as HealthResponse;
+  const loadHealth = useCallback(
+    async (rangeFrom: string, rangeTo: string, rangeKey: string) => {
+      // Caller only invokes when the range is new; show loading for that fetch
+      setLoading(true);
+      setError(null);
 
-      if (!response.ok) {
-        throw new Error(data.error ?? "Failed to load health metrics");
+      try {
+        const params = new URLSearchParams({ from: rangeFrom, to: rangeTo });
+        const response = await fetch(`/api/health?${params.toString()}`);
+        const data = (await response.json()) as HealthResponse;
+
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to load health metrics");
+        }
+
+        setHrv(data.hrv);
+        setSleep(data.sleep);
+        setBodyBattery(data.bodyBattery);
+        setRestingHr(data.restingHr ?? []);
+        setVo2Max(data.vo2Max ?? []);
+        loadedRangeRef.current = rangeKey;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Failed to load health metrics";
+        setError(message);
+        setHrv([]);
+        setSleep([]);
+        setBodyBattery([]);
+        setRestingHr([]);
+        setVo2Max([]);
+        loadedRangeRef.current = null;
+      } finally {
+        setLoading(false);
       }
+    },
+    [],
+  );
 
-      setHrv(data.hrv);
-      setSleep(data.sleep);
-      setBodyBattery(data.bodyBattery);
-      setRestingHr(data.restingHr ?? []);
-      setVo2Max(data.vo2Max ?? []);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to load health metrics";
-      setError(message);
-      setHrv([]);
-      setSleep([]);
-      setBodyBattery([]);
-      setRestingHr([]);
-      setVo2Max([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Debounce range edits so rapid preset clicks do not spam the API
+  // Fetch only while visible; debounce range edits; keep UI when data is valid
   useEffect(() => {
+    if (!active) return;
+    if (loadedRangeRef.current === healthRangeKey) return;
+
     const timer = window.setTimeout(() => {
-      void loadHealth(from, to);
+      void loadHealth(from, to, healthRangeKey);
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [from, to, loadHealth]);
+  }, [active, from, to, healthRangeKey, loadHealth]);
 
   return (
     <div className="health-module">

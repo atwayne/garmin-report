@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AdvancedFilterDrawer,
@@ -11,17 +11,13 @@ import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import { ShareReport } from "@/components/workouts/ShareReport";
 import { TotalsSummary } from "@/components/workouts/TotalsSummary";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
+import {
+  fetchActivitiesCached,
+  peekActivitiesCache,
+} from "@/lib/activitiesClient";
 import { getQuickRange } from "@/lib/format";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
-
-type ActivitiesResponse = {
-  from: string;
-  to: string;
-  activities: ActivitySummary[];
-  totals: ActivityTotals;
-  error?: string;
-};
 
 type WorkoutsModuleProps = {
   /** Whether Workouts is the selected home leaf (gates private URL sync) */
@@ -93,6 +89,8 @@ export function WorkoutsModule({
   const [totals, setTotals] = useState<ActivityTotals | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Query string last applied to local state (skip refetch when still valid) */
+  const loadedQueryRef = useRef<string | null>(null);
 
   // Sync private Workouts keys only while visible; the page owns `module`
   useEffect(() => {
@@ -115,50 +113,59 @@ export function WorkoutsModule({
     });
   }, [active, from, to, advancedFilters, router]);
 
-  const loadActivities = useCallback(
-    async (
-      rangeFrom: string,
-      rangeTo: string,
-      filters: AdvancedFilters,
-    ) => {
+  /** Stable query string for the current range + advanced filters */
+  const activitiesQuery = useMemo(() => {
+    const params = new URLSearchParams({ from, to });
+    appendAdvancedFilters(params, advancedFilters);
+    return params.toString();
+  }, [from, to, advancedFilters]);
+
+  const loadActivities = useCallback(async (query: string) => {
+    // Reuse shared cache so Charts with the same range does not hit the network
+    const cached = peekActivitiesCache(query);
+    if (!cached) {
       setLoading(true);
-      setError(null);
+    }
+    setError(null);
 
-      try {
-        const params = new URLSearchParams({
-          from: rangeFrom,
-          to: rangeTo,
-        });
-        appendAdvancedFilters(params, filters);
-        const response = await fetch(`/api/activities?${params.toString()}`);
-        const data = (await response.json()) as ActivitiesResponse;
+    try {
+      const data = await fetchActivitiesCached(query);
+      setActivities(data.activities);
+      setTotals(data.totals);
+      loadedQueryRef.current = query;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to load activities";
+      setError(message);
+      setActivities([]);
+      setTotals(null);
+      loadedQueryRef.current = null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load activities");
-        }
-
-        setActivities(data.activities);
-        setTotals(data.totals);
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to load activities";
-        setError(message);
-        setActivities([]);
-        setTotals(null);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
-  );
-
-  // Debounce distance typing so partial numbers don't spam the API
+  // Fetch only while visible; debounce filter typing; keep UI when data is valid
   useEffect(() => {
+    if (!active) return;
+    if (loadedQueryRef.current === activitiesQuery) return;
+
+    // Charts/Workouts share a cache — hydrate immediately when the key already landed
+    const cached = peekActivitiesCache(activitiesQuery);
+    if (cached) {
+      setActivities(cached.activities);
+      setTotals(cached.totals);
+      setError(null);
+      setLoading(false);
+      loadedQueryRef.current = activitiesQuery;
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      void loadActivities(from, to, advancedFilters);
+      void loadActivities(activitiesQuery);
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [from, to, advancedFilters, loadActivities]);
+  }, [active, activitiesQuery, loadActivities]);
 
   // Detail pages restore module + date range + advanced filters when returning
   const listQueryString = useMemo(() => {

@@ -1,20 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
 import { MileageChart } from "@/components/workouts/MileageChart";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
+import {
+  activitiesRangeQuery,
+  fetchActivitiesCached,
+  peekActivitiesCache,
+} from "@/lib/activitiesClient";
 import { getQuickRange } from "@/lib/format";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
-
-type ActivitiesResponse = {
-  from: string;
-  to: string;
-  activities: ActivitySummary[];
-  totals: ActivityTotals;
-  error?: string;
-};
 
 type ChartsModuleProps = {
   /** Whether Charts is the selected home leaf (gates private URL sync) */
@@ -46,6 +43,8 @@ export function ChartsModule({
   const [totals, setTotals] = useState<ActivityTotals | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Query string last applied to local state (skip refetch when still valid) */
+  const loadedQueryRef = useRef<string | null>(null);
 
   // Sync private Charts keys only while visible; the page owns `module`
   useEffect(() => {
@@ -53,45 +52,58 @@ export function ChartsModule({
     mergeHomeSearchParams(router, { from, to });
   }, [active, from, to, router]);
 
-  const loadActivities = useCallback(
-    async (rangeFrom: string, rangeTo: string) => {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const params = new URLSearchParams({
-          from: rangeFrom,
-          to: rangeTo,
-        });
-        const response = await fetch(`/api/activities?${params.toString()}`);
-        const data = (await response.json()) as ActivitiesResponse;
-
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load activities");
-        }
-
-        setActivities(data.activities);
-        setTotals(data.totals);
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to load activities";
-        setError(message);
-        setActivities([]);
-        setTotals(null);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [],
+  /** Range-only query shared with Workouts when filters are empty */
+  const activitiesQuery = useMemo(
+    () => activitiesRangeQuery(from, to),
+    [from, to],
   );
 
-  // Debounce range edits so rapid preset clicks do not spam the API
+  const loadActivities = useCallback(async (query: string) => {
+    // Hit the shared cache first so Workouts → Charts reuses the same payload
+    const cached = peekActivitiesCache(query);
+    if (!cached) {
+      setLoading(true);
+    }
+    setError(null);
+
+    try {
+      const data = await fetchActivitiesCached(query);
+      setActivities(data.activities);
+      setTotals(data.totals);
+      loadedQueryRef.current = query;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to load activities";
+      setError(message);
+      setActivities([]);
+      setTotals(null);
+      loadedQueryRef.current = null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Fetch only while visible; debounce range edits; keep UI when data is valid
   useEffect(() => {
+    if (!active) return;
+    if (loadedQueryRef.current === activitiesQuery) return;
+
+    // Workouts may have already fetched this range — hydrate without a loading flash
+    const cached = peekActivitiesCache(activitiesQuery);
+    if (cached) {
+      setActivities(cached.activities);
+      setTotals(cached.totals);
+      setError(null);
+      setLoading(false);
+      loadedQueryRef.current = activitiesQuery;
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      void loadActivities(from, to);
+      void loadActivities(activitiesQuery);
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [from, to, loadActivities]);
+  }, [active, activitiesQuery, loadActivities]);
 
   return (
     <div className="charts-module">
