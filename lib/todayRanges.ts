@@ -14,6 +14,8 @@ export type TodayDateRange = {
 export type TodayRanges = {
   /** Local calendar date for "today" */
   today: string;
+  /** Local calendar date for "tomorrow" (today + 1) */
+  tomorrow: string;
   /** Current Mon–Sun week containing today */
   thisWeek: TodayDateRange;
   /** Aligned Mon–Sun week one year earlier (52 weeks back) */
@@ -71,6 +73,7 @@ export function getTodayRanges(now: Date = new Date()): TodayRanges {
   const lastYearWeek = shiftDateRange(thisWeek, -DAYS_PER_52_WEEKS);
   return {
     today,
+    tomorrow: shiftIsoDate(today, 1),
     thisWeek,
     lastYearWeek,
     todayLastYear: sameCalendarDateLastYear(today),

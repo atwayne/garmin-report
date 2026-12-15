@@ -26,8 +26,13 @@ type ActivitiesApiResponse = {
 /** GET /api/plan/days payload for the Plan today block */
 type PlanDaysApiResponse = {
   days?: PlanDayWorkout[];
+  /** Planned dates with at least one linked completed activity */
+  completedDates?: string[];
   error?: string;
 };
+
+/** Which calendar day the Plan panel is highlighting */
+type PlanPanelFocus = "today" | "tomorrow";
 
 /** Activity list state for one inclusive date range */
 type ActivityPeriodState = {
@@ -58,6 +63,9 @@ export function TodayModule({ active }: TodayModuleProps) {
   const [planLoading, setPlanLoading] = useState(true);
   const [planError, setPlanError] = useState<string | null>(null);
   const [planMissing, setPlanMissing] = useState(false);
+  /** After today's workout is linked/complete, the panel advances to tomorrow */
+  const [planFocus, setPlanFocus] = useState<PlanPanelFocus>("today");
+  const [planTodayCompleted, setPlanTodayCompleted] = useState(false);
 
   const [todayActivities, setTodayActivities] = useState<ActivityPeriodState>(
     () => emptyActivityPeriod({ from: ranges.today, to: ranges.today }),
@@ -74,33 +82,61 @@ export function TodayModule({ active }: TodayModuleProps) {
       }),
     );
 
-  /** Load today's plan prescription (or an honest empty state) */
+  /**
+   * Load today's plan prescription.
+   * When today's workout is already completed (activity → plan link),
+   * advance the panel to tomorrow's prescription instead.
+   */
   const loadPlanToday = useCallback(async () => {
     setPlanLoading(true);
     setPlanError(null);
     try {
+      // One request covers today + tomorrow so we can advance without a second round-trip
       const params = new URLSearchParams({
         from: ranges.today,
-        to: ranges.today,
+        to: ranges.tomorrow,
       });
       const response = await fetch(`/api/plan/days?${params.toString()}`);
       const data = (await response.json()) as PlanDaysApiResponse;
       if (!response.ok) {
         throw new Error(data.error ?? "Failed to load today's plan");
       }
-      const day = data.days?.[0] ?? null;
-      setPlanDay(day);
-      setPlanMissing(day == null);
+
+      const days = data.days ?? [];
+      const completed = new Set(
+        (data.completedDates ?? []).map((date) => date.trim()).filter(Boolean),
+      );
+      const todayDay =
+        days.find((day) => day.date === ranges.today) ?? null;
+      const tomorrowDay =
+        days.find((day) => day.date === ranges.tomorrow) ?? null;
+      // Completion matches Plan overview: a linked activity marks the day done
+      const todayDone =
+        todayDay != null && completed.has(ranges.today);
+
+      if (todayDone) {
+        setPlanDay(tomorrowDay);
+        setPlanFocus("tomorrow");
+        setPlanTodayCompleted(true);
+        setPlanMissing(tomorrowDay == null);
+      } else {
+        setPlanDay(todayDay);
+        setPlanFocus("today");
+        setPlanTodayCompleted(false);
+        setPlanMissing(todayDay == null);
+      }
     } catch (err) {
       setPlanDay(null);
       setPlanMissing(false);
+      setPlanFocus("today");
+      setPlanTodayCompleted(false);
       setPlanError(
         err instanceof Error ? err.message : "Failed to load today's plan",
       );
     } finally {
       setPlanLoading(false);
     }
-  }, [ranges.today]);
+  }, [ranges.today, ranges.tomorrow]);
 
   /** Fetch the full activity list for one inclusive range */
   const loadActivityPeriod = useCallback(
@@ -196,9 +232,11 @@ export function TodayModule({ active }: TodayModuleProps) {
           >
             <header className="today-module__section-header">
               <h2 id="today-plan-heading" className="today-module__title">
-                Plan today
+                {planFocus === "tomorrow" ? "Plan tomorrow" : "Plan today"}
               </h2>
-              <p className="today-module__period muted">{ranges.today}</p>
+              <p className="today-module__period muted">
+                {planFocus === "tomorrow" ? ranges.tomorrow : ranges.today}
+              </p>
             </header>
             {planLoading ? (
               <p className="muted">Loading today&apos;s plan…</p>
@@ -208,11 +246,15 @@ export function TodayModule({ active }: TodayModuleProps) {
               </p>
             ) : planMissing || planDay == null ? (
               <p className="today-module__empty muted">
-                No training plan for today. Generate or refresh a plan in the
-                Plan module when you are ready.
+                {planFocus === "tomorrow"
+                  ? "Today's plan is done, and there is no prescription for tomorrow yet. Generate or refresh a plan in the Plan module when you are ready."
+                  : "No training plan for today. Generate or refresh a plan in the Plan module when you are ready."}
               </p>
             ) : (
-              <TodayPlanCard day={planDay} />
+              <TodayPlanCard
+                day={planDay}
+                todayCompleted={planTodayCompleted}
+              />
             )}
           </section>
 
@@ -286,10 +328,22 @@ export function TodayModule({ active }: TodayModuleProps) {
 }
 
 /** Compact plan prescription for a single day (reuses plan-day type chips) */
-function TodayPlanCard({ day }: { day: PlanDayWorkout }) {
+function TodayPlanCard({
+  day,
+  todayCompleted,
+}: {
+  day: PlanDayWorkout;
+  /** True when the card is showing tomorrow because today's workout is done */
+  todayCompleted: boolean;
+}) {
   const rest = isPlanRestDay(day);
   return (
     <article className="today-plan">
+      {todayCompleted ? (
+        <p className="today-plan__advance muted">
+          Today&apos;s plan is done. Next up:
+        </p>
+      ) : null}
       <div className="today-plan__when">
         <span
           className={`plan-days__type plan-days__type--${day.type.toLowerCase()}`}

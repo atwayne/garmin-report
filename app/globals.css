@@ -1708,6 +1708,11 @@ select {
   gap: 0.35rem;
 }
 
+.today-plan__advance {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 .today-plan__when {
   display: flex;
   flex-wrap: wrap;
