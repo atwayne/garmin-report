@@ -2267,29 +2267,6 @@ select {
   flex-shrink: 0;
 }
 
-.app-header__history-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text-muted);
-  text-decoration: none;
-}
-
-.app-header__history-btn:hover {
-  color: var(--text);
-  background: var(--row-hover);
-}
-
-.app-header__history-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .panel {
   background: var(--bg-elevated);
   border: 1px solid var(--border);

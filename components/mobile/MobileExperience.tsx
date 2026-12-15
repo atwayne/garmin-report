@@ -33,15 +33,13 @@ const MOBILE_HOME_PANELS: Record<MobileHomeTabId, () => ReactNode> = {
  * Distinct phone/tablet shell: compact header, stacked content, bottom tabs.
  * Desktop pages stay unmounted while this experience is active.
  * Bottom tabs project shared HomeModuleId leaves (see MOBILE_HOME_TAB_IDS).
+ * LLM History stays desktop-only under Coach in the left nav.
  */
 export function MobileExperience() {
   const pathname = usePathname();
   const activityId = readActivityId(pathname);
   const [tab, setTab] = useState<MobileHomeTabId>(DEFAULT_MOBILE_HOME_TAB);
-  const isHistory = pathname.startsWith("/llm-history");
-  const showTabs = activityId == null && !isHistory;
-  // Default tab label for “back to home” copy (workouts projection)
-  const homeTabLabel = HOME_MODULES[DEFAULT_MOBILE_HOME_TAB].label;
+  const showTabs = activityId == null;
 
   return (
     <div className="mobile-root">
@@ -58,17 +56,6 @@ export function MobileExperience() {
       <main className="mobile-main">
         {activityId ? (
           <MobileActivityDetail activityId={activityId} />
-        ) : isHistory ? (
-          <section className="mobile-card">
-            <h2 className="mobile-card__title">LLM history</h2>
-            <p className="muted">
-              Chat history is available in the desktop layout on a larger
-              screen.
-            </p>
-            <Link className="mobile-back" href="/">
-              ← Back to {homeTabLabel}
-            </Link>
-          </section>
         ) : (
           MOBILE_HOME_PANELS[tab]()
         )}

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { AdvancedFilters } from "@/components/workouts/AdvancedFilterDrawer";
 import { ChartsModule } from "@/components/workouts/ChartsModule";
 import { CoachModule } from "@/components/coach/CoachModule";
+import { LlmHistoryModule } from "@/components/coach/LlmHistoryModule";
 import { EventsModule } from "@/components/events/EventsModule";
 import { FuelingModule } from "@/components/fueling/FuelingModule";
 import { GoalsModule } from "@/components/goals/GoalsModule";
@@ -122,7 +123,7 @@ const PANEL_RENDERERS: Record<
       initialTo={healthSeeds.to}
     />
   ),
-  // Coach leaves share one mounted CoachModule (see page.tsx)
+  // Ask Coach + Training Memories share one mounted CoachModule (see page.tsx)
   "ask-coach": ({ active, coachSection }) => (
     <CoachModule section={coachSection ?? "ask-coach"} active={active} />
   ),
@@ -132,6 +133,8 @@ const PANEL_RENDERERS: Record<
       active={active}
     />
   ),
+  // LLM History is its own Coach leaf panel (not shared with CoachModule)
+  "llm-history": ({ active }) => <LlmHistoryModule active={active} />,
 };
 
 /** Ordered panel registry aligned with the left-nav leaf list */
@@ -143,7 +146,8 @@ export const HOME_MODULE_PANELS: HomeModulePanelEntry[] =
 
 /**
  * Panels that mount one-to-one with a leaf.
- * Health and Coach leaves share a single instance instead.
+ * Health chart leaves and Ask Coach / Memories share a single instance instead.
+ * LLM History stays standalone under the Coach nav group.
  */
 export const STANDALONE_HOME_MODULE_PANELS: HomeModulePanelEntry[] =
   HOME_MODULE_PANELS.filter(

@@ -31,7 +31,7 @@ Set these in `.env.local` (`~` and absolute paths are supported; relative paths 
 - Activity list linking to detail pages (metrics + FIT laps)
 - **Events** module for upcoming races (distance presets, finish goals) used as Plan targets
 - **Fueling** module for gel definitions (carbs g / serving, caffeine mg / serving) and per-workout gel or water logs
-- Desktop **Coach** page for messaging the LLM, on-demand weekly/monthly reviews, and reviewing generated training memories
+- Desktop **Coach** page for messaging the LLM, on-demand weekly/monthly reviews, reviewing generated training memories, and browsing **LLM History**
 - Per-item **iCalendar (.ics)** export for plan workouts and race events, including future workouts on the mobile Plan view
 - Theme dropdown with **Light** and **Dark** modes (persisted in `localStorage`)
 - Dedicated **mobile** layout on phones and tablets for browsing activities, opening run details with coach analysis, and viewing the upcoming training plan

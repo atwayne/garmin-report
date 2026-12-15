@@ -43,7 +43,8 @@ function NavChevron({ expanded }: { expanded: boolean }) {
 /**
  * Desktop left navigation: L1 groups with L2 leaves (issue #35).
  * Today is a direct leaf; other modules live under Activity / Training /
- * Health / Coach submenus. Mobile bottom tabs are unchanged elsewhere.
+ * Health / Coach submenus (including LLM History). Mobile bottom tabs are
+ * unchanged elsewhere.
  */
 export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
   // Group that owns the active leaf is always expanded (keeps aria targets mounted)

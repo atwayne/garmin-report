@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { LlmHistoryButton } from "@/components/shell/LlmHistoryButton";
 import { ThemeSwitcher } from "@/components/shell/ThemeSwitcher";
 import { MobileExperience } from "@/components/mobile/MobileExperience";
 import { MOBILE_LAYOUT_MEDIA_QUERY } from "@/lib/mobileLayout";
@@ -75,7 +74,6 @@ export function AppFrame({ children }: AppFrameProps) {
             </p>
           </div>
           <div className="app-header__actions">
-            <LlmHistoryButton />
             <ThemeSwitcher />
           </div>
         </header>

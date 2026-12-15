@@ -14,7 +14,8 @@ export type HomeModuleId =
   | "resting-hr"
   | "vo2-max"
   | "ask-coach"
-  | "training-memories";
+  | "training-memories"
+  | "llm-history";
 
 /** L1 groups that expand to L2 leaves in the desktop left nav */
 export type HomeNavGroupId = "activity" | "training" | "health" | "coach";
@@ -56,6 +57,8 @@ export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
     id: "training-memories",
     label: "Training Memories",
   },
+  // Readonly coach-model audit log (former /llm-history page)
+  "llm-history": { id: "llm-history", label: "LLM History" },
 };
 
 /**
@@ -86,7 +89,8 @@ export const HOME_NAV_TREE: readonly HomeNavNode[] = [
     kind: "group",
     id: "coach",
     label: "Coach",
-    children: ["ask-coach", "training-memories"],
+    // Ask/Memories share CoachModule; LLM History is its own panel
+    children: ["ask-coach", "training-memories", "llm-history"],
   },
 ];
 

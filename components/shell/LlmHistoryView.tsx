@@ -144,15 +144,22 @@ function LlmLogCard({ entry }: { entry: LlmLogEntry }) {
   );
 }
 
+type LlmHistoryViewProps = {
+  /** When false, skip fetch so inactive home panels stay quiet */
+  active?: boolean;
+};
+
 /**
- * Client list of persisted LLM exchanges for the readonly history page.
+ * Client list of persisted LLM exchanges for the readonly history leaf.
  * Fetches /api/llm-logs so the page stays consistent with other modules.
  */
-export function LlmHistoryView() {
+export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
   const [logs, setLogs] = useState<LlmLogEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Reload whenever the leaf becomes active so later LLM flows show up
   useEffect(() => {
+    if (!active) return;
     let cancelled = false;
 
     async function load() {
@@ -185,7 +192,7 @@ export function LlmHistoryView() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [active]);
 
   if (error) {
     return <p className="error">{error}</p>;
