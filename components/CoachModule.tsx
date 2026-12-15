@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
 import type { HomeModuleId } from "@/lib/homeModule";
 
 type CoachModuleProps = {
-  /** Active home module — used to gate URL sync and memory reloads */
+  /** Active home module — used to gate memory reloads */
   homeModule: HomeModuleId;
 };
 
@@ -77,7 +76,7 @@ function formatMemoryDate(value: string): string {
  * Memories can be reviewed and deleted, but not created or edited by hand.
  */
 export function CoachModule({ homeModule }: CoachModuleProps) {
-  const router = useRouter();
+  // Page owns `module` in the URL; Coach has no private query keys
   const active = homeModule === "coach";
 
   const [memories, setMemories] = useState<CoachMemoryView[]>([]);
@@ -88,12 +87,6 @@ export function CoachModule({ homeModule }: CoachModuleProps) {
   const [busy, setBusy] = useState<"idle" | "sending" | "deleting">("idle");
   const [reply, setReply] = useState<string | null>(null);
   const [replyModel, setReplyModel] = useState<string | null>(null);
-
-  // Keep module=coach in the address bar while Coach is the active tab
-  useEffect(() => {
-    if (!active) return;
-    router.replace("/?module=coach", { scroll: false });
-  }, [active, router]);
 
   // Reload whenever the Coach tab becomes active so later LLM flows show up
   useEffect(() => {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   DISTANCE_PRESETS,
   EMPTY_RACE_EVENT_INPUT,
@@ -102,7 +101,7 @@ function DeleteEventIcon() {
 }
 
 type EventsModuleProps = {
-  /** Active home module — used to gate URL sync */
+  /** Active home module — reserved for visibility gating */
   homeModule: HomeModuleId;
 };
 
@@ -148,8 +147,8 @@ function toSavePayload(draft: RaceEventInput): RaceEventInput {
  * Events module: create and manage upcoming races used by the Plan module.
  * Plan-target events lock date/distance and block deletion.
  */
-export function EventsModule({ homeModule }: EventsModuleProps) {
-  const router = useRouter();
+export function EventsModule(_props: EventsModuleProps) {
+  // Page owns `module` in the URL; Events has no private query keys
   const formTitleId = useId();
 
   const [events, setEvents] = useState<RaceEvent[]>([]);
@@ -170,12 +169,6 @@ export function EventsModule({ homeModule }: EventsModuleProps) {
   });
   /** Which distance preset chip is selected; "custom" when typing freely */
   const [distanceMode, setDistanceMode] = useState<string>("marathon");
-
-  // Keep module=events in the address bar while Events is the active tab
-  useEffect(() => {
-    if (homeModule !== "events") return;
-    router.replace("/?module=events", { scroll: false });
-  }, [homeModule, router]);
 
   /** Fetch the full event list from SQLite (used on mount and after saves) */
   async function refreshEvents() {

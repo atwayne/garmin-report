@@ -15,6 +15,7 @@ import { ViewModeToggle } from "@/components/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
 import { type HomeModuleId } from "@/lib/homeModule";
+import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
 import {
   DEFAULT_VIEW_MODE,
@@ -110,23 +111,26 @@ export function WorkoutsModule({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const queryString = useMemo(() => {
-    const params = new URLSearchParams({ from, to });
-    // Only put non-default view in the URL so list links stay clean
-    if (viewMode !== DEFAULT_VIEW_MODE) {
-      params.set("view", viewMode);
-    }
-    // Always keep the active module in the URL so tab switches survive refresh
-    params.set("module", "workouts");
-    appendAdvancedFilters(params, advancedFilters);
-    return params.toString();
-  }, [from, to, viewMode, advancedFilters]);
-
-  // Only sync the address bar while Workouts is active (other modules own it otherwise)
+  // Sync private Workouts keys only; the page owns `module`
   useEffect(() => {
     if (homeModule !== "workouts") return;
-    router.replace(`/?${queryString}`, { scroll: false });
-  }, [homeModule, queryString, router]);
+    mergeHomeSearchParams(router, {
+      from,
+      to,
+      // Omit default view so list links stay clean
+      view: viewMode !== DEFAULT_VIEW_MODE ? viewMode : null,
+      race: advancedFilters.raceOnly ? "1" : null,
+      minKm:
+        advancedFilters.minDistanceKm.trim() !== ""
+          ? advancedFilters.minDistanceKm.trim()
+          : null,
+      maxKm:
+        advancedFilters.maxDistanceKm.trim() !== ""
+          ? advancedFilters.maxDistanceKm.trim()
+          : null,
+      tag: dedupeTagNames(advancedFilters.tags),
+    });
+  }, [homeModule, from, to, viewMode, advancedFilters, router]);
 
   const loadActivities = useCallback(
     async (

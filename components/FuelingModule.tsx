@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   EMPTY_FUEL_GEL_INPUT,
   formatFuelGelNutrition,
@@ -71,7 +70,7 @@ function DeleteGelIcon() {
 }
 
 type FuelingModuleProps = {
-  /** Active home module — used to gate URL sync */
+  /** Active home module — reserved for visibility gating */
   homeModule: HomeModuleId;
 };
 
@@ -101,8 +100,8 @@ function toSavePayload(draft: FuelGelInput): FuelGelInput {
  * Fueling module: create and manage gel definitions used on workout logs.
  * Carb and caffeine values are stored per serving.
  */
-export function FuelingModule({ homeModule }: FuelingModuleProps) {
-  const router = useRouter();
+export function FuelingModule(_props: FuelingModuleProps) {
+  // Page owns `module` in the URL; Fueling has no private query keys
   const formTitleId = useId();
 
   const [gels, setGels] = useState<FuelGel[]>([]);
@@ -118,12 +117,6 @@ export function FuelingModule({ homeModule }: FuelingModuleProps) {
   });
   const [carbsText, setCarbsText] = useState("");
   const [caffeineText, setCaffeineText] = useState("0");
-
-  // Keep module=fueling in the address bar while Fueling is the active tab
-  useEffect(() => {
-    if (homeModule !== "fueling") return;
-    router.replace("/?module=fueling", { scroll: false });
-  }, [homeModule, router]);
 
   /** Fetch the gel catalog from SQLite (used after saves) */
   async function refreshGels() {

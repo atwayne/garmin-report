@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { RaceEvent } from "@/lib/eventTypes";
 import { toLocalDateString } from "@/lib/format";
 import type { HomeModuleId } from "@/lib/homeModule";
@@ -35,7 +34,7 @@ import {
 } from "@/components/PlanSettingsDialog";
 
 type PlanModuleProps = {
-  /** Active home module — used to gate URL sync */
+  /** Active home module — reserved for visibility gating */
   homeModule: HomeModuleId;
 };
 
@@ -74,8 +73,8 @@ type PlanApiState = {
  * Coach / training plan module: feature coordinator for goal, results, chat,
  * and preferences — backed by SQLite + the configured LLM provider.
  */
-export function PlanModule({ homeModule }: PlanModuleProps) {
-  const router = useRouter();
+export function PlanModule(_props: PlanModuleProps) {
+  // Page owns `module` in the URL; Plan has no private query keys
   const [loading, setLoading] = useState(true);
   const [goal, setGoal] = useState<PlanGoal>({ ...EMPTY_PLAN_GOAL });
   const [preferences, setPreferences] = useState<PlanPreferences>({
@@ -108,12 +107,6 @@ export function PlanModule({ homeModule }: PlanModuleProps) {
     | "saving-plan"
     | "exporting"
   >("idle");
-
-  // Keep module=plan in the address bar while Plan is the active tab
-  useEffect(() => {
-    if (homeModule !== "plan") return;
-    router.replace("/?module=plan", { scroll: false });
-  }, [homeModule, router]);
   const [error, setError] = useState<string | null>(null);
   const [unsavedPlan, setUnsavedPlan] = useState(false);
   /** True after a structured plan has been written to SQLite at least once */

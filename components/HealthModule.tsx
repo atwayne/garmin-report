@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateRangeControls } from "@/components/DateRangeControls";
 import {
@@ -19,6 +19,7 @@ import type {
   DailyVo2Max,
 } from "@/lib/health";
 import { type HomeModuleId } from "@/lib/homeModule";
+import { mergeHomeSearchParams } from "@/lib/homeUrl";
 
 type HealthResponse = {
   from: string;
@@ -65,18 +66,11 @@ export function HealthModule({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const queryString = useMemo(() => {
-    const params = new URLSearchParams({ from, to });
-    // Always keep the active module in the URL so tab switches survive refresh
-    params.set("module", "health");
-    return params.toString();
-  }, [from, to]);
-
-  // Only the active module writes the address bar (avoids fighting other tabs)
+  // Sync private Health keys only; the page owns `module`
   useEffect(() => {
     if (homeModule !== "health") return;
-    router.replace(`/?${queryString}`, { scroll: false });
-  }, [homeModule, queryString, router]);
+    mergeHomeSearchParams(router, { from, to });
+  }, [homeModule, from, to, router]);
 
   const loadHealth = useCallback(async (rangeFrom: string, rangeTo: string) => {
     setLoading(true);

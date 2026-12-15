@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { distanceGoalPercent } from "@/lib/distanceGoalTypes";
 import { formatDistanceKm } from "@/lib/format";
@@ -28,7 +27,7 @@ type TrainingLogResponse = {
 };
 
 type TrainingLogModuleProps = {
-  /** Active home module — used to gate URL sync */
+  /** Active home module — reserved for visibility gating */
   homeModule: HomeModuleId;
 };
 
@@ -186,8 +185,8 @@ function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
  * Weekly calendar training log: Mon–Sun rows, newest week first.
  * Circles encode distance + training-effect category; races stay distinct.
  */
-export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
-  const router = useRouter();
+export function TrainingLogModule(_props: TrainingLogModuleProps) {
+  // Page owns `module` in the URL; Log has no private query keys to merge
   const [activities, setActivities] = useState<ActivitySummary[]>([]);
   /** Weekly goal targets keyed by Monday YYYY-MM-DD */
   const [weeklyGoals, setWeeklyGoals] = useState<ReadonlyMap<string, number>>(
@@ -195,21 +194,6 @@ export function TrainingLogModule({ homeModule }: TrainingLogModuleProps) {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Keep module=log in the address bar while this tab is active
-  useEffect(() => {
-    if (homeModule !== "log") return;
-    const params = new URLSearchParams(window.location.search);
-    params.set("module", "log");
-    // Drop workout/health date filters so the Log URL stays clean
-    params.delete("from");
-    params.delete("to");
-    params.delete("view");
-    params.delete("race");
-    params.delete("minKm");
-    params.delete("maxKm");
-    router.replace(`/?${params.toString()}`, { scroll: false });
-  }, [homeModule, router]);
 
   const loadLog = useCallback(async () => {
     setLoading(true);

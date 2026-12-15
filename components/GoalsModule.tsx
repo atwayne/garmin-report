@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { DistanceGoalSection } from "@/components/DistanceGoals";
 import { DISTANCE_GOAL_KINDS } from "@/lib/distanceGoalTypes";
 import type { HomeModuleId } from "@/lib/homeModule";
 
 type GoalsModuleProps = {
-  /** Active home module — used to gate URL sync and refreshes */
+  /** Active home module — used to gate refreshes */
   homeModule: HomeModuleId;
 };
 
@@ -16,14 +14,8 @@ type GoalsModuleProps = {
  * future goal types can be added as peer sections without nesting.
  */
 export function GoalsModule({ homeModule }: GoalsModuleProps) {
-  const router = useRouter();
+  // Page owns `module` in the URL; Goals has no private query keys
   const active = homeModule === "goals";
-
-  // Keep module=goals in the address bar while Goals is the active tab
-  useEffect(() => {
-    if (!active) return;
-    router.replace("/?module=goals", { scroll: false });
-  }, [active, router]);
 
   return (
     <div className="goals-module">

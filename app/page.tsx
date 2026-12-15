@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CoachModule } from "@/components/CoachModule";
 import { EventsModule } from "@/components/EventsModule";
@@ -24,6 +24,7 @@ import {
   isHomeModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
+import { setHomeModuleInUrl } from "@/lib/homeUrl";
 
 /** Home page wrapper so useSearchParams is under Suspense */
 export default function HomePage() {
@@ -51,13 +52,16 @@ function HomePageContent() {
   const [activeModule, setActiveModule] =
     useState<HomeModuleId>(initialModule);
 
+  // Page owns `module` on first load so `/` gains a stable bookmarkable value
+  useEffect(() => {
+    setHomeModuleInUrl(router, activeModule);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once on mount
+  }, []);
+
   /** Keep `module` in the address bar in sync for every tab switch */
   const handleModuleChange = (moduleId: HomeModuleId) => {
     setActiveModule(moduleId);
-    // Read the live query string so we preserve the current module's params
-    const params = new URLSearchParams(window.location.search);
-    params.set("module", moduleId);
-    router.replace(`/?${params.toString()}`, { scroll: false });
+    setHomeModuleInUrl(router, moduleId);
   };
 
   const workoutSeeds = useMemo(
