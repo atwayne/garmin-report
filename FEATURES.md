@@ -124,10 +124,12 @@ Garmin Running Report helps a runner review past training, track race goals, pla
 **Talk to the coach outside of a single workout.**
 
 - Send free-form messages about training, recovery, or goals.
+- Ask on demand for a weekly or monthly coaching review (this period or last); reviews never auto-run.
+- Save a period-review write-up to revisit later.
 - Review memories the coach creates from those conversations; remove ones that no longer apply.
 - Use workout-level analysis on activity pages when you want feedback on a specific run.
 
-**Typical scenario:** Tell the coach about lingering calf tightness and upcoming travel; later review the memory so future plan refreshes stay aware of it.
+**Typical scenario:** On Sunday evening, ask for a weekly review, save the write-up, then tell the coach about lingering calf tightness so future plan refreshes stay aware of it.
 
 ---
 

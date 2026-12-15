@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import type { CoachReviewPeriod } from "@/lib/coachReviewTypes";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
 
 type CoachModuleProps = {
@@ -11,6 +12,47 @@ type CoachModuleProps = {
 
 /** Memory row returned by the Coach APIs */
 type CoachMemoryView = CoachMemory & { expired?: boolean };
+
+/** Unsaved / saved period-review reply shown under Tell Coach */
+type ReviewReplyState = {
+  review: string;
+  model: string | null;
+  period: CoachReviewPeriod;
+  empty: boolean;
+  savedAt: string | null;
+  saveError?: string;
+};
+
+/** One saved period review listed for later revisit */
+type SavedReviewSummary = {
+  review: string;
+  model: string | null;
+  savedAt: string | null;
+  kind: "week" | "month";
+  from: string;
+  to: string;
+  label: string;
+};
+
+/** Quick-action presets aligned under the Tell Coach input */
+const REVIEW_QUICK_ACTIONS = [
+  {
+    preset: "week-current" as const,
+    label: "Ask for a weekly review",
+  },
+  {
+    preset: "month-current" as const,
+    label: "Ask for a monthly review",
+  },
+  {
+    preset: "week-previous" as const,
+    label: "What about last week?",
+  },
+  {
+    preset: "month-previous" as const,
+    label: "What about last month?",
+  },
+];
 
 /** Shared 16×16 stroke icon props for Coach action buttons */
 const ICON_PROPS = {
@@ -70,9 +112,17 @@ function formatMemoryDate(value: string): string {
   });
 }
 
+/** Prefer a readable local timestamp when the saved ISO string parses */
+function formatSavedAt(savedAt: string): string {
+  const date = new Date(savedAt);
+  if (Number.isNaN(date.getTime())) return savedAt;
+  return date.toLocaleString();
+}
+
 /**
  * Desktop Coach module: Tell Coach composer plus LLM-generated memory list.
  * Memories can be reviewed and deleted, but not created or edited by hand.
+ * Period reviews run only from explicit quick-action clicks.
  */
 export function CoachModule({ active }: CoachModuleProps) {
   // Page owns `module` in the URL; Coach has no private query keys
@@ -81,40 +131,59 @@ export function CoachModule({ active }: CoachModuleProps) {
   const [error, setError] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState<"idle" | "sending" | "deleting">("idle");
+  const [busy, setBusy] = useState<
+    "idle" | "sending" | "reviewing" | "saving" | "deleting"
+  >("idle");
+  /** Which review quick-action is in flight (keeps sibling labels stable) */
+  const [activeReviewPreset, setActiveReviewPreset] = useState<
+    (typeof REVIEW_QUICK_ACTIONS)[number]["preset"] | null
+  >(null);
   const [reply, setReply] = useState<string | null>(null);
   const [replyModel, setReplyModel] = useState<string | null>(null);
+  const [reviewReply, setReviewReply] = useState<ReviewReplyState | null>(null);
+  const [savedReviews, setSavedReviews] = useState<SavedReviewSummary[]>([]);
 
   // Reload whenever the Coach tab becomes active so later LLM flows show up
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
 
-    async function loadMemories() {
+    async function loadCoachData() {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetch("/api/coach/memories");
-        const data = (await response.json()) as {
+        const [memoriesResponse, reviewsResponse] = await Promise.all([
+          fetch("/api/coach/memories"),
+          fetch("/api/coach/review"),
+        ]);
+        const memoriesData = (await memoriesResponse.json()) as {
           memories?: CoachMemoryView[];
           error?: string;
         };
-        if (!response.ok) {
-          throw new Error(data.error ?? "Failed to load coach memories");
+        const reviewsData = (await reviewsResponse.json()) as {
+          reviews?: SavedReviewSummary[];
+          error?: string;
+        };
+        if (!memoriesResponse.ok) {
+          throw new Error(memoriesData.error ?? "Failed to load coach memories");
+        }
+        if (!reviewsResponse.ok) {
+          throw new Error(reviewsData.error ?? "Failed to load saved reviews");
         }
         if (cancelled) return;
-        setMemories(data.memories ?? []);
+        setMemories(memoriesData.memories ?? []);
+        setSavedReviews(reviewsData.reviews ?? []);
       } catch (err) {
         if (cancelled) return;
         setError(
-          err instanceof Error ? err.message : "Failed to load coach memories",
+          err instanceof Error ? err.message : "Failed to load coach data",
         );
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
 
-    void loadMemories();
+    void loadCoachData();
     return () => {
       cancelled = true;
     };
@@ -126,6 +195,7 @@ export function CoachModule({ active }: CoachModuleProps) {
     if (!trimmed) return;
     setBusy("sending");
     setError(null);
+    setReviewReply(null);
     try {
       const response = await fetch("/api/coach/message", {
         method: "POST",
@@ -149,6 +219,119 @@ export function CoachModule({ active }: CoachModuleProps) {
       setError(
         err instanceof Error ? err.message : "Failed to send coach message",
       );
+    } finally {
+      setBusy("idle");
+    }
+  }
+
+  /** Explicit period-review request from a quick-action button */
+  async function handleReview(
+    preset: (typeof REVIEW_QUICK_ACTIONS)[number]["preset"],
+  ) {
+    setBusy("reviewing");
+    setActiveReviewPreset(preset);
+    setError(null);
+    setReply(null);
+    setReplyModel(null);
+    setComposerOpen(true);
+    try {
+      const response = await fetch("/api/coach/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset }),
+      });
+      const data = (await response.json()) as {
+        review?: string;
+        model?: string | null;
+        empty?: boolean;
+        period?: CoachReviewPeriod;
+        memories?: CoachMemoryView[];
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to generate coach review");
+      }
+      if (!data.review?.trim() || !data.period) {
+        throw new Error("Coach review response was empty");
+      }
+      setReviewReply({
+        review: data.review.trim(),
+        model: data.model ?? null,
+        period: data.period,
+        empty: data.empty === true,
+        savedAt: null,
+      });
+      if (data.memories) setMemories(data.memories);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to generate coach review",
+      );
+    } finally {
+      setBusy("idle");
+      setActiveReviewPreset(null);
+    }
+  }
+
+  /** Persist the current period-review reply for later revisit */
+  async function handleSaveReview() {
+    if (!reviewReply || reviewReply.savedAt) return;
+    setBusy("saving");
+    setError(null);
+    try {
+      const response = await fetch("/api/coach/review", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          review: reviewReply.review,
+          model: reviewReply.model,
+          kind: reviewReply.period.kind,
+          from: reviewReply.period.from,
+          to: reviewReply.period.to,
+          label: reviewReply.period.label,
+        }),
+      });
+      const data = (await response.json()) as {
+        review?: string;
+        model?: string | null;
+        savedAt?: string | null;
+        kind?: "week" | "month";
+        from?: string;
+        to?: string;
+        label?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error ?? "Failed to save coach review");
+      }
+      const savedAt = data.savedAt ?? new Date().toISOString();
+      setReviewReply({
+        ...reviewReply,
+        review: (data.review ?? reviewReply.review).trim(),
+        model: data.model ?? reviewReply.model,
+        savedAt,
+        saveError: undefined,
+      });
+      // Refresh the saved list so the athlete can reopen this write-up later
+      setSavedReviews((prev) => {
+        const nextEntry: SavedReviewSummary = {
+          review: (data.review ?? reviewReply.review).trim(),
+          model: data.model ?? reviewReply.model,
+          savedAt,
+          kind: data.kind ?? reviewReply.period.kind,
+          from: data.from ?? reviewReply.period.from,
+          to: data.to ?? reviewReply.period.to,
+          label: data.label ?? reviewReply.period.label,
+        };
+        const withoutDup = prev.filter(
+          (entry) =>
+            !(entry.kind === nextEntry.kind && entry.from === nextEntry.from),
+        );
+        return [nextEntry, ...withoutDup];
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to save coach review";
+      setReviewReply({ ...reviewReply, saveError: message });
     } finally {
       setBusy("idle");
     }
@@ -183,8 +366,9 @@ export function CoachModule({ active }: CoachModuleProps) {
         <div>
           <h2 className="coach-module__title">Coach</h2>
           <p className="coach-module__copy muted">
-            Tell the coach something new, then review the training memories it
-            keeps for later analysis and plan updates.
+            Tell the coach something new, ask for a weekly or monthly review, then
+            review the training memories it keeps for later analysis and plan
+            updates.
           </p>
         </div>
         <button
@@ -221,13 +405,27 @@ export function CoachModule({ active }: CoachModuleProps) {
             rows={3}
             placeholder="e.g. My left Achilles has been tight after long runs…"
             value={message}
-            disabled={busy === "sending"}
+            disabled={busy === "sending" || busy === "reviewing"}
             onChange={(event) => setMessage(event.target.value)}
           />
+          {/* Quick reviews + Send (rightmost) — reviews never auto-run */}
           <div className="coach-tell__actions">
+            {REVIEW_QUICK_ACTIONS.map((action) => (
+              <button
+                key={action.preset}
+                type="button"
+                className="btn coach-tell__quick-btn"
+                disabled={busy !== "idle"}
+                onClick={() => void handleReview(action.preset)}
+              >
+                {activeReviewPreset === action.preset
+                  ? "Reviewing…"
+                  : action.label}
+              </button>
+            ))}
             <button
               type="submit"
-              className="btn btn--active"
+              className="btn btn--active coach-tell__send-btn"
               disabled={busy !== "idle" || message.trim().length === 0}
             >
               {busy === "sending" ? "Sending…" : "Send"}
@@ -246,6 +444,83 @@ export function CoachModule({ active }: CoachModuleProps) {
           <div className="coach-response__body">
             <ReactMarkdown>{reply}</ReactMarkdown>
           </div>
+        </div>
+      ) : null}
+
+      {reviewReply ? (
+        <div className="coach-tell__reply coach-tell__reply--review">
+          <div className="coach-tell__reply-header">
+            <p className="coach-response__meta muted">
+              {reviewReply.empty ? "Period review" : "Coach review"}
+              {` · ${reviewReply.period.label}`}
+              {reviewReply.model ? ` · via ${reviewReply.model}` : ""}
+              {reviewReply.savedAt
+                ? ` · Saved ${formatSavedAt(reviewReply.savedAt)}`
+                : ""}
+            </p>
+            <div className="coach-tell__reply-actions">
+              {!reviewReply.savedAt ? (
+                <button
+                  type="button"
+                  className="btn btn--active"
+                  disabled={busy !== "idle"}
+                  onClick={() => void handleSaveReview()}
+                >
+                  {busy === "saving" ? "Saving…" : "Save"}
+                </button>
+              ) : (
+                <span className="coach-panel__saved-badge">Saved</span>
+              )}
+            </div>
+          </div>
+          {reviewReply.saveError ? (
+            <p className="error">{reviewReply.saveError}</p>
+          ) : null}
+          <div className="coach-response__body">
+            <ReactMarkdown>{reviewReply.review}</ReactMarkdown>
+          </div>
+        </div>
+      ) : null}
+
+      {savedReviews.length > 0 ? (
+        <div className="coach-reviews">
+          <h3 className="coach-reviews__title">Saved period reviews</h3>
+          <ul className="coach-reviews__list">
+            {savedReviews.map((entry) => (
+              <li key={`${entry.kind}-${entry.from}`} className="coach-reviews__item">
+                <button
+                  type="button"
+                  className="coach-reviews__open"
+                  disabled={busy !== "idle"}
+                  onClick={() => {
+                    setComposerOpen(true);
+                    setReply(null);
+                    setReplyModel(null);
+                    setReviewReply({
+                      review: entry.review,
+                      model: entry.model,
+                      period: {
+                        kind: entry.kind,
+                        offset: "current",
+                        from: entry.from,
+                        to: entry.to,
+                        periodEnd: entry.to,
+                        label: entry.label,
+                      },
+                      empty: false,
+                      savedAt: entry.savedAt,
+                    });
+                  }}
+                >
+                  <span className="coach-reviews__label">{entry.label}</span>
+                  <span className="coach-reviews__meta muted">
+                    {entry.from} → {entry.to}
+                    {entry.savedAt ? ` · ${formatSavedAt(entry.savedAt)}` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 

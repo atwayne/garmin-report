@@ -4,6 +4,7 @@
  * Flows:
  * - coachAnalyse  — single-workout analysis (Markdown + memory JSON)
  * - coachMessage  — free-form Tell Coach chat (JSON reply + memories)
+ * - coachReview   — on-demand weekly / monthly review (Markdown + memory JSON)
  * - plan          — training plan build / 7-day refresh (structured JSON)
  *
  * Shared helpers live in ./shared; workout metric formatting in ./workoutMetrics.
@@ -21,6 +22,12 @@ export {
   buildCoachMessageSystemPrompt,
   buildCoachMessageUserPrompt,
 } from "@/lib/llm/prompts/coachMessage";
+
+export {
+  buildCoachReviewMessages,
+  buildCoachReviewSystemPrompt,
+  buildCoachReviewUserPrompt,
+} from "@/lib/llm/prompts/coachReview";
 
 export {
   buildPlanMessages,

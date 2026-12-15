@@ -837,7 +837,8 @@ select {
 
 .coach-module__copy {
   margin: 0;
-  max-width: 48rem;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .coach-module__compose-btn {
@@ -877,8 +878,26 @@ select {
 
 .coach-tell__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.coach-tell__quick-btn {
+  flex: 0 1 auto;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.coach-tell__send-btn {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0.28rem 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .coach-tell__reply {
@@ -887,6 +906,92 @@ select {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg);
+}
+
+.coach-tell__reply-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.coach-tell__reply-header .coach-response__meta {
+  margin: 0;
+}
+
+.coach-tell__reply-actions {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.coach-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0 0 1rem;
+}
+
+.coach-reviews__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.coach-reviews__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.coach-reviews__item {
+  margin: 0;
+}
+
+.coach-reviews__open {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coach-reviews__open:hover {
+  background: var(--row-hover);
+}
+
+.coach-reviews__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.coach-reviews__label {
+  font-weight: 600;
+}
+
+.coach-reviews__meta {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .coach-module__copy {
+    white-space: normal;
+  }
+
+  .coach-tell__actions {
+    overflow-x: auto;
+  }
 }
 
 .coach-memories {

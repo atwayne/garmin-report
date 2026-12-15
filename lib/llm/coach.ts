@@ -1,9 +1,11 @@
 import type { ActivityDetail } from "@/lib/activities";
+import type { CoachPeriodReviewContext } from "@/lib/coachReviewContext";
 import { persistCoachMemoryUpdatesFromResponse } from "@/lib/coachMemoryLlm";
 import { completeLlmChat } from "@/lib/llm/client";
 import {
   buildCoachAnalyseMessages,
   buildCoachMessageMessages,
+  buildCoachReviewMessages,
   type CoachAnalyseExtraContext,
 } from "@/lib/llm/prompts";
 
@@ -16,6 +18,12 @@ export type CoachAnalysisResult = {
 /** Shape returned after a Tell Coach message */
 export type CoachMessageResult = {
   reply: string;
+  model: string;
+};
+
+/** Shape returned after an on-demand period review */
+export type CoachReviewResult = {
+  review: string;
   model: string;
 };
 
@@ -80,6 +88,39 @@ export async function sendCoachMessageWithLlm(
 
   return {
     reply,
+    model: result.model,
+  };
+}
+
+/**
+ * Ask the active LLM for a weekly / monthly coaching review.
+ * Persists memory deltas, then returns Markdown for the UI.
+ * Protocol matches analyse: Markdown body + trailing memory JSON (not jsonMode),
+ * with a loose fallback when the model still wraps the write-up in JSON.
+ */
+export async function reviewPeriodWithLlm(
+  context: CoachPeriodReviewContext,
+): Promise<CoachReviewResult> {
+  const messages = buildCoachReviewMessages(context);
+  const result = await completeLlmChat({
+    source: "coach",
+    messages,
+    emptyResponseMessage: "LLM returned an empty coach review",
+  });
+
+  const parsedMemories = persistCoachMemoryUpdatesFromResponse(result.content);
+  const reviewFromJson =
+    parsedMemories.json && typeof parsedMemories.json.review === "string"
+      ? parsedMemories.json.review.trim()
+      : "";
+  // Prefer a recovered/parsed review field; else the Markdown remainder
+  const review = reviewFromJson || parsedMemories.remainder || result.content;
+  if (!review.trim()) {
+    throw new Error("LLM returned an empty coach review");
+  }
+
+  return {
+    review: review.trim(),
     model: result.model,
   };
 }

@@ -7,10 +7,12 @@
 
 export {
   analyseActivityWithLlm,
+  reviewPeriodWithLlm,
   sendCoachMessageWithLlm,
   type CoachAnalysisResult,
   type CoachAnalyseExtraContext,
   type CoachMessageResult,
+  type CoachReviewResult,
 } from "@/lib/llm/coach";
 
 export {
@@ -26,6 +28,7 @@ export {
   formatGoalLine,
   buildCoachAnalyseMessages,
   buildCoachMessageMessages,
+  buildCoachReviewMessages,
   buildPlanMessages,
   buildWorkoutMetricsPrompt,
 } from "@/lib/llm/prompts";

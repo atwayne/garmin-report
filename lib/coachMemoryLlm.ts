@@ -183,6 +183,84 @@ function stripMarkdownFences(raw: string): string {
   return text.trim();
 }
 
+/** Escape a literal for use inside a RegExp */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Unescape common JSON string sequences in a loosely extracted value */
+function unescapeJsonStringContents(value: string): string {
+  return value
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r")
+    .replace(/\\t/g, "\t")
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, "\\");
+}
+
+/**
+ * Pull a JSON string field when the payload is nearly-JSON but contains
+ * unescaped quotes inside the value (common in long Markdown write-ups).
+ * Looks for `"field": "…"` ending at the quote before newMemories /
+ * outdatedMemories (or the final closing brace).
+ */
+export function extractNamedStringFieldLoose(
+  raw: string,
+  field: string,
+): string | null {
+  const text = stripMarkdownFences(raw);
+  const keyPattern = new RegExp(`"${escapeRegExp(field)}"\\s*:\\s*"`);
+  const keyMatch = keyPattern.exec(text);
+  if (!keyMatch || keyMatch.index == null) return null;
+
+  const after = text.slice(keyMatch.index + keyMatch[0].length);
+
+  // Prefer the last memory-key boundary — those fields are always at the end
+  const memoryEnd = /"\s*,\s*"(?:newMemories|outdatedMemories)"\s*:/g;
+  let lastMemory: RegExpExecArray | null = null;
+  let match: RegExpExecArray | null;
+  while ((match = memoryEnd.exec(after)) != null) {
+    lastMemory = match;
+  }
+  if (lastMemory?.index != null) {
+    return unescapeJsonStringContents(after.slice(0, lastMemory.index));
+  }
+
+  // Fallback: closing quote immediately before the final object brace
+  const closeMatch = /"\s*\}\s*$/.exec(after);
+  if (closeMatch?.index != null) {
+    return unescapeJsonStringContents(after.slice(0, closeMatch.index));
+  }
+
+  return null;
+}
+
+/**
+ * Best-effort memory arrays from a broken JSON payload that still has
+ * `"newMemories"` / `"outdatedMemories"` near the end.
+ */
+function parseMemoriesFromBrokenPayload(text: string): CoachMemoryUpdates {
+  const newIdx = text.lastIndexOf('"newMemories"');
+  const outdatedIdx = text.lastIndexOf('"outdatedMemories"');
+  const startIdx =
+    newIdx === -1
+      ? outdatedIdx
+      : outdatedIdx === -1
+        ? newIdx
+        : Math.min(newIdx, outdatedIdx);
+  if (startIdx < 0) {
+    return { newMemories: [], outdatedMemoryIds: [] };
+  }
+
+  const slice = `{${text.slice(startIdx)}`;
+  try {
+    const parsed = JSON.parse(slice) as unknown;
+    return parseCoachMemoryUpdatesFromObject(parsed);
+  } catch {
+    return { newMemories: [], outdatedMemoryIds: [] };
+  }
+}
+
 /**
  * Find the last JSON object in a mixed markdown/JSON response.
  * Used when coach analysis keeps its markdown protocol and appends memory deltas.
@@ -232,6 +310,8 @@ export type ParsedCoachMemoryPayload = {
 /**
  * Extract memory deltas from a JSON object or from JSON appended to markdown.
  * Missing arrays are treated as empty so existing response handling stays intact.
+ * Also recovers `review` / `reply` / `analysis` when the model emitted nearly-JSON
+ * with unescaped quotes inside a long Markdown string field.
  */
 export function parseCoachMemoryPayload(raw: string): ParsedCoachMemoryPayload {
   const text = stripMarkdownFences(raw);
@@ -246,7 +326,7 @@ export function parseCoachMemoryPayload(raw: string): ParsedCoachMemoryPayload {
       };
     }
   } catch {
-    // Fall through to mixed markdown + trailing JSON
+    // Fall through to mixed markdown + trailing JSON / loose recovery
   }
 
   const trailing = extractTrailingJsonObject(text);
@@ -268,6 +348,26 @@ export function parseCoachMemoryPayload(raw: string): ParsedCoachMemoryPayload {
         json: obj,
       };
     }
+  }
+
+  // Recover protocol string fields from invalid JSON (unescaped quotes in Markdown)
+  const looseFields = ["review", "reply", "analysis"] as const;
+  const recovered: Record<string, unknown> = {};
+  for (const field of looseFields) {
+    const value = extractNamedStringFieldLoose(text, field);
+    if (value) recovered[field] = value;
+  }
+  if (Object.keys(recovered).length > 0) {
+    const primary =
+      (typeof recovered.review === "string" && recovered.review) ||
+      (typeof recovered.reply === "string" && recovered.reply) ||
+      (typeof recovered.analysis === "string" && recovered.analysis) ||
+      "";
+    return {
+      updates: parseMemoriesFromBrokenPayload(text),
+      remainder: primary,
+      json: recovered,
+    };
   }
 
   return {
