@@ -100,9 +100,10 @@ Garmin Running Report helps a runner review past training, track race goals, pla
 - Generate a structured plan with phases and an upcoming-week prescription (workouts and rest).
 - Give feedback to adjust the plan; mark completion as runs get linked to planned days.
 - Export individual future workouts to a calendar file.
+- On desktop, print or save the upcoming week as a fridge-friendly PDF (print dialog).
 - On mobile, review the upcoming plan and export workouts without editing settings.
 
-**Typical scenario:** With a marathon event selected and preferred training days set, generate a plan, review this week’s sessions on the phone, and add Tuesday’s workout to the phone calendar.
+**Typical scenario:** With a marathon event selected and preferred training days set, generate a plan, print the upcoming week for the fridge, and on the phone add Tuesday’s workout to the calendar.
 
 ---
 

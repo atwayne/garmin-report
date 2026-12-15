@@ -9,6 +9,11 @@ import type {
   PlanPhase,
   StructuredTrainingPlan,
 } from "@/lib/planTypes";
+import {
+  PlanWeekPrint,
+  PrintWeekIcon,
+  printPlanWeek,
+} from "@/components/plan/PlanWeekPrint";
 
 /** Busy flags shared with PlanModule action handlers */
 type PlanResultsBusy =
@@ -145,6 +150,10 @@ type PlanResultsProps = {
   readyToBuild: boolean;
   busy: PlanResultsBusy;
   refreshing: boolean;
+  /** Linked race name for the printable week header */
+  eventName?: string;
+  /** Linked race date for the printable week header */
+  eventDate?: string;
   onRefreshUpcoming: () => void;
   onExportPlanDayIcs: (day: PlanDayWorkout) => void;
   onToggleUpcomingDaysExpanded: () => void;
@@ -165,12 +174,25 @@ export function PlanResults({
   readyToBuild,
   busy,
   refreshing,
+  eventName,
+  eventDate,
   onRefreshUpcoming,
   onExportPlanDayIcs,
   onToggleUpcomingDaysExpanded,
 }: PlanResultsProps) {
+  const canPrintWeek = Boolean(plan && plan.upcomingDays.length > 0);
+
   return (
     <>
+      {/* Print-only week sheet (desktop Plan); mobile never mounts PlanResults */}
+      {plan && plan.upcomingDays.length > 0 ? (
+        <PlanWeekPrint
+          days={plan.upcomingDays}
+          eventName={eventName}
+          eventDate={eventDate}
+        />
+      ) : null}
+
       {/* Structured plan output */}
       {plan ? (
         <div className="plan-result">
@@ -222,10 +244,20 @@ export function PlanResults({
             </div>
 
             <div className="plan-result__section">
-              {/* Heading + quick refresh (same action as bottom “Refresh upcoming 7 days”) */}
+              {/* Heading + print / refresh actions for the upcoming week */}
               <div className="plan-result__heading-row">
                 <h3 className="plan-result__heading">Upcoming days</h3>
                 <div className="plan-result__heading-actions">
+                  <button
+                    type="button"
+                    className="plan-days__print"
+                    disabled={busy !== "idle" || !canPrintWeek}
+                    aria-label="Print upcoming week"
+                    title="Print upcoming week"
+                    onClick={printPlanWeek}
+                  >
+                    <PrintWeekIcon />
+                  </button>
                   <button
                     type="button"
                     className="plan-days__refresh"

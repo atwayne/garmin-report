@@ -568,6 +568,8 @@ export function PlanModule({ active }: PlanModuleProps) {
         readyToBuild={readyToBuild}
         busy={busy}
         refreshing={refreshing}
+        eventName={goal.eventName}
+        eventDate={goal.eventDate}
         onRefreshUpcoming={() => void handleRefreshUpcoming()}
         onExportPlanDayIcs={(day) => void handleExportPlanDayIcs(day)}
         onToggleUpcomingDaysExpanded={() =>

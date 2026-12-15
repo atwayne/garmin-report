@@ -1019,6 +1019,37 @@ select {
   cursor: not-allowed;
 }
 
+/* Compact print icon next to “Upcoming days” (desktop Plan only) */
+.plan-days__print {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.plan-days__print:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.plan-days__print:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.plan-days__print:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Compact refresh icon next to “Upcoming days” */
 .plan-days__refresh {
   display: inline-flex;
@@ -4201,5 +4232,133 @@ select {
 
   .share-card__main {
     width: min(24rem, 100%);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Printable upcoming week (desktop Plan — issue #31)                         */
+/* Hidden on screen; shown only when data-printing="plan-week" is set.        */
+/* -------------------------------------------------------------------------- */
+
+.plan-week-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
+  /* Drop interactive chrome; keep only the portaled week sheet */
+  html[data-printing="plan-week"] body > *:not(.plan-week-print) {
+    display: none !important;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print {
+    display: block !important;
+    width: 100%;
+    max-width: 190mm;
+    margin: 0 auto;
+    padding: 0;
+    color: #111;
+    background: #fff;
+    font-family: var(--font-sans);
+    font-size: 11pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__header {
+    margin: 0 0 0.85rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1.5pt solid #222;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__title {
+    margin: 0 0 0.2rem;
+    font-size: 16pt;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__range,
+  html[data-printing="plan-week"] .plan-week-print__goal {
+    margin: 0.1rem 0 0;
+    font-size: 10pt;
+    color: #333;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__days {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__day {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    padding: 0.45rem 0.55rem;
+    border: 0.75pt solid #bbb;
+    border-radius: 4pt;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__day--rest {
+    background: #f4f4f4;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__day-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.65rem;
+    margin-bottom: 0.15rem;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__dow {
+    font-weight: 650;
+    min-width: 5.5rem;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__date {
+    font-family: var(--font-mono);
+    font-size: 9.5pt;
+    color: #444;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__type {
+    font-size: 9pt;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #222;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__distance {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 9.5pt;
+    font-weight: 600;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__day-title {
+    font-weight: 600;
+    font-size: 11pt;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__day-description {
+    margin-top: 0.15rem;
+    white-space: pre-wrap;
+  }
+
+  html[data-printing="plan-week"] .plan-week-print__day-notes {
+    margin-top: 0.2rem;
+    font-size: 9.5pt;
+    color: #444;
+    font-style: italic;
   }
 }
