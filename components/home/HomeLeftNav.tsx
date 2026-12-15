@@ -40,6 +40,13 @@ function NavChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
+/** L1 groups that start open; Health stays folded until opened or selected */
+const DEFAULT_EXPANDED_GROUPS: ReadonlySet<HomeNavGroupId> = new Set([
+  "activity",
+  "training",
+  "coach",
+]);
+
 /**
  * Desktop left navigation: L1 groups with L2 leaves (issue #35).
  * Today is a direct leaf; other modules live under Activity / Training /
@@ -49,10 +56,10 @@ function NavChevron({ expanded }: { expanded: boolean }) {
 export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
   // Group that owns the active leaf is always expanded (keeps aria targets mounted)
   const activeGroupId = findHomeNavGroupId(value);
-  // Extra groups the athlete opened manually (independent of the active leaf)
+  // Athlete-toggled expand set; seeded so Activity / Training / Coach open by default
   const [userExpanded, setUserExpanded] = useState<
     ReadonlySet<HomeNavGroupId>
-  >(() => new Set());
+  >(() => new Set(DEFAULT_EXPANDED_GROUPS));
 
   /** Whether an L1 group should show its L2 children */
   const isGroupExpanded = (groupId: HomeNavGroupId) =>
