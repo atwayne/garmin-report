@@ -7,8 +7,9 @@ import { MobileActivities } from "@/components/mobile/MobileActivities";
 import { MobileActivityDetail } from "@/components/mobile/MobileActivityDetail";
 import { MobilePlan } from "@/components/mobile/MobilePlan";
 import { ThemeSwitcher } from "@/components/shell/ThemeSwitcher";
+import { HOME_MODULES } from "@/lib/homeModule";
 import {
-  MOBILE_HOME_TAB,
+  DEFAULT_MOBILE_HOME_TAB,
   MOBILE_HOME_TAB_OPTIONS,
   type MobileHomeTabId,
 } from "@/lib/mobileLayout";
@@ -22,11 +23,12 @@ function readActivityId(pathname: string): string | null {
 /**
  * Distinct phone/tablet shell: compact header, stacked content, bottom tabs.
  * Desktop pages stay unmounted while this experience is active.
+ * Bottom tabs project shared HomeModuleId leaves (see MOBILE_HOME_TAB_IDS).
  */
 export function MobileExperience() {
   const pathname = usePathname();
   const activityId = readActivityId(pathname);
-  const [tab, setTab] = useState<MobileHomeTabId>(MOBILE_HOME_TAB.activities);
+  const [tab, setTab] = useState<MobileHomeTabId>(DEFAULT_MOBILE_HOME_TAB);
   const isHistory = pathname.startsWith("/llm-history");
   const showTabs = activityId == null && !isHistory;
 
@@ -36,11 +38,7 @@ export function MobileExperience() {
         <div>
           <p className="mobile-header__eyebrow">Garmin Running Report</p>
           <h1 className="mobile-header__title">
-            {activityId
-              ? "Activity"
-              : tab === MOBILE_HOME_TAB.plan
-                ? "Plan"
-                : "Activities"}
+            {activityId ? "Activity" : HOME_MODULES[tab].label}
           </h1>
         </div>
         <ThemeSwitcher />
@@ -60,7 +58,7 @@ export function MobileExperience() {
               ← Back to activities
             </Link>
           </section>
-        ) : tab === MOBILE_HOME_TAB.plan ? (
+        ) : tab === "plan" ? (
           <MobilePlan />
         ) : (
           <MobileActivities />
@@ -90,20 +88,16 @@ export function MobileExperience() {
         </nav>
       ) : (
         <nav className="mobile-tabs" aria-label="Mobile sections">
-          <Link
-            className="mobile-tabs__btn"
-            href="/"
-            onClick={() => setTab(MOBILE_HOME_TAB.activities)}
-          >
-            Activities
-          </Link>
-          <Link
-            className="mobile-tabs__btn"
-            href="/"
-            onClick={() => setTab(MOBILE_HOME_TAB.plan)}
-          >
-            Plan
-          </Link>
+          {MOBILE_HOME_TAB_OPTIONS.map((option) => (
+            <Link
+              key={option.id}
+              className="mobile-tabs__btn"
+              href="/"
+              onClick={() => setTab(option.id)}
+            >
+              {option.label}
+            </Link>
+          ))}
         </nav>
       )}
     </div>
