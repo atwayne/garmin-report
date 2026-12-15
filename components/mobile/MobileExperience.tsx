@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MobileActivities } from "@/components/mobile/MobileActivities";
 import { MobileActivityDetail } from "@/components/mobile/MobileActivityDetail";
 import { MobilePlan } from "@/components/mobile/MobilePlan";
@@ -21,6 +21,15 @@ function readActivityId(pathname: string): string | null {
 }
 
 /**
+ * Mobile home panels keyed by projected HomeModuleId leaves.
+ * Keep in sync with MOBILE_HOME_TAB_IDS — TypeScript enforces every tab id.
+ */
+const MOBILE_HOME_PANELS: Record<MobileHomeTabId, () => ReactNode> = {
+  workouts: () => <MobileActivities />,
+  plan: () => <MobilePlan />,
+};
+
+/**
  * Distinct phone/tablet shell: compact header, stacked content, bottom tabs.
  * Desktop pages stay unmounted while this experience is active.
  * Bottom tabs project shared HomeModuleId leaves (see MOBILE_HOME_TAB_IDS).
@@ -31,6 +40,8 @@ export function MobileExperience() {
   const [tab, setTab] = useState<MobileHomeTabId>(DEFAULT_MOBILE_HOME_TAB);
   const isHistory = pathname.startsWith("/llm-history");
   const showTabs = activityId == null && !isHistory;
+  // Default tab label for “back to home” copy (workouts projection)
+  const homeTabLabel = HOME_MODULES[DEFAULT_MOBILE_HOME_TAB].label;
 
   return (
     <div className="mobile-root">
@@ -55,13 +66,11 @@ export function MobileExperience() {
               screen.
             </p>
             <Link className="mobile-back" href="/">
-              ← Back to activities
+              ← Back to {homeTabLabel}
             </Link>
           </section>
-        ) : tab === "plan" ? (
-          <MobilePlan />
         ) : (
-          <MobileActivities />
+          MOBILE_HOME_PANELS[tab]()
         )}
       </main>
 

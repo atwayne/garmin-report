@@ -20,7 +20,12 @@ import {
   formatPace,
   formatPaceRange,
 } from "@/lib/format";
+import { HOME_MODULES } from "@/lib/homeModule";
+import { DEFAULT_MOBILE_HOME_TAB } from "@/lib/mobileLayout";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
+
+/** Back-link label for the default mobile home tab (workouts projection) */
+const MOBILE_HOME_BACK_LABEL = HOME_MODULES[DEFAULT_MOBILE_HOME_TAB].label;
 
 /** Title-case FIT intensity labels for lap cards */
 function formatLapIntensity(intensity: string | null | undefined): string {
@@ -168,7 +173,7 @@ export function MobileActivityDetail({
     return (
       <div>
         <Link className="mobile-back" href="/">
-          ← Activities
+          ← {MOBILE_HOME_BACK_LABEL}
         </Link>
         <p className="error">{error}</p>
       </div>
@@ -179,7 +184,7 @@ export function MobileActivityDetail({
     return (
       <div>
         <Link className="mobile-back" href="/">
-          ← Activities
+          ← {MOBILE_HOME_BACK_LABEL}
         </Link>
         <p className="muted">Activity not found.</p>
       </div>
@@ -214,7 +219,7 @@ export function MobileActivityDetail({
   return (
     <div className="mobile-detail">
       <Link className="mobile-back" href="/">
-        ← Activities
+        ← {MOBILE_HOME_BACK_LABEL}
       </Link>
 
       <section className="mobile-card">
