@@ -4,7 +4,10 @@ import {
   readCoachAnalysis,
   writeCoachAnalysis,
 } from "@/lib/coachStorage";
-import { analyseActivityWithDeepseek } from "@/lib/deepseekCoach";
+import {
+  analyseActivityWithLlm,
+  isLlmProviderConfigError,
+} from "@/lib/llm";
 import { listActivityFueling } from "@/lib/fuelingDb";
 import { formatActivityFuelingPrompt } from "@/lib/fuelingTypes";
 import { getActivityNote, getActivityPlan } from "@/lib/planDb";
@@ -70,7 +73,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 /**
  * POST /api/activities/[id]/analyse
- * Generates a new DeepSeek coach write-up when none is saved yet.
+ * Generates a new LLM coach write-up when none is saved yet.
  * Optional body flags attach previous-3-day health/workouts and today's plan.
  */
 export async function POST(request: NextRequest, context: RouteContext) {
@@ -131,7 +134,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       listActivityFueling(activityId),
     );
 
-    const result = await analyseActivityWithDeepseek(activity, {
+    const result = await analyseActivityWithLlm(activity, {
       workoutsText: loaded?.workoutsText ?? null,
       healthText: loaded?.healthText ?? null,
       // Skip the calendar-day fallback when a manual association is already attached
@@ -144,7 +147,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to analyse activity";
-    const status = message.includes("DEEPSEEK_API_KEY") ? 503 : 500;
+    const status = isLlmProviderConfigError(error) ? 503 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

@@ -144,7 +144,7 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
       setState({
         status: "unsaved",
         analysis: data.analysis.trim(),
-        model: data.model ?? "deepseek",
+        model: data.model ?? "llm",
       });
     } catch (err) {
       const message =
@@ -295,7 +295,7 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
 
           {state.status === "idle" ? (
             <p className="muted">
-              Send this workout&apos;s metrics to DeepSeek for coach feedback on
+              Send this workout&apos;s metrics to the coach model for feedback on
               pacing, effort, and next steps. Save the result to keep it with
               your FIT files.
             </p>
@@ -389,7 +389,7 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
                   ? ` · ${formatSavedAt(state.savedAt)}`
                   : ""}
               </p>
-              {/* DeepSeek returns Markdown; render headings/lists/emphasis properly */}
+              {/* Coach model returns Markdown; render headings/lists/emphasis properly */}
               <div className="coach-response__body">
                 <ReactMarkdown>{analysisText}</ReactMarkdown>
               </div>

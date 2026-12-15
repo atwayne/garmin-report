@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sendCoachMessageWithDeepseek } from "@/lib/deepseekCoach";
 import { listCoachMemories, isCoachMemoryExpired } from "@/lib/coachMemoryDb";
+import {
+  formatGoalLine,
+  isLlmProviderConfigError,
+  sendCoachMessageWithLlm,
+} from "@/lib/llm";
 import { readSavedTrainingPlan } from "@/lib/planDb";
-import { formatGoalLine } from "@/lib/deepseekPlan";
 
 /**
  * POST /api/coach/message
@@ -32,7 +35,7 @@ export async function POST(request: NextRequest) {
       contextLines.push(`Current plan summary: ${saved.plan.summary.trim()}`);
     }
 
-    const result = await sendCoachMessageWithDeepseek(
+    const result = await sendCoachMessageWithLlm(
       message,
       contextLines.length > 0 ? contextLines.join("\n") : null,
     );
@@ -50,7 +53,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to send coach message";
-    const status = message.includes("DEEPSEEK_API_KEY") ? 503 : 500;
+    const status = isLlmProviderConfigError(error) ? 503 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

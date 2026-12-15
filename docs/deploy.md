@@ -175,6 +175,9 @@ kubectl -n garmin-report create secret generic garmin-report-secrets \
   --from-literal=DEEPSEEK_API_KEY='***'
 ```
 
+Optional: set `LLM_PROVIDER` (default `deepseek`) on the Deployment when adding other
+adapters under `lib/llm/providers`.
+
 ```yaml
 existingSecret:
   name: garmin-report-secrets

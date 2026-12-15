@@ -137,7 +137,7 @@ export function MobileCoachAnalyse({ activityId }: MobileCoachAnalyseProps) {
       setState({
         status: "unsaved",
         analysis: data.analysis.trim(),
-        model: data.model ?? "deepseek",
+        model: data.model ?? "llm",
       });
     } catch (err) {
       const message =
@@ -336,7 +336,7 @@ export function MobileCoachAnalyse({ activityId }: MobileCoachAnalyseProps) {
               ? ` · ${formatSavedAt(state.savedAt)}`
               : ""}
           </p>
-          {/* DeepSeek returns Markdown; render headings/lists/emphasis properly */}
+          {/* Coach model returns Markdown; render headings/lists/emphasis properly */}
           <div className="coach-response__body mobile-coach__body">
             <ReactMarkdown>{analysisText}</ReactMarkdown>
           </div>

@@ -72,7 +72,7 @@ type PlanApiState = {
 
 /**
  * Coach / training plan module: feature coordinator for goal, results, chat,
- * and preferences — backed by SQLite + DeepSeek.
+ * and preferences — backed by SQLite + the configured LLM provider.
  */
 export function PlanModule({ homeModule }: PlanModuleProps) {
   const router = useRouter();

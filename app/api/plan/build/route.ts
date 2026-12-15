@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  buildTrainingPlanWithDeepseek,
+  buildTrainingPlanWithLlm,
+  isLlmProviderConfigError,
   parseStructuredTrainingPlan,
-} from "@/lib/deepseekPlan";
+} from "@/lib/llm";
 import { listRaceEvents } from "@/lib/eventDb";
 import {
   appendPlanMessage,
@@ -40,7 +41,7 @@ function resolveExistingPlan(
 
 /**
  * POST /api/plan/build
- * Builds, refines, or lightly refreshes a structured training plan via DeepSeek.
+ * Builds, refines, or lightly refreshes a structured training plan via the LLM.
  * Optional `message` is athlete feedback / extra notes included in the prompt.
  * Refresh mode keeps phases and retunes upcomingDays using optional Garmin context.
  */
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
     const events = listRaceEvents();
 
     // Only send this request's note to the model — stored plan_messages are UI history
-    const result = await buildTrainingPlanWithDeepseek({
+    const result = await buildTrainingPlanWithLlm({
       goal: saved.goal,
       preferences: saved.preferences,
       extraNotes: message,
@@ -159,7 +160,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to build training plan";
-    const status = message.includes("DEEPSEEK_API_KEY") ? 503 : 500;
+    const status = isLlmProviderConfigError(error) ? 503 : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }

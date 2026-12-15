@@ -73,7 +73,7 @@ export function formatCoachMarkdown(
   model: string | null,
 ): string {
   const savedAt = new Date().toISOString();
-  const safeModel = (model ?? "deepseek").replace(/\s+/g, " ").trim();
+  const safeModel = (model ?? "llm").replace(/\s+/g, " ").trim();
   return [
     "---",
     `model: ${safeModel}`,
