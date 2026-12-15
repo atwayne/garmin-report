@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { ChevronIcon } from "@/components/ui/icons";
 import type { LlmLogEntry } from "@/lib/planTypes";
 
 /** Fold long prompt/response bodies past this many characters by default */
@@ -66,24 +68,11 @@ function FoldableMessage({
             onClick={() => setExpanded((prev) => !prev)}
           >
             {/* Chevron rotates when expanded */}
-            <svg
+            <ChevronIcon
               className={`llm-history__expand-icon${
                 expanded ? " llm-history__expand-icon--open" : ""
               }`}
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M6 9l6 6 6-6"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            />
           </button>
         ) : null}
       </div>
@@ -195,19 +184,19 @@ export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
   }, [active]);
 
   if (error) {
-    return <p className="error">{error}</p>;
+    return <AsyncStatus error={error} />;
   }
 
   if (logs == null) {
-    return <p className="muted">Loading LLM history…</p>;
+    return <AsyncStatus loading loadingText="Loading LLM history…" />;
   }
 
   if (logs.length === 0) {
     return (
-      <p className="muted">
-        No LLM requests logged yet. Build a plan or analyse a workout to see
-        history here.
-      </p>
+      <AsyncStatus
+        empty
+        emptyText="No LLM requests logged yet. Build a plan or analyse a workout to see history here."
+      />
     );
   }
 

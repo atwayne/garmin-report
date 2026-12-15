@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { DeleteIcon, EditIcon } from "@/components/ui/icons";
 import { Markdown } from "@/components/ui/Markdown";
 import type { CoachReviewPeriod } from "@/lib/coachReviewTypes";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
@@ -56,51 +58,6 @@ const REVIEW_QUICK_ACTIONS = [
     label: "What about last month?",
   },
 ];
-
-/** Shared 16×16 stroke icon props for Coach action buttons */
-const ICON_PROPS = {
-  width: 16,
-  height: 16,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  "aria-hidden": true as const,
-};
-
-/** Compose glyph used to expand the collapsed Tell Coach input */
-function TellCoachIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M13.5 6.5 17.5 10.5"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/** Trash glyph for deleting a persisted memory */
-function DeleteMemoryIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M3 6h18M9 6V4h6v2M8 6l1 14h6l1-14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 /** Format stored creation / expiration values for the memory list */
 function formatMemoryDate(value: string): string {
@@ -389,7 +346,7 @@ export function CoachModule({ section, active }: CoachModuleProps) {
               title={composerOpen ? "Collapse Tell Coach" : "Tell Coach"}
               onClick={() => setComposerOpen((prev) => !prev)}
             >
-              <TellCoachIcon />
+              <EditIcon />
             </button>
           </div>
 
@@ -442,16 +399,14 @@ export function CoachModule({ section, active }: CoachModuleProps) {
             </form>
           ) : null}
 
-          {error ? <p className="error coach-module__error">{error}</p> : null}
+          <AsyncStatus error={error} errorClassName="coach-module__error" />
 
           {reply ? (
             <div className="coach-tell__reply">
               <p className="coach-response__meta muted">
                 Coach reply{replyModel ? ` · via ${replyModel}` : ""}
               </p>
-              <div className="coach-response__body">
-                <Markdown>{reply}</Markdown>
-              </div>
+              <Markdown source={reply} className="coach-response__body" />
             </div>
           ) : null}
 
@@ -484,9 +439,10 @@ export function CoachModule({ section, active }: CoachModuleProps) {
               {reviewReply.saveError ? (
                 <p className="error">{reviewReply.saveError}</p>
               ) : null}
-              <div className="coach-response__body">
-                <Markdown>{reviewReply.review}</Markdown>
-              </div>
+              <Markdown
+                source={reviewReply.review}
+                className="coach-response__body"
+              />
             </div>
           ) : null}
 
@@ -551,17 +507,17 @@ export function CoachModule({ section, active }: CoachModuleProps) {
             </div>
           </div>
 
-          {error ? <p className="error coach-module__error">{error}</p> : null}
+          <AsyncStatus error={error} errorClassName="coach-module__error" />
 
           <div className="coach-memories">
             {loading ? (
-              <p className="muted">Loading memories…</p>
+              <AsyncStatus loading loadingText="Loading memories…" />
             ) : memories.length === 0 ? (
-              <p className="muted coach-memories__empty">
-                No memories yet. The coach creates them from durable facts,
-                preferences, injuries, and patterns that should influence later
-                requests.
-              </p>
+              <AsyncStatus
+                empty
+                emptyText="No memories yet. The coach creates them from durable facts, preferences, injuries, and patterns that should influence later requests."
+                className="coach-memories__empty"
+              />
             ) : (
               <ul className="coach-memories__list">
                 {memories.map((memory) => (
@@ -583,7 +539,7 @@ export function CoachModule({ section, active }: CoachModuleProps) {
                       aria-label={`Delete memory: ${memory.information}`}
                       onClick={() => void handleDelete(memory)}
                     >
-                      <DeleteMemoryIcon />
+                      <DeleteIcon />
                     </button>
                   </li>
                 ))}

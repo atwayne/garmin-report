@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
 
 /** Theme colors read from CSS variables for Recharts (needs concrete strings) */
 export type ChartTheme = {
@@ -65,13 +66,13 @@ export function ChartStatus({
   loading?: boolean;
   empty: boolean;
 }) {
-  if (loading) {
-    return <p className="muted health-chart__status">Loading…</p>;
-  }
-  if (empty) {
-    return (
-      <p className="muted health-chart__status">No data in this range.</p>
-    );
-  }
-  return null;
+  return (
+    <AsyncStatus
+      loading={loading}
+      empty={empty}
+      loadingText="Loading…"
+      emptyText="No data in this range."
+      className="health-chart__status"
+    />
+  );
 }

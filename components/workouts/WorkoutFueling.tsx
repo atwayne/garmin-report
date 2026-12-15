@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { DeleteIcon, EditIcon, ICON_PROPS } from "@/components/ui/icons";
 import {
   FUELING_KINDS,
   formatActivityFuelingSummary,
@@ -33,16 +35,7 @@ const EMPTY_DRAFT: FuelingDraft = {
   distanceKm: "",
 };
 
-/** Shared 16×16 stroke icon props for fueling controls */
-const ICON_PROPS = {
-  width: 16,
-  height: 16,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  "aria-hidden": true as const,
-};
-
-/** Bottle / gel glyph used as the expand-collapse control */
+/** Bottle / gel glyph used as the expand-collapse control (domain-specific) */
 function FuelingIcon() {
   return (
     <svg {...ICON_PROPS}>
@@ -57,42 +50,6 @@ function FuelingIcon() {
         stroke="currentColor"
         strokeWidth="1.75"
         strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/** Pencil glyph for editing a logged entry */
-function EditEntryIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M12 20h9"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Trash glyph for removing a logged entry */
-function DeleteEntryIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M3 6h18M9 6V4h6v2M8 6l1 14h6l1-14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   );
@@ -328,7 +285,7 @@ export function WorkoutFueling({
         </button>
       </div>
 
-      {loading ? <p className="muted">Loading fueling…</p> : null}
+      <AsyncStatus loading={loading} loadingText="Loading fueling…" />
 
       {!loading && !expanded ? (
         <p className="workout-fueling__summary">
@@ -338,11 +295,13 @@ export function WorkoutFueling({
 
       {!loading && expanded ? (
         <div className="workout-fueling__editor">
-          {error ? <p className="error">{error}</p> : null}
+          <AsyncStatus
+            error={error}
+            empty={entries.length === 0}
+            emptyText="No fueling recorded for this workout yet."
+          />
 
-          {entries.length === 0 ? (
-            <p className="muted">No fueling recorded for this workout yet.</p>
-          ) : (
+          {entries.length === 0 ? null : (
             <ul className="workout-fueling__list">
               {entries.map((entry) => (
                 <li key={entry.id} className="workout-fueling__item">
@@ -370,7 +329,7 @@ export function WorkoutFueling({
                       aria-label={`Edit ${formatFuelingEntrySummary(entry)}`}
                       onClick={() => startEdit(entry)}
                     >
-                      <EditEntryIcon />
+                      <EditIcon />
                     </button>
                     <button
                       type="button"
@@ -380,7 +339,7 @@ export function WorkoutFueling({
                       aria-label={`Remove ${formatFuelingEntrySummary(entry)}`}
                       onClick={() => void handleDelete(entry)}
                     >
-                      <DeleteEntryIcon />
+                      <DeleteIcon />
                     </button>
                   </div>
                 </li>
@@ -565,9 +524,7 @@ export function WorkoutFueling({
         </div>
       ) : null}
 
-      {!loading && !expanded && error ? (
-        <p className="error">{error}</p>
-      ) : null}
+      {!loading && !expanded ? <AsyncStatus error={error} /> : null}
     </section>
   );
 }

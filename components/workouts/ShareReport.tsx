@@ -8,6 +8,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { Modal } from "@/components/ui/Modal";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getCourseThumbnailCategory } from "@/lib/courseThumbnail";
 import {
@@ -311,33 +312,9 @@ export function ShareReport({
     [from, to],
   );
 
-  // Close on Escape and lock background scroll while the overlay is open
+  // Reset export feedback whenever the dialog reopens
   useEffect(() => {
-    if (!open) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  // Focus the close control when the dialog opens for keyboard users
-  useEffect(() => {
-    if (open) {
-      closeRef.current?.focus();
-      // Reset export feedback whenever the dialog reopens
-      setSaveState("idle");
-    }
+    if (open) setSaveState("idle");
   }, [open]);
 
   /** Capture the share card DOM node and download it as a PNG */
@@ -383,68 +360,59 @@ export function ShareReport({
         <ShareIcon />
       </button>
 
-      {open && totals ? (
-        <div
-          className="share-overlay"
-          role="presentation"
-          onClick={(event) => {
-            // Only dismiss when clicking the dimmed backdrop
-            if (event.target === event.currentTarget) {
-              setOpen(false);
-            }
-          }}
+      {totals ? (
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          labelledBy={titleId}
+          overlayClassName="share-overlay"
+          panelClassName="share-dialog"
+          initialFocusRef={closeRef}
         >
-          <div
-            className="share-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-          >
-            <div className="share-dialog__chrome">
-              <div className="share-dialog__intro">
-                <h2 id={titleId} className="share-dialog__title">
-                  Share · {rangeTitle}
-                </h2>
-                <p className="share-dialog__hint">
-                  {saveState === "error"
-                    ? "Could not save the image. Try again."
-                    : "Save this card as an image to post on social media."}
-                </p>
-              </div>
-              <div className="share-dialog__actions">
-                <button
-                  type="button"
-                  className="share-dialog__save"
-                  disabled={saveState === "saving"}
-                  aria-busy={saveState === "saving"}
-                  onClick={() => {
-                    void handleSaveImage();
-                  }}
-                >
-                  {saveState === "saving" ? "Saving…" : "Save image"}
-                </button>
-                <button
-                  ref={closeRef}
-                  type="button"
-                  className="share-dialog__close"
-                  aria-label="Close share summary"
-                  onClick={() => setOpen(false)}
-                >
-                  Close
-                </button>
-              </div>
+          <div className="share-dialog__chrome">
+            <div className="share-dialog__intro">
+              <h2 id={titleId} className="share-dialog__title">
+                Share · {rangeTitle}
+              </h2>
+              <p className="share-dialog__hint">
+                {saveState === "error"
+                  ? "Could not save the image. Try again."
+                  : "Save this card as an image to post on social media."}
+              </p>
             </div>
-
-            <ShareCard
-              activities={activities}
-              totals={totals}
-              from={from}
-              to={to}
-              rangeTitle={rangeTitle}
-              cardRef={cardRef}
-            />
+            <div className="share-dialog__actions">
+              <button
+                type="button"
+                className="share-dialog__save"
+                disabled={saveState === "saving"}
+                aria-busy={saveState === "saving"}
+                onClick={() => {
+                  void handleSaveImage();
+                }}
+              >
+                {saveState === "saving" ? "Saving…" : "Save image"}
+              </button>
+              <button
+                ref={closeRef}
+                type="button"
+                className="share-dialog__close"
+                aria-label="Close share summary"
+                onClick={() => setOpen(false)}
+              >
+                Close
+              </button>
+            </div>
           </div>
-        </div>
+
+          <ShareCard
+            activities={activities}
+            totals={totals}
+            from={from}
+            to={to}
+            rangeTitle={rangeTitle}
+            cardRef={cardRef}
+          />
+        </Modal>
       ) : null}
     </>
   );

@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import {
+  AddIcon,
+  DeleteIcon,
+  EditIcon,
+  ExportIcon,
+} from "@/components/ui/icons";
 import {
   DISTANCE_PRESETS,
   EMPTY_RACE_EVENT_INPUT,
@@ -16,88 +23,6 @@ import {
   eventIcsFilename,
   raceEventToIcalEvent,
 } from "@/lib/icalendar";
-
-/** Shared 16×16 stroke icon props for events action buttons */
-const ICON_PROPS = {
-  width: 16,
-  height: 16,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  "aria-hidden": true as const,
-};
-
-/** Calendar / .ics export glyph */
-function ExportIcsIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <rect
-        x="3"
-        y="5"
-        width="18"
-        height="16"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M3 10h18M8 3v4M16 3v4"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/** Plus glyph for creating an event */
-function AddEventIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M12 5v14M5 12h14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/** Pencil glyph for editing an event */
-function EditEventIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M12 20h9"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Trash glyph for deleting an event */
-function DeleteEventIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M3 6h18M9 6V4h6v2M8 6l1 14h6l1-14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 type EventsModuleProps = {
   /** Whether Events is the selected home tab (gates event list loads) */
@@ -358,7 +283,7 @@ export function EventsModule({ active }: EventsModuleProps) {
         className="panel events-module"
         aria-labelledby="home-module-tab-events"
       >
-        <p className="muted">Loading events…</p>
+        <AsyncStatus loading loadingText="Loading events…" />
       </section>
     );
   }
@@ -386,13 +311,13 @@ export function EventsModule({ active }: EventsModuleProps) {
               title="Add event"
               aria-label="Add event"
             >
-              <AddEventIcon />
+              <AddIcon />
             </button>
           ) : null}
         </div>
       </div>
 
-      {error ? <p className="error events-module__error">{error}</p> : null}
+      <AsyncStatus error={error} errorClassName="events-module__error" />
 
       {formOpen ? (
         <div className="events-form" role="form" aria-labelledby={formTitleId}>
@@ -583,9 +508,11 @@ export function EventsModule({ active }: EventsModuleProps) {
       ) : null}
 
       {events.length === 0 && !formOpen ? (
-        <p className="events-module__empty muted">
-          No events yet. Add a race to use it as your training plan target.
-        </p>
+        <AsyncStatus
+          empty
+          emptyText="No events yet. Add a race to use it as your training plan target."
+          className="events-module__empty"
+        />
       ) : (
         <ul className="events-list">
           {events.map((event) => (
@@ -618,7 +545,7 @@ export function EventsModule({ active }: EventsModuleProps) {
                   aria-label={`Export ${event.name} to iCalendar`}
                   onClick={() => handleExportEventIcs(event)}
                 >
-                  <ExportIcsIcon />
+                  <ExportIcon />
                 </button>
                 <button
                   type="button"
@@ -628,7 +555,7 @@ export function EventsModule({ active }: EventsModuleProps) {
                   aria-label={`Edit ${event.name}`}
                   onClick={() => startEdit(event)}
                 >
-                  <EditEventIcon />
+                  <EditIcon />
                 </button>
                 <button
                   type="button"
@@ -646,7 +573,7 @@ export function EventsModule({ active }: EventsModuleProps) {
                   }
                   onClick={() => void handleDelete(event)}
                 >
-                  <DeleteEventIcon />
+                  <DeleteIcon />
                 </button>
               </div>
             </li>

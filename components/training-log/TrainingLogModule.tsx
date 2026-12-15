@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { distanceGoalPercent } from "@/lib/distanceGoalTypes";
 import { formatDistanceKm } from "@/lib/format";
@@ -256,10 +257,12 @@ export function TrainingLogModule({ active }: TrainingLogModuleProps) {
           ))}
         </ul>
 
-        {error ? <p className="error">{error}</p> : null}
-        {loading && activities.length === 0 ? (
-          <p className="muted">Loading training log…</p>
-        ) : (
+        <AsyncStatus
+          loading={loading && activities.length === 0}
+          error={error}
+          loadingText="Loading training log…"
+        />
+        {loading && activities.length === 0 ? null : (
           <div className="training-log">
             <div className="training-log__header" aria-hidden="true">
               <div className="training-log__week-meta training-log__week-meta--spacer" />

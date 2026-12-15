@@ -1,6 +1,12 @@
 "use client";
 
 import {
+  PlanWeekPrint,
+  PrintWeekIcon,
+  printPlanWeek,
+} from "@/components/plan/PlanWeekPrint";
+import { ExportIcon } from "@/components/ui/icons";
+import {
   isPlanRestDay,
   type PlanOverview,
 } from "@/lib/planOverview";
@@ -9,11 +15,6 @@ import type {
   PlanPhase,
   StructuredTrainingPlan,
 } from "@/lib/planTypes";
-import {
-  PlanWeekPrint,
-  PrintWeekIcon,
-  printPlanWeek,
-} from "@/components/plan/PlanWeekPrint";
 
 /** Busy flags shared with PlanModule action handlers */
 type PlanResultsBusy =
@@ -41,35 +42,6 @@ function formatSavedAt(savedAt: string): string {
   const date = new Date(savedAt);
   if (Number.isNaN(date.getTime())) return savedAt;
   return date.toLocaleString();
-}
-
-/** Calendar / .ics export glyph (matches Events module) */
-function ExportIcsIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect
-        x="3"
-        y="5"
-        width="18"
-        height="16"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M3 10h18M8 3v4M16 3v4"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
 }
 
 type PlanOverviewCardProps = {
@@ -338,7 +310,7 @@ export function PlanResults({
                           aria-label={`Export ${day.title || day.type} on ${day.date} to iCalendar`}
                           onClick={() => onExportPlanDayIcs(day)}
                         >
-                          <ExportIcsIcon />
+                          <ExportIcon size={14} />
                         </button>
                       </div>
                       <div className="plan-days__title">{day.title}</div>

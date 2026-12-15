@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { Modal } from "@/components/ui/Modal";
 import { formatPlanLinkOptionLabel } from "@/lib/format";
 import type { PlanDayWorkout } from "@/lib/planTypes";
 
@@ -102,27 +104,6 @@ export function WorkoutPlanLink({ activityId }: WorkoutPlanLinkProps) {
       cancelled = true;
     };
   }, [activityId]);
-
-  // Escape closes the selector; lock body scroll while open
-  useEffect(() => {
-    if (!dialog.open) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setDialog((prev) => ({ ...prev, open: false, error: null }));
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [dialog.open]);
 
   function openSelector() {
     if (state.status === "loading") return;
@@ -248,13 +229,11 @@ export function WorkoutPlanLink({ activityId }: WorkoutPlanLinkProps) {
           </div>
         </div>
 
-        {state.status === "loading" ? (
-          <p className="muted">Loading scheduled plan…</p>
-        ) : null}
-
-        {state.status === "error" && !plan ? (
-          <p className="error">{state.message}</p>
-        ) : null}
+        <AsyncStatus
+          loading={state.status === "loading"}
+          error={state.status === "error" && !plan ? state.message : null}
+          loadingText="Loading scheduled plan…"
+        />
 
         {state.status !== "loading" && plan ? (
           <div className="plan-days__item workout-plan-link__day">
@@ -294,145 +273,137 @@ export function WorkoutPlanLink({ activityId }: WorkoutPlanLinkProps) {
         ) : null}
       </section>
 
-      {dialog.open ? (
-        <div
-          className="plan-settings-overlay"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeSelector();
-          }}
-        >
-          <div
-            className="plan-settings"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
+      <Modal
+        open={dialog.open}
+        onClose={closeSelector}
+        labelledBy={titleId}
+        overlayClassName="plan-settings-overlay"
+        panelClassName="plan-settings"
+        initialFocusRef={closeRef}
+      >
+        <div className="plan-settings__header">
+          <h3 id={titleId} className="plan-settings__title">
+            Associate scheduled plan
+          </h3>
+          <button
+            ref={closeRef}
+            type="button"
+            className="plan-settings__close"
+            onClick={closeSelector}
+            disabled={dialog.saving}
           >
-            <div className="plan-settings__header">
-              <h3 id={titleId} className="plan-settings__title">
-                Associate scheduled plan
-              </h3>
-              <button
-                ref={closeRef}
-                type="button"
-                className="plan-settings__close"
-                onClick={closeSelector}
-                disabled={dialog.saving}
-              >
-                Close
-              </button>
-            </div>
+            Close
+          </button>
+        </div>
 
-            <div className="plan-settings__body">
-              <fieldset className="plan-settings__fieldset">
-                <legend className="plan-settings__legend">
-                  Plans in the next few days
-                </legend>
-                <p className="plan-settings__hint muted">
-                  Choose a plan from yesterday through the next three days, or
-                  clear the association.
-                </p>
+        <div className="plan-settings__body">
+          <fieldset className="plan-settings__fieldset">
+            <legend className="plan-settings__legend">
+              Plans in the next few days
+            </legend>
+            <p className="plan-settings__hint muted">
+              Choose a plan from yesterday through the next three days, or clear
+              the association.
+            </p>
 
-                <div className="workout-plan-link__options" role="radiogroup">
-                  <label className="filter-check workout-plan-link__option">
+            <div className="workout-plan-link__options" role="radiogroup">
+              <label className="filter-check workout-plan-link__option">
+                <input
+                  type="radio"
+                  name="workout-plan-link"
+                  value={NO_PLAN_VALUE}
+                  // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                  suppressHydrationWarning
+                  checked={dialog.draftDate == null}
+                  disabled={dialog.saving}
+                  onChange={() =>
+                    setDialog((prev) => ({
+                      ...prev,
+                      draftDate: null,
+                      error: null,
+                    }))
+                  }
+                />
+                No plan
+              </label>
+
+              {/* Keep a stale selection visible so the athlete can clear or replace it */}
+              {draftOutsideOptions && dialog.draftDate ? (
+                <label className="filter-check workout-plan-link__option">
+                  <input
+                    type="radio"
+                    name="workout-plan-link"
+                    value={dialog.draftDate}
+                    // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                    suppressHydrationWarning
+                    checked
+                    disabled={dialog.saving}
+                    onChange={() => undefined}
+                  />
+                  {formatPlanLinkOptionLabel(
+                    plan?.title ?? "Current link",
+                    dialog.draftDate,
+                    today,
+                  )}{" "}
+                  <span className="muted">(outside window)</span>
+                </label>
+              ) : null}
+
+              {options.map((day) => {
+                const label = formatPlanLinkOptionLabel(
+                  day.title,
+                  day.date,
+                  today,
+                );
+                return (
+                  <label
+                    key={day.date}
+                    className="filter-check workout-plan-link__option"
+                  >
                     <input
                       type="radio"
                       name="workout-plan-link"
-                      value={NO_PLAN_VALUE}
+                      value={day.date}
                       // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
                       suppressHydrationWarning
-                      checked={dialog.draftDate == null}
+                      checked={dialog.draftDate === day.date}
                       disabled={dialog.saving}
                       onChange={() =>
                         setDialog((prev) => ({
                           ...prev,
-                          draftDate: null,
+                          draftDate: day.date,
                           error: null,
                         }))
                       }
                     />
-                    No plan
+                    {label}
                   </label>
-
-                  {/* Keep a stale selection visible so the athlete can clear or replace it */}
-                  {draftOutsideOptions && dialog.draftDate ? (
-                    <label className="filter-check workout-plan-link__option">
-                      <input
-                        type="radio"
-                        name="workout-plan-link"
-                        value={dialog.draftDate}
-                        // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-                        suppressHydrationWarning
-                        checked
-                        disabled={dialog.saving}
-                        onChange={() => undefined}
-                      />
-                      {formatPlanLinkOptionLabel(
-                        plan?.title ?? "Current link",
-                        dialog.draftDate,
-                        today,
-                      )}{" "}
-                      <span className="muted">(outside window)</span>
-                    </label>
-                  ) : null}
-
-                  {options.map((day) => {
-                    const label = formatPlanLinkOptionLabel(
-                      day.title,
-                      day.date,
-                      today,
-                    );
-                    return (
-                      <label
-                        key={day.date}
-                        className="filter-check workout-plan-link__option"
-                      >
-                        <input
-                          type="radio"
-                          name="workout-plan-link"
-                          value={day.date}
-                          // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-                          suppressHydrationWarning
-                          checked={dialog.draftDate === day.date}
-                          disabled={dialog.saving}
-                          onChange={() =>
-                            setDialog((prev) => ({
-                              ...prev,
-                              draftDate: day.date,
-                              error: null,
-                            }))
-                          }
-                        />
-                        {label}
-                      </label>
-                    );
-                  })}
-                </div>
-
-                {options.length === 0 ? (
-                  <p className="muted">
-                    No scheduled plans in this window. Build or refresh the plan
-                    module first.
-                  </p>
-                ) : null}
-              </fieldset>
-
-              {dialog.error ? <p className="error">{dialog.error}</p> : null}
+                );
+              })}
             </div>
 
-            <div className="plan-settings__footer">
-              <button
-                type="button"
-                className="btn btn--active"
-                disabled={dialog.saving || !dirty}
-                onClick={() => void handleSave()}
-              >
-                {dialog.saving ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </div>
+            {options.length === 0 ? (
+              <p className="muted">
+                No scheduled plans in this window. Build or refresh the plan
+                module first.
+              </p>
+            ) : null}
+          </fieldset>
+
+          {dialog.error ? <p className="error">{dialog.error}</p> : null}
         </div>
-      ) : null}
+
+        <div className="plan-settings__footer">
+          <button
+            type="button"
+            className="btn btn--active"
+            disabled={dialog.saving || !dirty}
+            onClick={() => void handleSave()}
+          >
+            {dialog.saving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </Modal>
     </>
   );
 }

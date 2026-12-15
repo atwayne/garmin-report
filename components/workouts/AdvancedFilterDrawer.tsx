@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { Modal } from "@/components/ui/Modal";
 import {
   dedupeTagNames,
   normalizeTagName,
@@ -42,33 +44,6 @@ export function AdvancedFilterDrawer({
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const active = hasActiveAdvancedFilters(value);
-
-  // Close on Escape and lock background scroll while the drawer is open
-  useEffect(() => {
-    if (!open) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
-  // Focus the close control when the drawer opens for keyboard users
-  useEffect(() => {
-    if (open) {
-      closeRef.current?.focus();
-    }
-  }, [open]);
 
   // Refresh used tags whenever the drawer opens so new labels appear
   useEffect(() => {
@@ -152,197 +127,184 @@ export function AdvancedFilterDrawer({
         {active ? <span className="filter-trigger__dot" aria-hidden="true" /> : null}
       </button>
 
-      {open ? (
-        <div
-          className="filter-overlay"
-          role="presentation"
-          onClick={(event) => {
-            // Only dismiss when clicking the dimmed backdrop
-            if (event.target === event.currentTarget) {
-              setOpen(false);
-            }
-          }}
-        >
-          <aside
-            className="filter-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        labelledBy={titleId}
+        overlayClassName="filter-overlay"
+        panelClassName="filter-drawer"
+        panelAs="aside"
+        initialFocusRef={closeRef}
+      >
+        <header className="filter-drawer__header">
+          <h2 id={titleId} className="filter-drawer__title">
+            Advanced filters
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            className="filter-drawer__close"
+            aria-label="Close advanced filters"
+            onClick={() => setOpen(false)}
           >
-            <header className="filter-drawer__header">
-              <h2 id={titleId} className="filter-drawer__title">
-                Advanced filters
-              </h2>
-              <button
-                ref={closeRef}
-                type="button"
-                className="filter-drawer__close"
-                aria-label="Close advanced filters"
-                onClick={() => setOpen(false)}
-              >
-                Close
-              </button>
-            </header>
+            Close
+          </button>
+        </header>
 
-            <div className="filter-drawer__body">
-              <label className="filter-check">
+        <div className="filter-drawer__body">
+          <label className="filter-check">
+            <input
+              type="checkbox"
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
+              checked={value.raceOnly}
+              onChange={(event) =>
+                onChange({ ...value, raceOnly: event.target.checked })
+              }
+            />
+            <span>Race only</span>
+          </label>
+          <p className="filter-drawer__hint">
+            Show activities marked as a race in Garmin.
+          </p>
+
+          <fieldset className="filter-distance">
+            <legend className="filter-distance__legend">
+              Distance range (km)
+            </legend>
+            <div className="filter-distance__fields">
+              <label className="filter-distance__field">
+                <span>Min</span>
                 <input
-                  type="checkbox"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.1"
+                  placeholder="Any"
                   // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
                   suppressHydrationWarning
-                  checked={value.raceOnly}
+                  value={value.minDistanceKm}
                   onChange={(event) =>
-                    onChange({ ...value, raceOnly: event.target.checked })
+                    onChange({
+                      ...value,
+                      minDistanceKm: event.target.value,
+                    })
                   }
                 />
-                <span>Race only</span>
               </label>
-              <p className="filter-drawer__hint">
-                Show activities marked as a race in Garmin.
-              </p>
-
-              <fieldset className="filter-distance">
-                <legend className="filter-distance__legend">
-                  Distance range (km)
-                </legend>
-                <div className="filter-distance__fields">
-                  <label className="filter-distance__field">
-                    <span>Min</span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="0.1"
-                      placeholder="Any"
-                      // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-                      suppressHydrationWarning
-                      value={value.minDistanceKm}
-                      onChange={(event) =>
-                        onChange({
-                          ...value,
-                          minDistanceKm: event.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <span className="filter-distance__sep" aria-hidden="true">
-                    –
-                  </span>
-                  <label className="filter-distance__field">
-                    <span>Max</span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="0.1"
-                      placeholder="Any"
-                      // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-                      suppressHydrationWarning
-                      value={value.maxDistanceKm}
-                      onChange={(event) =>
-                        onChange({
-                          ...value,
-                          maxDistanceKm: event.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-
-                <div
-                  className="filter-distance__presets"
-                  role="group"
-                  aria-label="Distance presets"
-                >
-                  {DISTANCE_PRESETS.map((preset) => {
-                    const selected =
-                      value.minDistanceKm === preset.minKm &&
-                      value.maxDistanceKm === preset.maxKm;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        className={
-                          selected ? "btn btn--active" : "btn"
-                        }
-                        aria-pressed={selected}
-                        onClick={() =>
-                          onChange({
-                            ...value,
-                            minDistanceKm: preset.minKm,
-                            maxDistanceKm: preset.maxKm,
-                          })
-                        }
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              {/* Athlete tags from training_plan.db (issue #15) */}
-              <fieldset className="filter-tags">
-                <legend className="filter-tags__legend">Tags</legend>
-                <p className="filter-drawer__hint">
-                  Show workouts that have any of the selected tags.
-                </p>
-                {tagsLoading ? (
-                  <p className="filter-tags__empty muted">Loading tags…</p>
-                ) : null}
-                {tagsError ? <p className="error">{tagsError}</p> : null}
-                {!tagsLoading && !tagsError && tagOptions.length === 0 ? (
-                  <p className="filter-tags__empty muted">
-                    No tags yet. Add tags on a workout detail page.
-                  </p>
-                ) : null}
-                {!tagsLoading && tagOptions.length > 0 ? (
-                  <div
-                    className="filter-tags__presets"
-                    role="group"
-                    aria-label="Workout tags"
-                  >
-                    {tagOptions.map((tag) => {
-                      const selected = value.tags.some(
-                        (name) => normalizeTagName(name) === tag.key,
-                      );
-                      return (
-                        <button
-                          key={tag.key}
-                          type="button"
-                          className={selected ? "btn btn--active" : "btn"}
-                          aria-pressed={selected}
-                          onClick={() => toggleTag(tag.name)}
-                        >
-                          {tag.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </fieldset>
+              <span className="filter-distance__sep" aria-hidden="true">
+                –
+              </span>
+              <label className="filter-distance__field">
+                <span>Max</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.1"
+                  placeholder="Any"
+                  // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                  suppressHydrationWarning
+                  value={value.maxDistanceKm}
+                  onChange={(event) =>
+                    onChange({
+                      ...value,
+                      maxDistanceKm: event.target.value,
+                    })
+                  }
+                />
+              </label>
             </div>
 
-            <footer className="filter-drawer__footer">
-              <button
-                type="button"
-                className="btn"
-                disabled={!active}
-                onClick={() => onChange(DEFAULT_ADVANCED_FILTERS)}
+            <div
+              className="filter-distance__presets"
+              role="group"
+              aria-label="Distance presets"
+            >
+              {DISTANCE_PRESETS.map((preset) => {
+                const selected =
+                  value.minDistanceKm === preset.minKm &&
+                  value.maxDistanceKm === preset.maxKm;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={selected ? "btn btn--active" : "btn"}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      onChange({
+                        ...value,
+                        minDistanceKm: preset.minKm,
+                        maxDistanceKm: preset.maxKm,
+                      })
+                    }
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Athlete tags from training_plan.db (issue #15) */}
+          <fieldset className="filter-tags">
+            <legend className="filter-tags__legend">Tags</legend>
+            <p className="filter-drawer__hint">
+              Show workouts that have any of the selected tags.
+            </p>
+            <AsyncStatus
+              loading={tagsLoading}
+              error={tagsError}
+              empty={tagOptions.length === 0}
+              loadingText="Loading tags…"
+              emptyText="No tags yet. Add tags on a workout detail page."
+              className="filter-tags__empty"
+            />
+            {!tagsLoading && tagOptions.length > 0 ? (
+              <div
+                className="filter-tags__presets"
+                role="group"
+                aria-label="Workout tags"
               >
-                Clear filters
-              </button>
-              <button
-                type="button"
-                className="filter-drawer__done"
-                onClick={() => setOpen(false)}
-              >
-                Done
-              </button>
-            </footer>
-          </aside>
+                {tagOptions.map((tag) => {
+                  const selected = value.tags.some(
+                    (name) => normalizeTagName(name) === tag.key,
+                  );
+                  return (
+                    <button
+                      key={tag.key}
+                      type="button"
+                      className={selected ? "btn btn--active" : "btn"}
+                      aria-pressed={selected}
+                      onClick={() => toggleTag(tag.name)}
+                    >
+                      {tag.name}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </fieldset>
         </div>
-      ) : null}
+
+        <footer className="filter-drawer__footer">
+          <button
+            type="button"
+            className="btn"
+            disabled={!active}
+            onClick={() => onChange(DEFAULT_ADVANCED_FILTERS)}
+          >
+            Clear filters
+          </button>
+          <button
+            type="button"
+            className="filter-drawer__done"
+            onClick={() => setOpen(false)}
+          >
+            Done
+          </button>
+        </footer>
+      </Modal>
     </>
   );
 }

@@ -390,9 +390,7 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
                   : ""}
               </p>
               {/* Coach model returns Markdown; render headings/lists/emphasis properly */}
-              <div className="coach-response__body">
-                <Markdown>{analysisText}</Markdown>
-              </div>
+              <Markdown source={analysisText} className="coach-response__body" />
             </div>
           ) : null}
         </div>

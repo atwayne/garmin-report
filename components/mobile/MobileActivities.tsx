@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import {
   formatDate,
@@ -128,16 +129,13 @@ export function MobileActivities() {
         </div>
       ) : null}
 
-      {error ? <p className="error">{error}</p> : null}
-
-      {loading && activities.length === 0 ? (
-        <p className="muted">Loading activities…</p>
-      ) : null}
-
-      {!loading && activities.length === 0 && !error ? (
-        <p className="muted">No running activities in this date range.</p>
-      ) : null}
-
+      <AsyncStatus
+        loading={loading && activities.length === 0}
+        error={error}
+        empty={!loading && activities.length === 0 && !error}
+        loadingText="Loading activities…"
+        emptyText="No running activities in this date range."
+      />
       <ul className="mobile-activity-list">
         {activities.map((activity) => {
           // Badge text matches stored effect names such as aerobic_base

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { ExportIcon } from "@/components/ui/icons";
 import { toLocalDateString } from "@/lib/format";
 import { canExportPlanDayIcs } from "@/lib/icalendar";
 import { buildPlanOverview, isPlanRestDay } from "@/lib/planOverview";
@@ -25,35 +27,6 @@ function isCurrentPhase(phase: PlanPhase, today: string): boolean {
 /** Inline calendar URL for one plan day, using the viewer's local today */
 function planDayCalendarHref(date: string, today: string): string {
   return `/api/plan/calendar/${encodeURIComponent(date)}.ics?today=${encodeURIComponent(today)}`;
-}
-
-/** Calendar / .ics export glyph (matches desktop Plan export) */
-function ExportIcsIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect
-        x="3"
-        y="5"
-        width="18"
-        height="16"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      />
-      <path
-        d="M3 10h18M8 3v4M16 3v4"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
 }
 
 /** Read-only upcoming training plan for phones and tablets */
@@ -111,21 +84,21 @@ export function MobilePlan() {
   );
 
   if (loading) {
-    return <p className="muted">Loading training plan…</p>;
+    return <AsyncStatus loading loadingText="Loading training plan…" />;
   }
 
   if (error) {
-    return <p className="error">{error}</p>;
+    return <AsyncStatus error={error} />;
   }
 
   if (!plan) {
     return (
       <section className="mobile-card">
         <h2 className="mobile-card__title">Upcoming plan</h2>
-        <p className="muted">
-          No training plan is saved yet. Build one from the desktop Plan
-          module, then check upcoming days here.
-        </p>
+        <AsyncStatus
+          empty
+          emptyText="No training plan is saved yet. Build one from the desktop Plan module, then check upcoming days here."
+        />
       </section>
     );
   }
@@ -240,7 +213,7 @@ export function MobilePlan() {
                         title="Add this workout to calendar"
                         aria-label={`Export ${day.title || day.type} on ${day.date} to iCalendar`}
                       >
-                        <ExportIcsIcon />
+                        <ExportIcon size={14} />
                       </a>
                     ) : null}
                   </div>

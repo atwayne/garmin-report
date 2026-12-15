@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
+import { AddIcon, DeleteIcon, EditIcon } from "@/components/ui/icons";
 import {
   EMPTY_FUEL_GEL_INPUT,
   formatFuelGelNutrition,
@@ -8,64 +10,6 @@ import {
   type FuelGel,
   type FuelGelInput,
 } from "@/lib/fuelingTypes";
-/** Shared 16×16 stroke icon props for fueling action buttons */
-const ICON_PROPS = {
-  width: 16,
-  height: 16,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  "aria-hidden": true as const,
-};
-
-/** Plus glyph for creating a gel definition */
-function AddGelIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M12 5v14M5 12h14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/** Pencil glyph for editing a gel definition */
-function EditGelIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M12 20h9"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-      />
-      <path
-        d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Trash glyph for deleting a gel definition */
-function DeleteGelIcon() {
-  return (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M3 6h18M9 6V4h6v2M8 6l1 14h6l1-14"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 type FuelingModuleProps = {
   /** Whether Fueling is the selected home tab (gates gel catalog loads) */
@@ -264,7 +208,7 @@ export function FuelingModule({ active }: FuelingModuleProps) {
         className="panel events-module"
         aria-labelledby="home-module-tab-fueling"
       >
-        <p className="muted">Loading fueling products…</p>
+        <AsyncStatus loading loadingText="Loading fueling products…" />
       </section>
     );
   }
@@ -292,13 +236,13 @@ export function FuelingModule({ active }: FuelingModuleProps) {
               title="Add gel"
               aria-label="Add gel"
             >
-              <AddGelIcon />
+              <AddIcon />
             </button>
           ) : null}
         </div>
       </div>
 
-      {error ? <p className="error events-module__error">{error}</p> : null}
+      <AsyncStatus error={error} errorClassName="events-module__error" />
 
       {formOpen ? (
         <div className="events-form" role="form" aria-labelledby={formTitleId}>
@@ -389,9 +333,11 @@ export function FuelingModule({ active }: FuelingModuleProps) {
       ) : null}
 
       {gels.length === 0 && !formOpen ? (
-        <p className="events-module__empty muted">
-          No gels yet. Add products such as 迈胜红胶, SIS黑椒, or 迈胜咖啡因胶.
-        </p>
+        <AsyncStatus
+          empty
+          emptyText="No gels yet. Add products such as 迈胜红胶, SIS黑椒, or 迈胜咖啡因胶."
+          className="events-module__empty"
+        />
       ) : (
         <ul className="events-list">
           {gels.map((gel) => (
@@ -413,7 +359,7 @@ export function FuelingModule({ active }: FuelingModuleProps) {
                   aria-label={`Edit ${gel.name}`}
                   onClick={() => startEdit(gel)}
                 >
-                  <EditGelIcon />
+                  <EditIcon />
                 </button>
                 <button
                   type="button"
@@ -423,7 +369,7 @@ export function FuelingModule({ active }: FuelingModuleProps) {
                   aria-label={`Delete ${gel.name}`}
                   onClick={() => void handleDelete(gel)}
                 >
-                  <DeleteGelIcon />
+                  <DeleteIcon />
                 </button>
               </div>
             </li>

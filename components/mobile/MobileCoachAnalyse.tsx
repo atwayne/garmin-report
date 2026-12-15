@@ -337,9 +337,10 @@ export function MobileCoachAnalyse({ activityId }: MobileCoachAnalyseProps) {
               : ""}
           </p>
           {/* Coach model returns Markdown; render headings/lists/emphasis properly */}
-          <div className="coach-response__body mobile-coach__body">
-            <Markdown>{analysisText}</Markdown>
-          </div>
+          <Markdown
+            source={analysisText}
+            className="coach-response__body mobile-coach__body"
+          />
         </div>
       ) : null}
     </section>

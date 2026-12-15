@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import type { ActivitySummary } from "@/lib/activities";
 import {
   formatDate,
@@ -24,11 +25,16 @@ export function ActivityList({
   loading,
 }: ActivityListProps) {
   if (loading && activities.length === 0) {
-    return <p className="muted">Loading activities…</p>;
+    return <AsyncStatus loading loadingText="Loading activities…" />;
   }
 
   if (!loading && activities.length === 0) {
-    return <p className="muted">No running activities in this date range.</p>;
+    return (
+      <AsyncStatus
+        empty
+        emptyText="No running activities in this date range."
+      />
+    );
   }
 
   const suffix = queryString ? `?${queryString}` : "";

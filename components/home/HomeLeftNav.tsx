@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronIcon } from "@/components/ui/icons";
 import {
   findHomeNavGroupId,
   HOME_MODULES,
@@ -17,26 +18,15 @@ type HomeLeftNavProps = {
 /** Chevron that rotates when an L1 group is expanded */
 function NavChevron({ expanded }: { expanded: boolean }) {
   return (
-    <svg
+    <ChevronIcon
+      direction="right"
+      size={12}
       className={
         expanded
           ? "home-nav__chevron home-nav__chevron--expanded"
           : "home-nav__chevron"
       }
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M4.5 2.5 8 6l-3.5 3.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    />
   );
 }
 
