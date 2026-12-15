@@ -11,6 +11,7 @@ import {
   HealthVo2MaxChart,
 } from "@/components/health/HealthCharts";
 import { getQuickRange } from "@/lib/format";
+import type { HealthModuleId } from "@/lib/homeModule";
 import type {
   DailyBodyBattery,
   DailyHrv,
@@ -32,7 +33,9 @@ type HealthResponse = {
 };
 
 type HealthModuleProps = {
-  /** Whether Health is the selected home tab (gates private URL sync) */
+  /** Which Health chart leaf is selected (HRV, Sleep, …) */
+  metric: HealthModuleId;
+  /** Whether any Health leaf is selected (gates private URL sync) */
   active: boolean;
   /** Seed values from the address bar on first mount */
   initialFrom: string;
@@ -44,11 +47,44 @@ export function getDefaultHealthRange() {
   return getQuickRange("month");
 }
 
+/** Render the single chart that matches the active Health leaf */
+function HealthMetricChart({
+  metric,
+  hrv,
+  sleep,
+  bodyBattery,
+  restingHr,
+  vo2Max,
+  loading,
+}: {
+  metric: HealthModuleId;
+  hrv: DailyHrv[];
+  sleep: DailySleep[];
+  bodyBattery: DailyBodyBattery[];
+  restingHr: DailyRestingHr[];
+  vo2Max: DailyVo2Max[];
+  loading: boolean;
+}) {
+  switch (metric) {
+    case "hrv":
+      return <HealthHrvChart rows={hrv} loading={loading} />;
+    case "sleep":
+      return <HealthSleepChart rows={sleep} loading={loading} />;
+    case "body-battery":
+      return <HealthBodyBatteryChart rows={bodyBattery} loading={loading} />;
+    case "resting-hr":
+      return <HealthRestingHrChart rows={restingHr} loading={loading} />;
+    case "vo2-max":
+      return <HealthVo2MaxChart rows={vo2Max} loading={loading} />;
+  }
+}
+
 /**
- * Date-filtered wellness trends: HRV, sleep, body battery, resting HR, VO₂ max.
- * Stays mounted while other home modules are shown so the range persists.
+ * One Health chart leaf at a time (issue #35).
+ * Shared fetch + date range; metric comes from the active L2 nav leaf.
  */
 export function HealthModule({
+  metric,
   active,
   initialFrom,
   initialTo,
@@ -131,11 +167,15 @@ export function HealthModule({
       ) : null}
 
       <section className="panel health-module__charts">
-        <HealthHrvChart rows={hrv} loading={loading} />
-        <HealthSleepChart rows={sleep} loading={loading} />
-        <HealthBodyBatteryChart rows={bodyBattery} loading={loading} />
-        <HealthRestingHrChart rows={restingHr} loading={loading} />
-        <HealthVo2MaxChart rows={vo2Max} loading={loading} />
+        <HealthMetricChart
+          metric={metric}
+          hrv={hrv}
+          sleep={sleep}
+          bodyBattery={bodyBattery}
+          restingHr={restingHr}
+          vo2Max={vo2Max}
+          loading={loading}
+        />
       </section>
     </div>
   );

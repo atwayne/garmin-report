@@ -72,50 +72,128 @@ select {
 }
 
 .app-shell {
-  max-width: 1180px;
+  /* Wider shell so the left nav + panel content still breathe */
+  max-width: 1320px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3rem;
 }
 
-/* Homepage: top-level Workouts / Health / Plan module tabs */
+/* Desktop home: left nav + module panels (issue #35) */
+.home--with-nav {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
 .home__modules-nav {
-  margin-bottom: 1rem;
+  position: sticky;
+  top: 1rem;
 }
 
-.home-modules {
-  display: inline-flex;
-  align-items: stretch;
+.home__panels {
+  min-width: 0;
+}
+
+/* Left nav: L1 groups with L2 leaves */
+.home-nav__list,
+.home-nav__submenu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.home-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.home-nav__item--group {
+  display: flex;
+  flex-direction: column;
   gap: 0.15rem;
-  padding: 0.2rem;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
 }
 
-.home-modules__tab {
+.home-nav__group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
   background: transparent;
   color: var(--text-muted);
   border: none;
   border-radius: 9px;
-  padding: 0.55rem 1.15rem;
+  padding: 0.55rem 0.75rem;
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.01em;
+  text-align: left;
 }
 
-.home-modules__tab:hover {
+.home-nav__group:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--bg-muted) 70%, transparent);
 }
 
-.home-modules__tab--active {
+.home-nav__group--active {
+  color: var(--text);
+}
+
+.home-nav__group:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.home-nav__chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.home-nav__chevron--expanded {
+  transform: rotate(90deg);
+}
+
+.home-nav__submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.1rem 0 0.25rem 0.55rem;
+  border-left: 1px solid var(--border);
+  margin-left: 0.75rem;
+}
+
+.home-nav__link {
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-radius: 9px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+
+.home-nav__link--child {
+  padding: 0.4rem 0.65rem;
+}
+
+.home-nav__link:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg-muted) 70%, transparent);
+}
+
+.home-nav__link--active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
 }
 
-.home-modules__tab:focus-visible {
+.home-nav__link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -2002,35 +2080,6 @@ select {
 
 .home__content--chart {
   padding-top: 1.15rem;
-}
-
-.view-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.2rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-}
-
-.view-mode__btn {
-  background: transparent;
-  color: var(--text-muted);
-  border: none;
-  border-radius: 999px;
-  padding: 0.4rem 0.9rem;
-  cursor: pointer;
-}
-
-.view-mode__btn:hover {
-  color: var(--text);
-}
-
-.view-mode__btn--active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .mileage-chart {
@@ -4338,15 +4387,6 @@ select {
     align-items: flex-start;
   }
 
-  .home-modules {
-    width: 100%;
-  }
-
-  .home-modules__tab {
-    flex: 1;
-    text-align: center;
-  }
-
   .home__toolbar {
     align-items: stretch;
   }
@@ -4363,15 +4403,6 @@ select {
   .home__toolbar-actions {
     width: 100%;
     justify-content: stretch;
-  }
-
-  .view-mode {
-    flex: 1;
-    justify-content: stretch;
-  }
-
-  .view-mode__btn {
-    flex: 1;
   }
 
   .filter-trigger,

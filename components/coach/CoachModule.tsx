@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { CoachReviewPeriod } from "@/lib/coachReviewTypes";
 import type { CoachMemory } from "@/lib/coachMemoryTypes";
+import type { CoachModuleId } from "@/lib/homeModule";
 
 type CoachModuleProps = {
-  /** Whether Coach is the selected home tab (gates memory reloads) */
+  /** Ask Coach composer vs Training Memories list */
+  section: CoachModuleId;
+  /** Whether any Coach leaf is selected (gates memory reloads) */
   active: boolean;
 };
 
@@ -120,16 +123,19 @@ function formatSavedAt(savedAt: string): string {
 }
 
 /**
- * Desktop Coach module: Tell Coach composer plus LLM-generated memory list.
+ * Desktop Coach leaves: Ask Coach (composer + reviews) or Training Memories.
  * Memories can be reviewed and deleted, but not created or edited by hand.
  * Period reviews run only from explicit quick-action clicks.
  */
-export function CoachModule({ active }: CoachModuleProps) {
+export function CoachModule({ section, active }: CoachModuleProps) {
   // Page owns `module` in the URL; Coach has no private query keys
+  const showAsk = section === "ask-coach";
+  const showMemories = section === "training-memories";
   const [memories, setMemories] = useState<CoachMemoryView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [composerOpen, setComposerOpen] = useState(false);
+  // Ask Coach opens the composer by default so the leaf is immediately usable
+  const [composerOpen, setComposerOpen] = useState(true);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<
     "idle" | "sending" | "reviewing" | "saving" | "deleting"
@@ -360,208 +366,232 @@ export function CoachModule({ active }: CoachModuleProps) {
   return (
     <section
       className="panel coach-module"
-      aria-labelledby="home-module-tab-coach"
+      aria-labelledby={`home-module-tab-${section}`}
     >
-      <div className="coach-module__header">
-        <div>
-          <h2 className="coach-module__title">Coach</h2>
-          <p className="coach-module__copy muted">
-            Tell the coach something new, ask for a weekly or monthly review, then
-            review the training memories it keeps for later analysis and plan
-            updates.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="coach-module__compose-btn"
-          aria-expanded={composerOpen}
-          aria-controls="coach-tell-form"
-          aria-label={composerOpen ? "Collapse Tell Coach" : "Expand Tell Coach"}
-          title={composerOpen ? "Collapse Tell Coach" : "Tell Coach"}
-          onClick={() => setComposerOpen((prev) => !prev)}
-        >
-          <TellCoachIcon />
-        </button>
-      </div>
-
-      {/* Collapsed by default; expands into the plan-style notes field */}
-      {composerOpen ? (
-        <form
-          id="coach-tell-form"
-          className="coach-tell"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSend();
-          }}
-        >
-          <label className="plan-chat__label" htmlFor="coach-tell-input">
-            Tell Coach
-          </label>
-          <textarea
-            id="coach-tell-input"
-            // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-            suppressHydrationWarning
-            className="plan-chat__input"
-            rows={3}
-            placeholder="e.g. My left Achilles has been tight after long runs…"
-            value={message}
-            disabled={busy === "sending" || busy === "reviewing"}
-            onChange={(event) => setMessage(event.target.value)}
-          />
-          {/* Quick reviews + Send (rightmost) — reviews never auto-run */}
-          <div className="coach-tell__actions">
-            {REVIEW_QUICK_ACTIONS.map((action) => (
-              <button
-                key={action.preset}
-                type="button"
-                className="btn coach-tell__quick-btn"
-                disabled={busy !== "idle"}
-                onClick={() => void handleReview(action.preset)}
-              >
-                {activeReviewPreset === action.preset
-                  ? "Reviewing…"
-                  : action.label}
-              </button>
-            ))}
+      {showAsk ? (
+        <>
+          <div className="coach-module__header">
+            <div>
+              <h2 className="coach-module__title">Ask Coach</h2>
+              <p className="coach-module__copy muted">
+                Tell the coach something new, or ask for a weekly or monthly
+                review. Saved period reviews stay here for later revisit.
+              </p>
+            </div>
             <button
-              type="submit"
-              className="btn btn--active coach-tell__send-btn"
-              disabled={busy !== "idle" || message.trim().length === 0}
+              type="button"
+              className="coach-module__compose-btn"
+              aria-expanded={composerOpen}
+              aria-controls="coach-tell-form"
+              aria-label={
+                composerOpen ? "Collapse Tell Coach" : "Expand Tell Coach"
+              }
+              title={composerOpen ? "Collapse Tell Coach" : "Tell Coach"}
+              onClick={() => setComposerOpen((prev) => !prev)}
             >
-              {busy === "sending" ? "Sending…" : "Send"}
+              <TellCoachIcon />
             </button>
           </div>
-        </form>
-      ) : null}
 
-      {error ? <p className="error coach-module__error">{error}</p> : null}
-
-      {reply ? (
-        <div className="coach-tell__reply">
-          <p className="coach-response__meta muted">
-            Coach reply{replyModel ? ` · via ${replyModel}` : ""}
-          </p>
-          <div className="coach-response__body">
-            <ReactMarkdown>{reply}</ReactMarkdown>
-          </div>
-        </div>
-      ) : null}
-
-      {reviewReply ? (
-        <div className="coach-tell__reply coach-tell__reply--review">
-          <div className="coach-tell__reply-header">
-            <p className="coach-response__meta muted">
-              {reviewReply.empty ? "Period review" : "Coach review"}
-              {` · ${reviewReply.period.label}`}
-              {reviewReply.model ? ` · via ${reviewReply.model}` : ""}
-              {reviewReply.savedAt
-                ? ` · Saved ${formatSavedAt(reviewReply.savedAt)}`
-                : ""}
-            </p>
-            <div className="coach-tell__reply-actions">
-              {!reviewReply.savedAt ? (
+          {composerOpen ? (
+            <form
+              id="coach-tell-form"
+              className="coach-tell"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSend();
+              }}
+            >
+              <label className="plan-chat__label" htmlFor="coach-tell-input">
+                Tell Coach
+              </label>
+              <textarea
+                id="coach-tell-input"
+                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+                suppressHydrationWarning
+                className="plan-chat__input"
+                rows={3}
+                placeholder="e.g. My left Achilles has been tight after long runs…"
+                value={message}
+                disabled={busy === "sending" || busy === "reviewing"}
+                onChange={(event) => setMessage(event.target.value)}
+              />
+              {/* Quick reviews + Send (rightmost) — reviews never auto-run */}
+              <div className="coach-tell__actions">
+                {REVIEW_QUICK_ACTIONS.map((action) => (
+                  <button
+                    key={action.preset}
+                    type="button"
+                    className="btn coach-tell__quick-btn"
+                    disabled={busy !== "idle"}
+                    onClick={() => void handleReview(action.preset)}
+                  >
+                    {activeReviewPreset === action.preset
+                      ? "Reviewing…"
+                      : action.label}
+                  </button>
+                ))}
                 <button
-                  type="button"
-                  className="btn btn--active"
-                  disabled={busy !== "idle"}
-                  onClick={() => void handleSaveReview()}
+                  type="submit"
+                  className="btn btn--active coach-tell__send-btn"
+                  disabled={busy !== "idle" || message.trim().length === 0}
                 >
-                  {busy === "saving" ? "Saving…" : "Save"}
+                  {busy === "sending" ? "Sending…" : "Send"}
                 </button>
-              ) : (
-                <span className="coach-panel__saved-badge">Saved</span>
-              )}
+              </div>
+            </form>
+          ) : null}
+
+          {error ? <p className="error coach-module__error">{error}</p> : null}
+
+          {reply ? (
+            <div className="coach-tell__reply">
+              <p className="coach-response__meta muted">
+                Coach reply{replyModel ? ` · via ${replyModel}` : ""}
+              </p>
+              <div className="coach-response__body">
+                <ReactMarkdown>{reply}</ReactMarkdown>
+              </div>
+            </div>
+          ) : null}
+
+          {reviewReply ? (
+            <div className="coach-tell__reply coach-tell__reply--review">
+              <div className="coach-tell__reply-header">
+                <p className="coach-response__meta muted">
+                  {reviewReply.empty ? "Period review" : "Coach review"}
+                  {` · ${reviewReply.period.label}`}
+                  {reviewReply.model ? ` · via ${reviewReply.model}` : ""}
+                  {reviewReply.savedAt
+                    ? ` · Saved ${formatSavedAt(reviewReply.savedAt)}`
+                    : ""}
+                </p>
+                <div className="coach-tell__reply-actions">
+                  {!reviewReply.savedAt ? (
+                    <button
+                      type="button"
+                      className="btn btn--active"
+                      disabled={busy !== "idle"}
+                      onClick={() => void handleSaveReview()}
+                    >
+                      {busy === "saving" ? "Saving…" : "Save"}
+                    </button>
+                  ) : (
+                    <span className="coach-panel__saved-badge">Saved</span>
+                  )}
+                </div>
+              </div>
+              {reviewReply.saveError ? (
+                <p className="error">{reviewReply.saveError}</p>
+              ) : null}
+              <div className="coach-response__body">
+                <ReactMarkdown>{reviewReply.review}</ReactMarkdown>
+              </div>
+            </div>
+          ) : null}
+
+          {savedReviews.length > 0 ? (
+            <div className="coach-reviews">
+              <h3 className="coach-reviews__title">Saved period reviews</h3>
+              <ul className="coach-reviews__list">
+                {savedReviews.map((entry) => (
+                  <li
+                    key={`${entry.kind}-${entry.from}`}
+                    className="coach-reviews__item"
+                  >
+                    <button
+                      type="button"
+                      className="coach-reviews__open"
+                      disabled={busy !== "idle"}
+                      onClick={() => {
+                        setComposerOpen(true);
+                        setReply(null);
+                        setReplyModel(null);
+                        setReviewReply({
+                          review: entry.review,
+                          model: entry.model,
+                          period: {
+                            kind: entry.kind,
+                            offset: "current",
+                            from: entry.from,
+                            to: entry.to,
+                            periodEnd: entry.to,
+                            label: entry.label,
+                          },
+                          empty: false,
+                          savedAt: entry.savedAt,
+                        });
+                      }}
+                    >
+                      <span className="coach-reviews__label">{entry.label}</span>
+                      <span className="coach-reviews__meta muted">
+                        {entry.from} → {entry.to}
+                        {entry.savedAt
+                          ? ` · ${formatSavedAt(entry.savedAt)}`
+                          : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {showMemories ? (
+        <>
+          <div className="coach-module__header">
+            <div>
+              <h2 className="coach-module__title">Training Memories</h2>
+              <p className="coach-module__copy muted">
+                Durable facts the coach keeps for later analysis and plan
+                updates. Review or delete them here; they are not hand-created.
+              </p>
             </div>
           </div>
-          {reviewReply.saveError ? (
-            <p className="error">{reviewReply.saveError}</p>
-          ) : null}
-          <div className="coach-response__body">
-            <ReactMarkdown>{reviewReply.review}</ReactMarkdown>
+
+          {error ? <p className="error coach-module__error">{error}</p> : null}
+
+          <div className="coach-memories">
+            {loading ? (
+              <p className="muted">Loading memories…</p>
+            ) : memories.length === 0 ? (
+              <p className="muted coach-memories__empty">
+                No memories yet. The coach creates them from durable facts,
+                preferences, injuries, and patterns that should influence later
+                requests.
+              </p>
+            ) : (
+              <ul className="coach-memories__list">
+                {memories.map((memory) => (
+                  <li key={memory.id} className="coach-memories__item">
+                    <div className="coach-memories__body">
+                      <p className="coach-memories__info">{memory.information}</p>
+                      <p className="coach-memories__meta muted">
+                        Created {formatMemoryDate(memory.createdAt)}
+                        {" · "}
+                        Expires {formatMemoryDate(memory.expiresAt)}
+                        {memory.expired ? " · Expired" : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className="events-module__icon-btn"
+                      disabled={busy !== "idle"}
+                      title="Delete memory"
+                      aria-label={`Delete memory: ${memory.information}`}
+                      onClick={() => void handleDelete(memory)}
+                    >
+                      <DeleteMemoryIcon />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </div>
+        </>
       ) : null}
-
-      {savedReviews.length > 0 ? (
-        <div className="coach-reviews">
-          <h3 className="coach-reviews__title">Saved period reviews</h3>
-          <ul className="coach-reviews__list">
-            {savedReviews.map((entry) => (
-              <li key={`${entry.kind}-${entry.from}`} className="coach-reviews__item">
-                <button
-                  type="button"
-                  className="coach-reviews__open"
-                  disabled={busy !== "idle"}
-                  onClick={() => {
-                    setComposerOpen(true);
-                    setReply(null);
-                    setReplyModel(null);
-                    setReviewReply({
-                      review: entry.review,
-                      model: entry.model,
-                      period: {
-                        kind: entry.kind,
-                        offset: "current",
-                        from: entry.from,
-                        to: entry.to,
-                        periodEnd: entry.to,
-                        label: entry.label,
-                      },
-                      empty: false,
-                      savedAt: entry.savedAt,
-                    });
-                  }}
-                >
-                  <span className="coach-reviews__label">{entry.label}</span>
-                  <span className="coach-reviews__meta muted">
-                    {entry.from} → {entry.to}
-                    {entry.savedAt ? ` · ${formatSavedAt(entry.savedAt)}` : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
-      <div className="coach-memories">
-        <h3 className="coach-memories__title">Training memories</h3>
-        {loading ? (
-          <p className="muted">Loading memories…</p>
-        ) : memories.length === 0 ? (
-          <p className="muted coach-memories__empty">
-            No memories yet. The coach creates them from durable facts,
-            preferences, injuries, and patterns that should influence later
-            requests.
-          </p>
-        ) : (
-          <ul className="coach-memories__list">
-            {memories.map((memory) => (
-              <li key={memory.id} className="coach-memories__item">
-                <div className="coach-memories__body">
-                  <p className="coach-memories__info">{memory.information}</p>
-                  <p className="coach-memories__meta muted">
-                    Created {formatMemoryDate(memory.createdAt)}
-                    {" · "}
-                    Expires {formatMemoryDate(memory.expiresAt)}
-                    {memory.expired ? " · Expired" : ""}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="events-module__icon-btn"
-                  disabled={busy !== "idle"}
-                  title="Delete memory"
-                  aria-label={`Delete memory: ${memory.information}`}
-                  onClick={() => void handleDelete(memory)}
-                >
-                  <DeleteMemoryIcon />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </section>
   );
 }

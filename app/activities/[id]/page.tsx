@@ -30,7 +30,7 @@ import {
 } from "@/lib/format";
 import {
   HOME_MODULES,
-  isHomeModuleId,
+  resolveHomeModuleId,
 } from "@/lib/homeModule";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
 
@@ -193,8 +193,9 @@ function ActivityDetailContent() {
   // Label the back link with the originating module when known
   const backLabel = useMemo(() => {
     const moduleParam = searchParams.get("module");
-    if (moduleParam && isHomeModuleId(moduleParam)) {
-      return `← Back to ${HOME_MODULES[moduleParam].label}`;
+    const resolved = resolveHomeModuleId(moduleParam);
+    if (resolved) {
+      return `← Back to ${HOME_MODULES[resolved].label}`;
     }
     return "← Back to list";
   }, [searchParams]);

@@ -3,18 +3,24 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getDefaultHealthRange } from "@/components/health/HealthModule";
-import { HomeModuleTabs } from "@/components/home/HomeModuleTabs";
+import { HomeLeftNav } from "@/components/home/HomeLeftNav";
+import {
+  SHARED_COACH_PANEL,
+  SHARED_HEALTH_PANEL,
+  STANDALONE_HOME_MODULE_PANELS,
+} from "@/components/home/homeModulePanels";
 import {
   getDefaultWorkoutRange,
   readAdvancedFilters,
-  readInitialView,
 } from "@/components/workouts/WorkoutsModule";
 import {
-  DEFAULT_HOME_MODULE,
-  isHomeModuleId,
+  isCoachModuleId,
+  isHealthModuleId,
+  resolveInitialHomeModule,
+  type CoachModuleId,
+  type HealthModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
-import { HOME_MODULE_PANELS } from "@/components/home/homeModulePanels";
 import { setHomeModuleInUrl } from "@/lib/homeUrl";
 
 /** Home page wrapper so useSearchParams is under Suspense */
@@ -26,7 +32,7 @@ export default function HomePage() {
   );
 }
 
-/** Module shell: panels stay mounted so switching tabs keeps state */
+/** Module shell: panels stay mounted so switching leaves keeps state */
 function HomePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,14 +40,23 @@ function HomePageContent() {
   const defaultHealthRange = useMemo(() => getDefaultHealthRange(), []);
 
   // Seed module + date URL state once; modules keep their own state after that
-  const initialModuleParam = searchParams.get("module");
-  const initialModule: HomeModuleId =
-    initialModuleParam && isHomeModuleId(initialModuleParam)
-      ? initialModuleParam
-      : DEFAULT_HOME_MODULE;
+  const initialModule: HomeModuleId = resolveInitialHomeModule(searchParams);
 
   const [activeModule, setActiveModule] =
     useState<HomeModuleId>(initialModule);
+
+  // Remember last Health / Coach leaf so shared panels keep the right view
+  const [lastHealthMetric, setLastHealthMetric] = useState<HealthModuleId>(
+    () => (isHealthModuleId(initialModule) ? initialModule : "hrv"),
+  );
+  const [lastCoachSection, setLastCoachSection] = useState<CoachModuleId>(
+    () => (isCoachModuleId(initialModule) ? initialModule : "ask-coach"),
+  );
+
+  const healthActive = isHealthModuleId(activeModule);
+  const coachActive = isCoachModuleId(activeModule);
+  const healthMetric = healthActive ? activeModule : lastHealthMetric;
+  const coachSection = coachActive ? activeModule : lastCoachSection;
 
   // Page owns `module` on first load so `/` gains a stable bookmarkable value
   useEffect(() => {
@@ -49,9 +64,11 @@ function HomePageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed once on mount
   }, []);
 
-  /** Keep `module` in the address bar in sync for every tab switch */
+  /** Keep `module` in the address bar in sync for every nav selection */
   const handleModuleChange = (moduleId: HomeModuleId) => {
     setActiveModule(moduleId);
+    if (isHealthModuleId(moduleId)) setLastHealthMetric(moduleId);
+    if (isCoachModuleId(moduleId)) setLastCoachSection(moduleId);
     setHomeModuleInUrl(router, moduleId);
   };
 
@@ -59,7 +76,6 @@ function HomePageContent() {
     () => ({
       from: searchParams.get("from") || defaultWorkoutRange.from,
       to: searchParams.get("to") || defaultWorkoutRange.to,
-      view: readInitialView(searchParams),
       filters: readAdvancedFilters(searchParams),
     }),
     // Only seed from the URL on first render
@@ -69,13 +85,13 @@ function HomePageContent() {
 
   const healthSeeds = useMemo(
     () => ({
-      // When landing on Health, reuse URL from/to; otherwise start on this month
+      // When landing on a Health leaf, reuse URL from/to; otherwise this month
       from:
-        initialModule === "health" && searchParams.get("from")
+        isHealthModuleId(initialModule) && searchParams.get("from")
           ? searchParams.get("from")!
           : defaultHealthRange.from,
       to:
-        initialModule === "health" && searchParams.get("to")
+        isHealthModuleId(initialModule) && searchParams.get("to")
           ? searchParams.get("to")!
           : defaultHealthRange.to,
     }),
@@ -84,29 +100,67 @@ function HomePageContent() {
     [],
   );
 
-  return (
-    <main className="home">
-      <nav className="home__modules-nav" aria-label="Modules">
-        <HomeModuleTabs value={activeModule} onChange={handleModuleChange} />
-      </nav>
+  const panelContextBase = {
+    workoutSeeds,
+    healthSeeds,
+    healthMetric,
+    coachSection,
+  };
 
-      {/* Keep panels mounted; hide the inactive ones to preserve state */}
-      {HOME_MODULE_PANELS.map((panel) => (
+  return (
+    <main className="home home--with-nav">
+      <aside className="home__modules-nav" aria-label="Modules">
+        <HomeLeftNav value={activeModule} onChange={handleModuleChange} />
+      </aside>
+
+      <div className="home__panels">
+        {/* Keep standalone panels mounted; hide inactive ones to preserve state */}
+        {STANDALONE_HOME_MODULE_PANELS.map((panel) => (
+          <div
+            key={panel.id}
+            className="home__module-panel"
+            role="tabpanel"
+            id={`home-module-panel-${panel.id}`}
+            aria-labelledby={`home-module-tab-${panel.id}`}
+            hidden={activeModule !== panel.id}
+          >
+            {panel.render({
+              ...panelContextBase,
+              active: activeModule === panel.id,
+            })}
+          </div>
+        ))}
+
+        {/* One HealthModule for all Health L2 leaves */}
         <div
-          key={panel.id}
           className="home__module-panel"
           role="tabpanel"
-          id={`home-module-panel-${panel.id}`}
-          aria-labelledby={`home-module-tab-${panel.id}`}
-          hidden={activeModule !== panel.id}
+          id={`home-module-panel-${healthMetric}`}
+          aria-labelledby={`home-module-tab-${healthMetric}`}
+          hidden={!healthActive}
         >
-          {panel.render({
-            active: activeModule === panel.id,
-            workoutSeeds,
-            healthSeeds,
+          {SHARED_HEALTH_PANEL.render({
+            ...panelContextBase,
+            active: healthActive,
+            healthMetric,
           })}
         </div>
-      ))}
+
+        {/* One CoachModule for Ask Coach + Training Memories */}
+        <div
+          className="home__module-panel"
+          role="tabpanel"
+          id={`home-module-panel-${coachSection}`}
+          aria-labelledby={`home-module-tab-${coachSection}`}
+          hidden={!coachActive}
+        >
+          {SHARED_COACH_PANEL.render({
+            ...panelContextBase,
+            active: coachActive,
+            coachSection,
+          })}
+        </div>
+      </div>
     </main>
   );
 }

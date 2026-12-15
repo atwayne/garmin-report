@@ -8,19 +8,12 @@ import {
 } from "@/components/workouts/AdvancedFilterDrawer";
 import { ActivityList } from "@/components/workouts/ActivityList";
 import { DateRangeControls } from "@/components/ui/DateRangeControls";
-import { MileageChart } from "@/components/workouts/MileageChart";
 import { ShareReport } from "@/components/workouts/ShareReport";
 import { TotalsSummary } from "@/components/workouts/TotalsSummary";
-import { ViewModeToggle } from "@/components/shell/ViewModeToggle";
 import type { ActivitySummary, ActivityTotals } from "@/lib/activities";
 import { getQuickRange } from "@/lib/format";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
-import {
-  DEFAULT_VIEW_MODE,
-  isViewModeId,
-  type ViewModeId,
-} from "@/lib/viewMode";
 
 type ActivitiesResponse = {
   from: string;
@@ -31,12 +24,11 @@ type ActivitiesResponse = {
 };
 
 type WorkoutsModuleProps = {
-  /** Whether Workouts is the selected home tab (gates private URL sync) */
+  /** Whether Workouts is the selected home leaf (gates private URL sync) */
   active: boolean;
   /** Seed values from the address bar on first mount */
   initialFrom: string;
   initialTo: string;
-  initialView: ViewModeId;
   initialFilters: AdvancedFilters;
 };
 
@@ -76,33 +68,25 @@ function appendAdvancedFilters(
   }
 }
 
-/** Parse list/chart view from URL, falling back to the default */
-export function readInitialView(searchParams: URLSearchParams): ViewModeId {
-  const viewParam = searchParams.get("view");
-  return viewParam && isViewModeId(viewParam) ? viewParam : DEFAULT_VIEW_MODE;
-}
-
 /** Default month range used when the URL has no from/to */
 export function getDefaultWorkoutRange() {
   return getQuickRange("month");
 }
 
 /**
- * Date-filtered running report with list or mileage chart views.
- * Stays mounted while other home modules are shown so filters/data persist.
+ * Activity → Workouts leaf: totals + activity list with filters and share.
+ * Chart view lives under Activity → Charts (see ChartsModule).
  */
 export function WorkoutsModule({
   active,
   initialFrom,
   initialTo,
-  initialView,
   initialFilters,
 }: WorkoutsModuleProps) {
   const router = useRouter();
 
   const [from, setFrom] = useState(initialFrom);
   const [to, setTo] = useState(initialTo);
-  const [viewMode, setViewMode] = useState<ViewModeId>(initialView);
   const [advancedFilters, setAdvancedFilters] =
     useState<AdvancedFilters>(initialFilters);
   const [activities, setActivities] = useState<ActivitySummary[]>([]);
@@ -116,8 +100,8 @@ export function WorkoutsModule({
     mergeHomeSearchParams(router, {
       from,
       to,
-      // Omit default view so list links stay clean
-      view: viewMode !== DEFAULT_VIEW_MODE ? viewMode : null,
+      // Clear legacy view=chart when landing on the list leaf
+      view: null,
       race: advancedFilters.raceOnly ? "1" : null,
       minKm:
         advancedFilters.minDistanceKm.trim() !== ""
@@ -129,7 +113,7 @@ export function WorkoutsModule({
           : null,
       tag: dedupeTagNames(advancedFilters.tags),
     });
-  }, [active, from, to, viewMode, advancedFilters, router]);
+  }, [active, from, to, advancedFilters, router]);
 
   const loadActivities = useCallback(
     async (
@@ -199,7 +183,6 @@ export function WorkoutsModule({
             value={advancedFilters}
             onChange={setAdvancedFilters}
           />
-          <ViewModeToggle value={viewMode} onChange={setViewMode} />
           <ShareReport
             activities={activities}
             totals={totals}
@@ -210,37 +193,18 @@ export function WorkoutsModule({
         </div>
       </section>
 
-      {viewMode === "list" ? (
-        <>
-          <section className="panel">
-            <TotalsSummary totals={totals} loading={loading} />
-          </section>
+      <section className="panel">
+        <TotalsSummary totals={totals} loading={loading} />
+      </section>
 
-          <section className="panel home__content">
-            {error ? <p className="error">{error}</p> : null}
-            <ActivityList
-              activities={activities}
-              queryString={listQueryString}
-              loading={loading}
-            />
-          </section>
-        </>
-      ) : (
-        <section className="panel home__content home__content--chart">
-          {error ? <p className="error">{error}</p> : null}
-          <MileageChart
-            activities={activities}
-            from={from}
-            to={to}
-            totals={totals}
-            loading={loading}
-            onSelectGroup={(range) => {
-              setFrom(range.from);
-              setTo(range.to);
-            }}
-          />
-        </section>
-      )}
+      <section className="panel home__content">
+        {error ? <p className="error">{error}</p> : null}
+        <ActivityList
+          activities={activities}
+          queryString={listQueryString}
+          loading={loading}
+        />
+      </section>
     </div>
   );
 }

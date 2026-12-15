@@ -26,7 +26,7 @@ type TrainingLogResponse = {
 };
 
 type TrainingLogModuleProps = {
-  /** Whether Log is the selected home tab (gates training-log loads) */
+  /** Whether Calendar (former Log) is the selected home leaf */
   active: boolean;
 };
 
@@ -47,7 +47,7 @@ function TrainingLogActivityCircle({
   return (
     <Link
       className="training-log__activity"
-      // Carry module so activity detail can return to Log instead of Workouts
+      // Carry module so activity detail can return to Calendar
       href={`/activities/${activity.activityId}?module=log`}
       title={`${title} · ${formatDistanceKm(activity.distanceM)}`}
     >
@@ -186,7 +186,7 @@ function TrainingLogWeekRow({ week }: { week: TrainingLogWeek }) {
  * Circles encode distance + training-effect category; races stay distinct.
  */
 export function TrainingLogModule({ active }: TrainingLogModuleProps) {
-  // Page owns `module` in the URL; Log has no private query keys to merge
+  // Page owns `module` in the URL; Calendar has no private query keys to merge
   const [activities, setActivities] = useState<ActivitySummary[]>([]);
   /** Weekly goal targets keyed by Monday YYYY-MM-DD */
   const [weeklyGoals, setWeeklyGoals] = useState<ReadonlyMap<string, number>>(
