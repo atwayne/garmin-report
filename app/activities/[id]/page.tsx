@@ -28,6 +28,10 @@ import {
   formatPace,
   formatPaceRange,
 } from "@/lib/format";
+import {
+  HOME_MODULES,
+  isHomeModuleId,
+} from "@/lib/homeModule";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
 
 /** "all" shows every lap; other values are lowercase FIT intensity keys */
@@ -180,14 +184,19 @@ function ActivityDetailContent() {
   /** When on, hide warmup / recovery / cooldown / other non-work steps */
   const [intervalsOnly, setIntervalsOnly] = useState(true);
 
-  // Preserve list filters when returning home
+  // Return to the source home module with whatever context the list passed through
   const backHref = useMemo(() => {
-    const from = searchParams.get("from");
-    const to = searchParams.get("to");
-    if (from && to) {
-      return `/?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+    const query = searchParams.toString();
+    return query ? `/?${query}` : "/";
+  }, [searchParams]);
+
+  // Label the back link with the originating module when known
+  const backLabel = useMemo(() => {
+    const moduleParam = searchParams.get("module");
+    if (moduleParam && isHomeModuleId(moduleParam)) {
+      return `← Back to ${HOME_MODULES[moduleParam].label}`;
     }
-    return "/";
+    return "← Back to list";
   }, [searchParams]);
 
   useEffect(() => {
@@ -275,7 +284,7 @@ function ActivityDetailContent() {
     return (
       <main>
         <Link className="back-link" href={backHref}>
-          ← Back to list
+          {backLabel}
         </Link>
         <p className="error">{error}</p>
       </main>
@@ -286,7 +295,7 @@ function ActivityDetailContent() {
     return (
       <main>
         <Link className="back-link" href={backHref}>
-          ← Back to list
+          {backLabel}
         </Link>
         <p className="muted">Activity not found.</p>
       </main>
@@ -332,7 +341,7 @@ function ActivityDetailContent() {
   return (
     <main>
       <Link className="back-link" href={backHref}>
-        ← Back to list
+        {backLabel}
       </Link>
 
       <section className="panel">

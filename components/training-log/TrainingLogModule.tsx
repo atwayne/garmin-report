@@ -47,7 +47,8 @@ function TrainingLogActivityCircle({
   return (
     <Link
       className="training-log__activity"
-      href={`/activities/${activity.activityId}`}
+      // Carry module so activity detail can return to Log instead of Workouts
+      href={`/activities/${activity.activityId}?module=log`}
       title={`${title} · ${formatDistanceKm(activity.distanceM)}`}
     >
       <span

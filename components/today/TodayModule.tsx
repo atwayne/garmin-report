@@ -394,7 +394,12 @@ function TodayActivityPeriod({
     return <p className="today-module__empty muted">{emptyMessage}</p>;
   }
 
+  // Carry module so activity detail can return to Today instead of Workouts
   return (
-    <ActivityList activities={state.activities} loading={state.loading} />
+    <ActivityList
+      activities={state.activities}
+      queryString="module=today"
+      loading={state.loading}
+    />
   );
 }

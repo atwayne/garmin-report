@@ -176,9 +176,9 @@ export function WorkoutsModule({
     return () => window.clearTimeout(timer);
   }, [from, to, advancedFilters, loadActivities]);
 
-  // Detail pages restore date range + advanced filters when returning
+  // Detail pages restore module + date range + advanced filters when returning
   const listQueryString = useMemo(() => {
-    const params = new URLSearchParams({ from, to });
+    const params = new URLSearchParams({ module: "workouts", from, to });
     appendAdvancedFilters(params, advancedFilters);
     return params.toString();
   }, [from, to, advancedFilters]);
