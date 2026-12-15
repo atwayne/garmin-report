@@ -18,7 +18,7 @@ import {
   chartDateLabel,
   tooltipStyle,
   useChartTheme,
-} from "@/components/health/healthChartShared";
+} from "@/components/health/charts/healthChartShared";
 
 type SleepChartProps = {
   rows: DailySleep[];

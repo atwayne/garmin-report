@@ -24,7 +24,9 @@ const AdvancedFilterDrawer = dynamic(
 /** Rarely opened overlay — keep out of the initial Workouts chunk */
 const ShareReport = dynamic(
   () =>
-    import("@/components/workouts/ShareReport").then((mod) => mod.ShareReport),
+    import("@/components/workouts/share/ShareReport").then(
+      (mod) => mod.ShareReport,
+    ),
   { loading: () => null },
 );
 

@@ -21,35 +21,35 @@ const chartLoading = () => <p className="muted">Loading chart…</p>;
 /** Dynamic health chart panels — recharts stays out of the initial home bundle */
 const HealthHrvChart = dynamic(
   () =>
-    import("@/components/health/HealthHrvChart").then(
+    import("@/components/health/charts/HealthHrvChart").then(
       (mod) => mod.HealthHrvChart,
     ),
   { loading: chartLoading },
 );
 const HealthSleepChart = dynamic(
   () =>
-    import("@/components/health/HealthSleepChart").then(
+    import("@/components/health/charts/HealthSleepChart").then(
       (mod) => mod.HealthSleepChart,
     ),
   { loading: chartLoading },
 );
 const HealthBodyBatteryChart = dynamic(
   () =>
-    import("@/components/health/HealthBodyBatteryChart").then(
+    import("@/components/health/charts/HealthBodyBatteryChart").then(
       (mod) => mod.HealthBodyBatteryChart,
     ),
   { loading: chartLoading },
 );
 const HealthRestingHrChart = dynamic(
   () =>
-    import("@/components/health/HealthRestingHrChart").then(
+    import("@/components/health/charts/HealthRestingHrChart").then(
       (mod) => mod.HealthRestingHrChart,
     ),
   { loading: chartLoading },
 );
 const HealthVo2MaxChart = dynamic(
   () =>
-    import("@/components/health/HealthVo2MaxChart").then(
+    import("@/components/health/charts/HealthVo2MaxChart").then(
       (mod) => mod.HealthVo2MaxChart,
     ),
   { loading: chartLoading },

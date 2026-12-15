@@ -20,7 +20,7 @@ import {
   legendStyle,
   tooltipStyle,
   useChartTheme,
-} from "@/components/health/healthChartShared";
+} from "@/components/health/charts/healthChartShared";
 
 type BodyBatteryChartProps = {
   rows: DailyBodyBattery[];

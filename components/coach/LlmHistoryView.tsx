@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import { ChevronIcon } from "@/components/ui/icons";
 import { useApiResource } from "@/lib/clientApi";
@@ -148,6 +148,10 @@ type LlmLogsResponse = {
   error?: string;
 };
 
+/**
+ * Coach → LLM History leaf: readonly audit of coach-model prompts/responses.
+ * Owns the panel chrome formerly in the thin LlmHistoryModule wrapper.
+ */
 export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
   // Reload whenever the leaf becomes active so later LLM flows show up
   const { data, loading, error } = useApiResource<LlmLogsResponse>(
@@ -158,28 +162,42 @@ export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
 
   const logs = data?.logs ?? null;
 
+  /** Inner list / status body under the shared header */
+  let body: ReactNode;
   if (error) {
-    return <AsyncStatus error={error} />;
-  }
-
-  if (loading || logs == null) {
-    return <AsyncStatus loading loadingText="Loading LLM history…" />;
-  }
-
-  if (logs.length === 0) {
-    return (
+    body = <AsyncStatus error={error} />;
+  } else if (loading || logs == null) {
+    body = <AsyncStatus loading loadingText="Loading LLM history…" />;
+  } else if (logs.length === 0) {
+    body = (
       <AsyncStatus
         empty
         emptyText="No LLM requests logged yet. Build a plan or analyse a workout to see history here."
       />
     );
+  } else {
+    body = (
+      <div className="llm-history__list">
+        {logs.map((entry) => (
+          <LlmLogCard key={entry.id} entry={entry} />
+        ))}
+      </div>
+    );
   }
 
   return (
-    <div className="llm-history__list">
-      {logs.map((entry) => (
-        <LlmLogCard key={entry.id} entry={entry} />
-      ))}
-    </div>
+    <section
+      className="panel llm-history"
+      aria-labelledby="home-module-tab-llm-history"
+    >
+      <div className="llm-history__header">
+        <h2 className="llm-history__title">LLM History</h2>
+        <p className="llm-history__copy muted">
+          Readonly log of prompts sent to the coach model and the responses
+          that came back.
+        </p>
+      </div>
+      {body}
+    </section>
   );
 }

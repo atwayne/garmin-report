@@ -50,7 +50,7 @@ const PlanModule = dynamic(
 );
 const GoalsModule = dynamic(
   () =>
-    import("@/components/goals/GoalsModule").then((mod) => mod.GoalsModule),
+    import("@/components/goals/DistanceGoals").then((mod) => mod.GoalsModule),
   { loading: panelLoading },
 );
 const EventsModule = dynamic(
@@ -75,10 +75,10 @@ const CoachModule = dynamic(
     import("@/components/coach/CoachModule").then((mod) => mod.CoachModule),
   { loading: panelLoading },
 );
-const LlmHistoryModule = dynamic(
+const LlmHistoryView = dynamic(
   () =>
-    import("@/components/coach/LlmHistoryModule").then(
-      (mod) => mod.LlmHistoryModule,
+    import("@/components/coach/LlmHistoryView").then(
+      (mod) => mod.LlmHistoryView,
     ),
   { loading: panelLoading },
 );
@@ -114,6 +114,22 @@ export type HomeModulePanelEntry = {
   render: (ctx: HomeModulePanelContext) => ReactNode;
 };
 
+/** Shared Health leaf renderer — all five L2 leaves use one HealthModule instance */
+function renderHealthPanel({
+  active,
+  healthSeeds,
+  healthMetric,
+}: HomeModulePanelContext): ReactNode {
+  return (
+    <HealthModule
+      metric={healthMetric ?? "hrv"}
+      active={active}
+      initialFrom={healthSeeds.from}
+      initialTo={healthSeeds.to}
+    />
+  );
+}
+
 /** Per-leaf renderers keyed by id (order comes from HOME_MODULE_OPTIONS) */
 const PANEL_RENDERERS: Record<
   HomeModuleId,
@@ -142,46 +158,11 @@ const PANEL_RENDERERS: Record<
   events: ({ active }) => <EventsModule active={active} />,
   fueling: ({ active }) => <FuelingModule active={active} />,
   // Health leaves share one mounted HealthModule (see page.tsx)
-  hrv: ({ active, healthSeeds, healthMetric }) => (
-    <HealthModule
-      metric={healthMetric ?? "hrv"}
-      active={active}
-      initialFrom={healthSeeds.from}
-      initialTo={healthSeeds.to}
-    />
-  ),
-  sleep: ({ active, healthSeeds, healthMetric }) => (
-    <HealthModule
-      metric={healthMetric ?? "sleep"}
-      active={active}
-      initialFrom={healthSeeds.from}
-      initialTo={healthSeeds.to}
-    />
-  ),
-  "body-battery": ({ active, healthSeeds, healthMetric }) => (
-    <HealthModule
-      metric={healthMetric ?? "body-battery"}
-      active={active}
-      initialFrom={healthSeeds.from}
-      initialTo={healthSeeds.to}
-    />
-  ),
-  "resting-hr": ({ active, healthSeeds, healthMetric }) => (
-    <HealthModule
-      metric={healthMetric ?? "resting-hr"}
-      active={active}
-      initialFrom={healthSeeds.from}
-      initialTo={healthSeeds.to}
-    />
-  ),
-  "vo2-max": ({ active, healthSeeds, healthMetric }) => (
-    <HealthModule
-      metric={healthMetric ?? "vo2-max"}
-      active={active}
-      initialFrom={healthSeeds.from}
-      initialTo={healthSeeds.to}
-    />
-  ),
+  hrv: renderHealthPanel,
+  sleep: renderHealthPanel,
+  "body-battery": renderHealthPanel,
+  "resting-hr": renderHealthPanel,
+  "vo2-max": renderHealthPanel,
   // Ask Coach + Training Memories share one mounted CoachModule (see page.tsx)
   "ask-coach": ({ active, coachSection }) => (
     <CoachModule section={coachSection ?? "ask-coach"} active={active} />
@@ -193,7 +174,7 @@ const PANEL_RENDERERS: Record<
     />
   ),
   // LLM History is its own Coach leaf panel (not shared with CoachModule)
-  "llm-history": ({ active }) => <LlmHistoryModule active={active} />,
+  "llm-history": ({ active }) => <LlmHistoryView active={active} />,
 };
 
 /** Ordered panel registry aligned with the left-nav leaf list */

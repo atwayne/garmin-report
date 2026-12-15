@@ -3,26 +3,20 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { CoachAnalyse } from "@/components/coach/CoachAnalyse";
+import { ActivityDetailHeader } from "@/components/activity-detail/ActivityDetailHeader";
+import { ActivityLapsPanel } from "@/components/activity-detail/ActivityLapsPanel";
+import { ActivityPlanComparePanel } from "@/components/activity-detail/ActivityPlanComparePanel";
+import { CoachAnalyse } from "@/components/activity-detail/CoachAnalyse";
+import { WorkoutFueling } from "@/components/activity-detail/WorkoutFueling";
+import { WorkoutNote } from "@/components/activity-detail/WorkoutNote";
+import { WorkoutPlanLink } from "@/components/activity-detail/WorkoutPlanLink";
 import { DesktopModuleShell } from "@/components/home/DesktopModuleShell";
-import { CourseThumbnail } from "@/components/workouts/CourseThumbnail";
-import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
-import { WorkoutNote } from "@/components/workouts/WorkoutNote";
-import { WorkoutPlanLink } from "@/components/workouts/WorkoutPlanLink";
-import { WorkoutTags } from "@/components/workouts/WorkoutTags";
-import type { WorkoutStepComparison } from "@/lib/activities";
-import { getCourseThumbnailCategory } from "@/lib/courseThumbnail";
 import {
-  formatCalories,
-  formatDate,
-  formatDistanceKm,
-  formatDuration,
-  formatElevation,
-  formatHr,
-  formatHrvMs,
-  formatPace,
-  formatPaceRange,
-} from "@/lib/format";
+  findFastestLapIndex,
+  matchesLapTypeFilter,
+  uniqueLapIntensities,
+  type LapTypeFilterId,
+} from "@/lib/laps";
 import {
   DEFAULT_HOME_MODULE,
   HOME_MODULES,
@@ -30,52 +24,8 @@ import {
   type HomeModuleId,
 } from "@/lib/homeModule";
 import { serializeHomeSearchParams } from "@/lib/homeUrl";
-import {
-  findFastestLapIndex,
-  formatLapIntensity,
-  getLapPace,
-  matchesLapTypeFilter,
-  uniqueLapIntensities,
-  type LapTypeFilterId,
-} from "@/lib/laps";
 import { useActivityDetail } from "@/lib/useActivityDetail";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
-
-/** One plan-vs-actual comparison row (single executed interval) */
-function WorkoutCompareRow({
-  step,
-  displayIndex,
-}: {
-  step: WorkoutStepComparison;
-  /** 1-based index in the currently visible filtered list */
-  displayIndex: number;
-}) {
-  const typeLabel = step.name?.trim()
-    ? step.name
-    : formatLapIntensity(step.intensity);
-  const paceClass =
-    step.paceInTarget == null
-      ? undefined
-      : step.paceInTarget
-        ? "workout-compare__pace--in"
-        : "workout-compare__pace--out";
-
-  return (
-    <tr>
-      <td>{displayIndex}</td>
-      <td>{typeLabel}</td>
-      <td>{formatDistanceKm(step.plannedDistanceM)}</td>
-      <td>{formatDistanceKm(step.actualDistanceM)}</td>
-      <td>
-        {formatPaceRange(
-          step.plannedPaceSPerKmLow,
-          step.plannedPaceSPerKmHigh,
-        )}
-      </td>
-      <td className={paceClass}>{formatPace(step.actualPaceSPerKm)}</td>
-    </tr>
-  );
-}
 
 /** Detail page wrapper with Suspense for useSearchParams */
 export default function ActivityDetailPage() {
@@ -196,42 +146,6 @@ function ActivityDetailContent() {
     );
   }
 
-  const metrics = [
-    { label: "Distance", value: formatDistanceKm(activity.distanceM) },
-    { label: "Duration", value: formatDuration(activity.durationS) },
-    { label: "Avg pace", value: formatPace(activity.averagePaceSPerKm) },
-    { label: "Avg HR", value: formatHr(activity.averageHr) },
-    { label: "Max HR", value: formatHr(activity.maxHr) },
-    { label: "Calories", value: formatCalories(activity.calories) },
-    { label: "Elevation", value: formatElevation(activity.elevationGainM) },
-    {
-      label: "Avg cadence",
-      value:
-        activity.averageRunningCadence != null
-          ? `${Math.round(activity.averageRunningCadence)} spm`
-          : "—",
-    },
-    {
-      label: "VO2 max",
-      value:
-        activity.vo2MaxValue != null
-          ? activity.vo2MaxValue.toFixed(1)
-          : "—",
-    },
-    {
-      label: "Training effect",
-      value: activity.trainingEffectLabel ?? "—",
-    },
-    {
-      label: "Steps",
-      value: activity.steps != null ? String(activity.steps) : "—",
-    },
-    {
-      label: "Location",
-      value: activity.locationName ?? "—",
-    },
-  ];
-
   return (
     <DesktopModuleShell
       activeModule={activeModule}
@@ -241,150 +155,20 @@ function ActivityDetailContent() {
         {backLabel}
       </Link>
 
-      <section className="panel">
-        <div className="detail-header">
-          <div className="detail-header__text">
-            <h2 className="detail-title">
-              {activity.activityName ?? "Untitled run"}
-            </h2>
-            <p className="detail-meta">
-              {formatDate(activity.calendarDate)}
-              {activity.activityTypeKey
-                ? ` · ${activity.activityTypeKey}`
-                : ""}
-              {activity.startTimeLocal
-                ? ` · ${activity.startTimeLocal}`
-                : ""}
-            </p>
-            {/* Small day-of wellness labels from the workout calendar date */}
-            <div className="detail-wellness" aria-label="Day wellness">
-              <span className="detail-wellness__label">
-                HRV {formatHrvMs(activity.hrvMs)}
-              </span>
-              <span className="detail-wellness__label">
-                Rest HR {formatHr(activity.restingHr)}
-              </span>
-            </div>
-            {/* Athlete tags under wellness chips (issue #14) */}
-            <WorkoutTags activityId={activity.activityId} />
-          </div>
-          {activity.hasFitThumbnail ? (
-            <CourseThumbnail
-              activityId={activity.activityId}
-              category={getCourseThumbnailCategory(activity)}
-            />
-          ) : null}
-        </div>
-
-        <div className="metrics-grid">
-          {metrics.map((metric) => (
-            <div key={metric.label} className="metric">
-              <span className="metric__label">{metric.label}</span>
-              <span className="metric__value">{metric.value}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ActivityDetailHeader activity={activity} />
 
       {/* Manual link to a scheduled plan day (feeds coach analysis) */}
       <WorkoutPlanLink activityId={activity.activityId} />
 
       {/* Lap table first; notes / plan compare / coach follow below (issue #8) */}
-      <section className="panel">
-        <div className="splits-header">
-          <h3 className="splits-title">Laps</h3>
-          {lapTypeOptions.length > 1 ? (
-            <div
-              className="splits-filters"
-              role="group"
-              aria-label="Filter laps by type"
-            >
-              <button
-                type="button"
-                className={
-                  lapTypeFilter === "all" ? "btn btn--active" : "btn"
-                }
-                aria-pressed={lapTypeFilter === "all"}
-                onClick={() => setLapTypeFilter("all")}
-              >
-                All
-              </button>
-              {lapTypeOptions.map((intensity) => {
-                const selected = intensity === lapTypeFilter;
-                return (
-                  <button
-                    key={intensity}
-                    type="button"
-                    className={selected ? "btn btn--active" : "btn"}
-                    aria-pressed={selected}
-                    onClick={() => setLapTypeFilter(intensity)}
-                  >
-                    {formatLapIntensity(intensity)}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-        {activity.laps.length === 0 ? (
-          <p className="muted">No lap data for this activity yet.</p>
-        ) : filteredLaps.length === 0 ? (
-          <p className="muted">No laps match this type filter.</p>
-        ) : (
-          <div className="activity-list-wrap">
-            <table className="splits-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Type</th>
-                  <th>Distance</th>
-                  <th>Duration</th>
-                  <th>Pace</th>
-                  <th>Avg HR</th>
-                  <th>Max HR</th>
-                  <th>Cadence</th>
-                  <th>Elev</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLaps.map((lap) => {
-                  const pace = getLapPace(lap);
-                  const isFastest = lap.lapIndex === fastestLapIndex;
-
-                  return (
-                    <tr
-                      key={lap.lapIndex}
-                      className={isFastest ? "splits-table__row--fastest" : undefined}
-                    >
-                      <td>{lap.lapIndex + 1}</td>
-                      <td>{formatLapIntensity(lap.intensity)}</td>
-                      <td>{formatDistanceKm(lap.distanceM)}</td>
-                      <td>{formatDuration(lap.durationS)}</td>
-                      <td>
-                        {formatPace(pace)}
-                        {isFastest ? (
-                          <span className="splits-table__fastest-badge">
-                            {" "}
-                            fastest
-                          </span>
-                        ) : null}
-                      </td>
-                      <td>{formatHr(lap.averageHr)}</td>
-                      <td>{formatHr(lap.maxHr)}</td>
-                      <td>
-                        {lap.averageCadence != null
-                          ? Math.round(lap.averageCadence)
-                          : "—"}
-                      </td>
-                      <td>{formatElevation(lap.elevationGainM)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <ActivityLapsPanel
+        activity={activity}
+        lapTypeFilter={lapTypeFilter}
+        lapTypeOptions={lapTypeOptions}
+        filteredLaps={filteredLaps}
+        fastestLapIndex={fastestLapIndex}
+        onLapTypeFilterChange={setLapTypeFilter}
+      />
 
       {/* Athlete context saved with the workout and sent to coach analysis */}
       <WorkoutNote activityId={activity.activityId} />
@@ -393,62 +177,12 @@ function ActivityDetailContent() {
       <WorkoutFueling activityId={activity.activityId} />
 
       {activity.workoutComparison ? (
-        <section className="panel">
-          <div className="splits-header">
-            <h3 className="splits-title">
-              {activity.workoutComparison.workoutName
-                ? `Plan vs actual · ${activity.workoutComparison.workoutName}`
-                : "Plan vs actual"}
-            </h3>
-            <label className="toggle">
-              <span className="toggle__label">Intervals only</span>
-              <input
-                type="checkbox"
-                role="switch"
-                // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-                suppressHydrationWarning
-                className="toggle__input"
-                checked={intervalsOnly}
-                aria-checked={intervalsOnly}
-                onChange={(event) => setIntervalsOnly(event.target.checked)}
-              />
-              <span className="toggle__track" aria-hidden="true">
-                <span className="toggle__thumb" />
-              </span>
-            </label>
-          </div>
-          {visibleWorkoutSteps.length === 0 ? (
-            <p className="muted">
-              {intervalsOnly
-                ? "No interval steps to compare. Turn off “Intervals only” to see all matched steps."
-                : "No matched plan steps to compare."}
-            </p>
-          ) : (
-            <div className="activity-list-wrap">
-              <table className="splits-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Type</th>
-                    <th>Planned dist</th>
-                    <th>Actual dist</th>
-                    <th>Planned pace</th>
-                    <th>Actual pace</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleWorkoutSteps.map((step, index) => (
-                    <WorkoutCompareRow
-                      key={`${step.stepIndex}-${step.executionIndex}`}
-                      step={step}
-                      displayIndex={index + 1}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        <ActivityPlanComparePanel
+          workoutName={activity.workoutComparison.workoutName}
+          visibleSteps={visibleWorkoutSteps}
+          intervalsOnly={intervalsOnly}
+          onIntervalsOnlyChange={setIntervalsOnly}
+        />
       ) : null}
 
       <CoachAnalyse activityId={activity.activityId} />

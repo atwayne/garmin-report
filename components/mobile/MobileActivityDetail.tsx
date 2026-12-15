@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { WorkoutFueling } from "@/components/workouts/WorkoutFueling";
+import { WorkoutFueling } from "@/components/activity-detail/WorkoutFueling";
 import { CourseThumbnail } from "@/components/workouts/CourseThumbnail";
 import { MobileCoachAnalyse } from "@/components/mobile/MobileCoachAnalyse";
 import { getCourseThumbnailCategory } from "@/lib/courseThumbnail";

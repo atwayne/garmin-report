@@ -18,7 +18,7 @@ import {
   chartDateLabel,
   tooltipStyle,
   useChartTheme,
-} from "@/components/health/healthChartShared";
+} from "@/components/health/charts/healthChartShared";
 
 type Vo2MaxChartProps = {
   rows: DailyVo2Max[];
