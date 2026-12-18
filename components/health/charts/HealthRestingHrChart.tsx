@@ -80,7 +80,13 @@ export function HealthRestingHrChart({ rows, loading }: RestingHrChartProps) {
         >
           <CartesianGrid {...axes.grid} />
           <XAxis dataKey="label" {...axes.x} />
-          <YAxis {...axes.y} width={44} unit=" bpm" />
+          {/* Start the axis at 30 bpm instead of 0; dip lower only if data goes below 30 */}
+          <YAxis
+            {...axes.y}
+            width={44}
+            unit=" bpm"
+            domain={[(dataMin: number) => Math.min(30, Math.floor(dataMin)), "auto"]}
+          />
           <Tooltip
             contentStyle={tooltipStyle(theme)}
             labelFormatter={chartDateLabel}
