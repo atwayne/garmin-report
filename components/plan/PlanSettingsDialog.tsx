@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
+import { Markdown } from "@/components/ui/Markdown";
 import { Modal } from "@/components/ui/Modal";
 import {
   WEEKDAYS,
@@ -61,6 +62,9 @@ export function PlanSettingsDialog({
 }: PlanSettingsDialogProps) {
   const settingsTitleId = useId();
   const settingsCloseRef = useRef<HTMLButtonElement>(null);
+  const instructionId = useId();
+  // Toggles the agent instruction between textarea and markdown preview
+  const [instructionPreview, setInstructionPreview] = useState(false);
 
   return (
     <Modal
@@ -191,25 +195,51 @@ export function PlanSettingsDialog({
         </div>
 
         {/* Free-form principles injected into the plan agent system prompt */}
-        <label className="plan-settings__field plan-settings__field--instruction">
-          <span>Agent instruction</span>
+        <div className="plan-settings__field plan-settings__field--instruction">
+          {/* Label row with edit/preview toggle */}
+          <div className="plan-settings__field-header">
+            <label htmlFor={instructionId}>Agent instruction</label>
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={instructionPreview}
+              onClick={() => setInstructionPreview((prev) => !prev)}
+            >
+              {instructionPreview ? "Edit" : "Preview"}
+            </button>
+          </div>
           <p className="plan-settings__hint muted">
-            Coaching principles for plan build and refresh. Leave blank to
-            restore the default.
+            Coaching principles for plan build and refresh (Markdown
+            supported). Leave blank to restore the default.
           </p>
-          <textarea
-            rows={12}
-            // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
-            suppressHydrationWarning
-            value={draftPrefs.agentInstruction}
-            onChange={(event) =>
-              onDraftPrefsChange((prev) => ({
-                ...prev,
-                agentInstruction: event.target.value,
-              }))
-            }
-          />
-        </label>
+          {instructionPreview ? (
+            // Rendered markdown preview of the current draft
+            <div className="plan-settings__preview">
+              {draftPrefs.agentInstruction.trim() ? (
+                <Markdown
+                  className="coach-response__body"
+                  source={draftPrefs.agentInstruction}
+                />
+              ) : (
+                <p className="muted">Nothing to preview.</p>
+              )}
+            </div>
+          ) : (
+            <textarea
+              id={instructionId}
+              rows={12}
+              // iOS Chrome/Edge injects __gCrUniqueID on form controls before hydration
+              suppressHydrationWarning
+              value={draftPrefs.agentInstruction}
+              onChange={(event) =>
+                onDraftPrefsChange((prev) => ({
+                  ...prev,
+                  agentInstruction: event.target.value,
+                }))
+              }
+            />
+          )}
+        </div>
       </div>
 
       <div className="plan-settings__footer">

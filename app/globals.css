@@ -1702,6 +1702,31 @@ select {
   margin-bottom: 0;
 }
 
+/* Label + Edit/Preview toggle row */
+.plan-settings__field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.plan-settings__field-header .btn {
+  padding: 0.2rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+/* Rendered markdown preview, sized like the textarea */
+.plan-settings__preview {
+  min-height: 12rem;
+  max-height: 24rem;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+}
+
 .plan-settings__mileage {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
