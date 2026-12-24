@@ -73,7 +73,8 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 
 /**
  * POST /api/activities/[id]/analyse
- * Generates a new LLM coach write-up when none is saved yet.
+ * Generates a new LLM coach write-up when none is saved yet
+ * (or when the body sets `regenerate: true` to refresh a saved one).
  * Optional body flags attach previous-3-day health/workouts and today's plan.
  */
 export async function POST(request: NextRequest, context: RouteContext) {
@@ -90,9 +91,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Activity not found" }, { status: 404 });
     }
 
-    // Keep Analyse one-shot until the saved file is removed manually
+    const body = (await request.json().catch(() => ({}))) as {
+      includeHealth?: unknown;
+      includeWorkouts?: unknown;
+      includePlan?: unknown;
+      regenerate?: unknown;
+    };
+
+    // Analyse is one-shot unless the client explicitly asks to regenerate over a saved write-up
     const existing = await readCoachAnalysis(activityId);
-    if (existing) {
+    if (existing && !readFlag(body.regenerate)) {
       return NextResponse.json(
         {
           error: "Coach analysis already saved for this activity",
@@ -104,11 +112,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const body = (await request.json().catch(() => ({}))) as {
-      includeHealth?: unknown;
-      includeWorkouts?: unknown;
-      includePlan?: unknown;
-    };
     const options: CoachAnalyseContextOptions = {
       includeHealth: readFlag(body.includeHealth),
       includeWorkouts: readFlag(body.includeWorkouts),
@@ -155,6 +158,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 /**
  * PUT /api/activities/[id]/analyse
  * Saves an unsaved coach response into garmin-data/coach/{id}.md.
+ * Replaces an existing file only when the body sets `overwrite: true`.
  */
 export async function PUT(request: NextRequest, context: RouteContext) {
   const { id } = await context.params;
@@ -170,18 +174,21 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Activity not found" }, { status: 404 });
     }
 
+    const body = (await request.json()) as {
+      analysis?: unknown;
+      model?: unknown;
+      overwrite?: unknown;
+    };
+
+    // Refuse to clobber a saved write-up unless the client explicitly overwrites it
     const existing = await readCoachAnalysis(activityId);
-    if (existing) {
+    if (existing && !readFlag(body.overwrite)) {
       return NextResponse.json(
         { error: "Coach analysis already saved for this activity" },
         { status: 409 },
       );
     }
 
-    const body = (await request.json()) as {
-      analysis?: unknown;
-      model?: unknown;
-    };
     const analysis =
       typeof body.analysis === "string" ? body.analysis.trim() : "";
     const model = typeof body.model === "string" ? body.model.trim() : null;

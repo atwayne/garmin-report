@@ -122,7 +122,9 @@ export function MobileCoachAnalyse({ activityId }: MobileCoachAnalyseProps) {
           <button
             type="button"
             className="mobile-btn mobile-btn--primary"
-            onClick={() => void save(state.analysis, state.model)}
+            onClick={() =>
+              void save(state.analysis, state.model, state.overwrite)
+            }
           >
             Save analysis
           </button>

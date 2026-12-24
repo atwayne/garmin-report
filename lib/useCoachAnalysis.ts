@@ -24,12 +24,16 @@ export type CoachAnalyseState =
       analysis: string;
       model: string;
       saveError?: string;
+      /** True when Save should replace an existing saved write-up (after Refresh) */
+      overwrite?: boolean;
     }
   | {
       status: "saved";
       analysis: string;
       model: string | null;
       savedAt: string | null;
+      /** Set when a Refresh attempt failed; the previous saved write-up is kept */
+      refreshError?: string;
     };
 
 type UseCoachAnalysisResult = {
@@ -38,8 +42,10 @@ type UseCoachAnalysisResult = {
   setContextOptions: Dispatch<SetStateAction<CoachAnalyseContextOptions>>;
   /** POST analyse; expands UI should call this from their own handlers */
   analyse: () => Promise<void>;
-  /** Persist the current unsaved write-up */
-  save: (analysis: string, model: string) => Promise<void>;
+  /** Re-run the coach on a saved write-up; Save then overwrites the old one */
+  refresh: () => Promise<void>;
+  /** Persist the current unsaved write-up (overwrite replaces an existing save) */
+  save: (analysis: string, model: string, overwrite?: boolean) => Promise<void>;
   showAnalyse: boolean;
   showContextOptions: boolean;
   analysisText: string | null;
@@ -104,66 +110,89 @@ export function useCoachAnalysis(activityId: number): UseCoachAnalysisResult {
     };
   }, [activityId]);
 
-  const analyse = useCallback(async () => {
-    setState({ status: "loading" });
+  /** Request a write-up; `regenerate` bypasses the one-shot saved check */
+  const runAnalysis = useCallback(
+    async (regenerate: boolean, previous: CoachAnalyseState | null) => {
+      setState({ status: "loading" });
 
-    try {
-      const response = await fetch(`/api/activities/${activityId}/analyse`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          includeHealth: contextOptions.includeHealth,
-          includeWorkouts: contextOptions.includeWorkouts,
-          includePlan: contextOptions.includePlan,
-        }),
-      });
-      const data = (await response.json()) as {
-        analysis?: string;
-        model?: string;
-        savedAt?: string | null;
-        error?: string;
-      };
-
-      if (response.status === 409 && data.analysis?.trim()) {
-        // Another save appeared; treat as the canonical stored write-up
-        setState({
-          status: "saved",
-          analysis: data.analysis.trim(),
-          model: data.model ?? null,
-          savedAt: data.savedAt ?? null,
+      try {
+        const response = await fetch(`/api/activities/${activityId}/analyse`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            includeHealth: contextOptions.includeHealth,
+            includeWorkouts: contextOptions.includeWorkouts,
+            includePlan: contextOptions.includePlan,
+            ...(regenerate ? { regenerate: true } : {}),
+          }),
         });
-        return;
-      }
+        const data = (await response.json()) as {
+          analysis?: string;
+          model?: string;
+          savedAt?: string | null;
+          error?: string;
+        };
 
-      if (!response.ok) {
-        throw new Error(data.error ?? "Failed to analyse workout");
-      }
+        if (response.status === 409 && data.analysis?.trim()) {
+          // Another save appeared; treat as the canonical stored write-up
+          setState({
+            status: "saved",
+            analysis: data.analysis.trim(),
+            model: data.model ?? null,
+            savedAt: data.savedAt ?? null,
+          });
+          return;
+        }
 
-      if (!data.analysis?.trim()) {
-        throw new Error("Coach response was empty");
-      }
+        if (!response.ok) {
+          throw new Error(data.error ?? "Failed to analyse workout");
+        }
 
-      setState({
-        status: "unsaved",
-        analysis: data.analysis.trim(),
-        model: data.model ?? "llm",
-      });
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to analyse workout";
-      setState({ status: "error", message, canAnalyse: true });
-    }
-  }, [activityId, contextOptions]);
+        if (!data.analysis?.trim()) {
+          throw new Error("Coach response was empty");
+        }
+
+        setState({
+          status: "unsaved",
+          analysis: data.analysis.trim(),
+          model: data.model ?? "llm",
+          // A refreshed write-up replaces the saved file when the user saves it
+          ...(regenerate ? { overwrite: true } : {}),
+        });
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Failed to analyse workout";
+        // A failed refresh falls back to the previous saved write-up
+        if (previous?.status === "saved") {
+          setState({ ...previous, refreshError: message });
+          return;
+        }
+        setState({ status: "error", message, canAnalyse: true });
+      }
+    },
+    [activityId, contextOptions],
+  );
+
+  const analyse = useCallback(() => runAnalysis(false, null), [runAnalysis]);
+
+  const refresh = useCallback(
+    () => runAnalysis(true, state),
+    [runAnalysis, state],
+  );
 
   const save = useCallback(
-    async (analysis: string, model: string) => {
+    async (analysis: string, model: string, overwrite = false) => {
       setState({ status: "saving", analysis, model });
 
       try {
         const response = await fetch(`/api/activities/${activityId}/analyse`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ analysis, model }),
+          body: JSON.stringify({
+            analysis,
+            model,
+            ...(overwrite ? { overwrite: true } : {}),
+          }),
         });
         const data = (await response.json()) as {
           analysis?: string;
@@ -191,6 +220,7 @@ export function useCoachAnalysis(activityId: number): UseCoachAnalysisResult {
           analysis,
           model,
           saveError: message,
+          overwrite,
         });
       }
     },
@@ -198,8 +228,7 @@ export function useCoachAnalysis(activityId: number): UseCoachAnalysisResult {
   );
 
   const showAnalyse =
-    state.status === "idle" ||
-    (state.status === "error" && state.canAnalyse);
+    state.status === "idle" || (state.status === "error" && state.canAnalyse);
 
   const showContextOptions = showAnalyse || state.status === "loading";
 
@@ -222,6 +251,7 @@ export function useCoachAnalysis(activityId: number): UseCoachAnalysisResult {
     contextOptions,
     setContextOptions,
     analyse,
+    refresh,
     save,
     showAnalyse,
     showContextOptions,

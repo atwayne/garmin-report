@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { RefreshIcon } from "@/components/ui/icons";
 import { Markdown } from "@/components/ui/Markdown";
 import { formatSavedAt } from "@/lib/format";
 import { useCoachAnalysis } from "@/lib/useCoachAnalysis";
@@ -21,6 +22,7 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
     contextOptions,
     setContextOptions,
     analyse,
+    refresh,
     save,
     showAnalyse,
     showContextOptions,
@@ -39,6 +41,12 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
     // Expand so progress and the eventual write-up are visible
     setExpanded(true);
     await analyse();
+  }
+
+  async function handleRefresh() {
+    // Expand so the regenerated write-up is visible
+    setExpanded(true);
+    await refresh();
   }
 
   return (
@@ -66,7 +74,9 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
             <button
               type="button"
               className="btn btn--active"
-              onClick={() => void save(state.analysis, state.model)}
+              onClick={() =>
+                void save(state.analysis, state.model, state.overwrite)
+              }
             >
               Save
             </button>
@@ -79,7 +89,19 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
           ) : null}
 
           {state.status === "saved" ? (
-            <span className="coach-panel__saved-badge">Saved</span>
+            <>
+              <span className="coach-panel__saved-badge">Saved</span>
+              {/* Re-run the coach; the new write-up is unsaved until Save overwrites the old one */}
+              <button
+                type="button"
+                className="coach-panel__refresh-btn"
+                aria-label="Refresh coach analysis"
+                title="Refresh analysis"
+                onClick={() => void handleRefresh()}
+              >
+                <RefreshIcon />
+              </button>
+            </>
           ) : null}
 
           {/* Fold/expand the analysis body; starts collapsed on load */}
@@ -202,6 +224,10 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
             <p className="error">{state.message}</p>
           ) : null}
 
+          {state.status === "saved" && state.refreshError ? (
+            <p className="error">{state.refreshError}</p>
+          ) : null}
+
           {state.status === "unsaved" && state.saveError ? (
             <p className="error">{state.saveError}</p>
           ) : null}
@@ -211,7 +237,9 @@ export function CoachAnalyse({ activityId }: CoachAnalyseProps) {
               <p className="coach-response__meta muted">
                 {state.status === "saved"
                   ? "Saved analysis"
-                  : "Unsaved analysis"}
+                  : state.status === "unsaved" && state.overwrite
+                    ? "Unsaved analysis (Save replaces the previous one)"
+                    : "Unsaved analysis"}
                 {modelLabel ? ` · via ${modelLabel}` : ""}
                 {state.status === "saved" && state.savedAt
                   ? ` · ${formatSavedAt(state.savedAt)}`

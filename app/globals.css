@@ -3123,6 +3123,31 @@ select {
   cursor: pointer;
 }
 
+/* Round icon button beside the Saved badge that regenerates the analysis */
+.coach-panel__refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.coach-panel__refresh-btn:hover {
+  color: var(--text);
+  background: var(--row-hover);
+}
+
+.coach-panel__refresh-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .coach-panel__expand-btn:hover {
   color: var(--text);
   background: var(--row-hover);

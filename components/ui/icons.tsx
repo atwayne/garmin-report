@@ -137,3 +137,18 @@ export function ExportIcon(props: IconSizeProps = {}) {
     </svg>
   );
 }
+
+/** Circular-arrow glyph for refresh / regenerate actions */
+export function RefreshIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
