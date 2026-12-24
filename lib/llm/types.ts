@@ -18,6 +18,8 @@ export type LlmChatCompletionOptions = {
   messages: LlmChatMessage[];
   /** When true, ask the provider for a JSON object response */
   jsonMode?: boolean;
+  /** When true, let the model reason before answering (slower, deeper) */
+  reasoning?: boolean;
 };
 
 /** Successful chat completion payload */

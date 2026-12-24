@@ -15,7 +15,8 @@ export type HomeModuleId =
   | "vo2-max"
   | "ask-coach"
   | "training-memories"
-  | "llm-history";
+  | "llm-history"
+  | "settings";
 
 /** L1 groups that expand to L2 leaves in the desktop left nav */
 export type HomeNavGroupId = "activity" | "training" | "health" | "coach";
@@ -59,6 +60,8 @@ export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
   },
   // Readonly coach-model audit log (former /llm-history page)
   "llm-history": { id: "llm-history", label: "LLM History" },
+  // App-wide preferences (LLM section today)
+  settings: { id: "settings", label: "Settings" },
 };
 
 /**
@@ -92,6 +95,8 @@ export const HOME_NAV_TREE: readonly HomeNavNode[] = [
     // Ask/Memories share CoachModule; LLM History is its own panel
     children: ["ask-coach", "training-memories", "llm-history"],
   },
+  // Direct leaf at the bottom of the nav, like Today at the top
+  { kind: "leaf", id: "settings" },
 ];
 
 /** Flat leaf order derived from the nav tree (panel mount order) */

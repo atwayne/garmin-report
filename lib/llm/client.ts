@@ -1,3 +1,4 @@
+import { getAppSettings } from "@/lib/appSettingsDb";
 import { getActiveLlmProvider } from "@/lib/llm/providers";
 import { formatLlmRequestLog } from "@/lib/llm/prompts/shared";
 import type {
@@ -30,6 +31,8 @@ export async function completeLlmChat(
     result = await provider.completeChat({
       messages: options.messages,
       jsonMode: options.jsonMode,
+      // Athlete preference from Settings → LLM (explicit option wins)
+      reasoning: options.reasoning ?? getAppSettings().llmReasoningEnabled,
     });
   } catch (error) {
     const errorMessage =

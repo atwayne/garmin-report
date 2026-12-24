@@ -82,6 +82,13 @@ const LlmHistoryView = dynamic(
     ),
   { loading: panelLoading },
 );
+const SettingsModule = dynamic(
+  () =>
+    import("@/components/settings/SettingsModule").then(
+      (mod) => mod.SettingsModule,
+    ),
+  { loading: panelLoading },
+);
 
 /** URL-seeded values passed into Workouts / Charts on first mount */
 export type WorkoutPanelSeeds = {
@@ -175,6 +182,7 @@ const PANEL_RENDERERS: Record<
   ),
   // LLM History is its own Coach leaf panel (not shared with CoachModule)
   "llm-history": ({ active }) => <LlmHistoryView active={active} />,
+  settings: ({ active }) => <SettingsModule active={active} />,
 };
 
 /** Ordered panel registry aligned with the left-nav leaf list */

@@ -19,7 +19,7 @@ export const deepseekProvider: LlmProvider = {
   displayName: "DeepSeek",
   defaultModel: DEEPSEEK_DEFAULT_MODEL,
 
-  async completeChat({ messages, jsonMode }) {
+  async completeChat({ messages, jsonMode, reasoning }) {
     const apiKey = process.env[DEEPSEEK_API_KEY_ENV]?.trim();
     if (!apiKey) {
       throw new LlmProviderConfigError("deepseek", DEEPSEEK_API_KEY_ENV);
@@ -33,8 +33,8 @@ export const deepseekProvider: LlmProvider = {
       },
       body: JSON.stringify({
         model: DEEPSEEK_DEFAULT_MODEL,
-        // Skip long reasoning for snappier coach / plan responses
-        thinking: { type: "disabled" },
+        // Reasoning follows the Settings → LLM toggle (off by default for speed)
+        thinking: { type: reasoning ? "enabled" : "disabled" },
         stream: false,
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         messages,
