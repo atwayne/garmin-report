@@ -65,6 +65,8 @@ export type RecentWorkoutSummary = {
 export type FormatRecentWorkoutsOptions = {
   /** Drop these activity ids (e.g. the workout currently under analysis) */
   excludeActivityIds?: number[];
+  /** Prefix each bullet with activityId so a coach agent can open the run */
+  includeActivityIds?: boolean;
 };
 
 /**
@@ -108,8 +110,15 @@ export function formatRecentWorkouts(
         // Keep the compact bullet, then a nested athlete-note line
         extras.push(`  Athlete note: ${note}`);
       }
-      if (extras.length === 0) return summary.line;
-      return `${summary.line}\n${extras.join("\n")}`;
+      // Agent tools need the id so a later get_workout call can open the run
+      const line = options?.includeActivityIds
+        ? summary.line.replace(
+            /^- /,
+            `- activityId=${summary.activityId} `,
+          )
+        : summary.line;
+      if (extras.length === 0) return line;
+      return `${line}\n${extras.join("\n")}`;
     }),
   ].join("\n");
 }

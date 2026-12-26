@@ -72,6 +72,7 @@ function HomePageContent() {
     healthActive ||
     [...visitedModules].some((id) => isHealthModuleId(id));
   /** Shared Coach panel mounts after Ask Coach / Memories is visited */
+  // Period Reviews and LLM History mount as standalone panels.
   const coachVisited =
     coachActive ||
     [...visitedModules].some((id) => isCoachModuleId(id));

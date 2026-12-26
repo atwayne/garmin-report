@@ -83,6 +83,56 @@ function shiftIsoDate(isoDate: string, days: number): string {
   return localIsoDate(date);
 }
 
+/**
+ * Expand an existing coach_messages table so Ask Coach can persist tool steps.
+ * SQLite cannot ALTER a CHECK constraint, so older DBs are rebuilt in place.
+ */
+function migrateCoachMessagesTable(db: Database.Database): void {
+  const table = db
+    .prepare(
+      `SELECT sql FROM sqlite_master
+       WHERE type = 'table' AND name = 'coach_messages'`,
+    )
+    .get() as { sql: string } | undefined;
+  if (!table) return;
+
+  const columns = db.prepare("PRAGMA table_info(coach_messages)").all() as Array<{
+    name: string;
+  }>;
+  const hasToolName = columns.some((entry) => entry.name === "tool_name");
+  const allowsToolRole = table.sql.includes("'tool'");
+
+  if (allowsToolRole && hasToolName) return;
+
+  // Role already allows tool, but the name column is missing
+  if (allowsToolRole && !hasToolName) {
+    db.exec("ALTER TABLE coach_messages ADD COLUMN tool_name TEXT");
+    return;
+  }
+
+  db.exec(`
+    CREATE TABLE coach_messages_migrated (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
+      content TEXT NOT NULL,
+      reasoning_content TEXT,
+      model TEXT,
+      tool_name TEXT,
+      created_at TEXT NOT NULL
+    );
+    INSERT INTO coach_messages_migrated (
+      id, role, content, reasoning_content, model, tool_name, created_at
+    )
+    SELECT
+      id, role, content, reasoning_content, model,
+      ${hasToolName ? "tool_name" : "NULL"},
+      created_at
+    FROM coach_messages;
+    DROP TABLE coach_messages;
+    ALTER TABLE coach_messages_migrated RENAME TO coach_messages;
+  `);
+}
+
 /** Add a column when an older training_plan.db is missing it */
 function ensurePlanStateColumn(
   db: Database.Database,
@@ -223,6 +273,17 @@ function migratePlanDb(db: Database.Database): void {
       created_at TEXT NOT NULL
     );
 
+    -- Ask Coach conversation thread, including tool-loop steps shown in chat
+    CREATE TABLE IF NOT EXISTS coach_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'tool')),
+      content TEXT NOT NULL,
+      reasoning_content TEXT,
+      model TEXT,
+      tool_name TEXT,
+      created_at TEXT NOT NULL
+    );
+
     -- Full LLM request/response audit log (plan build + coach analyse)
     CREATE TABLE IF NOT EXISTS llm_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -354,6 +415,8 @@ function migratePlanDb(db: Database.Database): void {
   ensurePlanStateColumn(db, "event_goal_type", "TEXT");
   // Stable namespace for iCalendar UIDs across re-exports (issue #20)
   ensurePlanStateColumn(db, "calendar_uid_namespace", "TEXT");
+  // Older Ask Coach threads only stored user/assistant turns
+  migrateCoachMessagesTable(db);
 
   // Seed the singleton row so UPDATEs always have a target
   const existing = db

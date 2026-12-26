@@ -3,19 +3,19 @@
 import { useEffect, useState } from "react";
 import type { CoachModuleId } from "@/lib/homeModule";
 import { AskCoachPanel } from "./AskCoachPanel";
-import type { CoachMemoryView, SavedReviewSummary } from "./coachTypes";
+import type { CoachMemoryView } from "./coachTypes";
 import { TrainingMemoriesPanel } from "./TrainingMemoriesPanel";
 
 type CoachModuleProps = {
-  /** Ask Coach composer vs Training Memories list */
+  /** Ask Coach conversation vs Training Memories list */
   section: CoachModuleId;
   /** Whether any Coach leaf is selected (gates memory reloads) */
   active: boolean;
 };
 
 /**
- * Desktop Coach leaves: thin shell that loads shared coach data
- * (memories + saved reviews) and renders the panel for `section`.
+ * Desktop Coach leaves: thin shell that loads shared memories
+ * and renders the panel for `section`.
  */
 export function CoachModule({ section, active }: CoachModuleProps) {
   // Page owns `module` in the URL; Coach has no private query keys
@@ -24,7 +24,6 @@ export function CoachModule({ section, active }: CoachModuleProps) {
   const [memories, setMemories] = useState<CoachMemoryView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [savedReviews, setSavedReviews] = useState<SavedReviewSummary[]>([]);
 
   // Reload whenever the Coach tab becomes active so later LLM flows show up
   useEffect(() => {
@@ -35,27 +34,16 @@ export function CoachModule({ section, active }: CoachModuleProps) {
       setLoading(true);
       setError(null);
       try {
-        const [memoriesResponse, reviewsResponse] = await Promise.all([
-          fetch("/api/coach/memories"),
-          fetch("/api/coach/review"),
-        ]);
+        const memoriesResponse = await fetch("/api/coach/memories");
         const memoriesData = (await memoriesResponse.json()) as {
           memories?: CoachMemoryView[];
-          error?: string;
-        };
-        const reviewsData = (await reviewsResponse.json()) as {
-          reviews?: SavedReviewSummary[];
           error?: string;
         };
         if (!memoriesResponse.ok) {
           throw new Error(memoriesData.error ?? "Failed to load coach memories");
         }
-        if (!reviewsResponse.ok) {
-          throw new Error(reviewsData.error ?? "Failed to load saved reviews");
-        }
         if (cancelled) return;
         setMemories(memoriesData.memories ?? []);
-        setSavedReviews(reviewsData.reviews ?? []);
       } catch (err) {
         if (cancelled) return;
         setError(
@@ -74,15 +62,14 @@ export function CoachModule({ section, active }: CoachModuleProps) {
 
   return (
     <section
-      className="panel coach-module"
+      className={`panel coach-module${showAsk ? " coach-module--chat" : ""}`}
       aria-labelledby={`home-module-tab-${section}`}
     >
       {/* Keep Ask Coach mounted across leaf switches so draft/reply state survives */}
-      <div hidden={!showAsk}>
+      <div hidden={!showAsk} className={showAsk ? "coach-chat__mount" : undefined}>
         <AskCoachPanel
+          active={active && showAsk}
           setMemories={setMemories}
-          savedReviews={savedReviews}
-          setSavedReviews={setSavedReviews}
           error={error}
           setError={setError}
         />

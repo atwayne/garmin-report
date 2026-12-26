@@ -1,6 +1,9 @@
 import { getAppSettings } from "@/lib/appSettingsDb";
 import { getActiveLlmProvider } from "@/lib/llm/providers";
-import { formatLlmRequestLog } from "@/lib/llm/prompts/shared";
+import {
+  formatLlmRequestLog,
+  formatLlmResponseLog,
+} from "@/lib/llm/prompts/shared";
 import type {
   LlmChatCompletionOptions,
   LlmChatCompletionResult,
@@ -14,23 +17,29 @@ export type CompleteLlmChatOptions = LlmChatCompletionOptions & {
   source: LlmLogSource;
   /** Error text when the model returns an empty body */
   emptyResponseMessage: string;
+  /**
+   * When true, an empty content body is allowed if the model returned tool
+   * calls. Used by the coach agent loop.
+   */
+  allowToolCalls?: boolean;
 };
 
 /**
  * Call the active LLM provider and persist the exchange to llm history.
- * Shared by coach analysis, Tell Coach, and plan build/refresh.
+ * Shared by coach analysis, Tell Coach, plan build/refresh, and the agent loop.
  */
 export async function completeLlmChat(
   options: CompleteLlmChatOptions,
 ): Promise<LlmChatCompletionResult> {
   const provider = getActiveLlmProvider();
-  const requestLog = formatLlmRequestLog(options.messages);
+  const requestLog = formatLlmRequestLog(options.messages, options.tools);
 
   let result: LlmChatCompletionResult;
   try {
     result = await provider.completeChat({
       messages: options.messages,
       jsonMode: options.jsonMode,
+      tools: options.tools,
       // Athlete preference from Settings → LLM (explicit option wins)
       reasoning: options.reasoning ?? getAppSettings().llmReasoningEnabled,
     });
@@ -46,7 +55,9 @@ export async function completeLlmChat(
     throw error;
   }
 
-  if (!result.content.trim()) {
+  const hasToolCalls = result.toolCalls.length > 0;
+  const allowEmpty = Boolean(options.allowToolCalls && hasToolCalls);
+  if (!result.content.trim() && !allowEmpty) {
     const errorMessage = options.emptyResponseMessage;
     appendLlmLog({
       source: options.source,
@@ -61,11 +72,16 @@ export async function completeLlmChat(
     source: options.source,
     model: result.model || provider.defaultModel,
     request: requestLog,
-    response: result.content,
+    response: formatLlmResponseLog({
+      content: result.content.trim(),
+      toolCalls: result.toolCalls,
+    }),
   });
 
   return {
     content: result.content.trim(),
     model: result.model || provider.defaultModel,
+    toolCalls: result.toolCalls,
+    reasoningContent: result.reasoningContent,
   };
 }

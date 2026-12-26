@@ -892,11 +892,27 @@ select {
   gap: 0.45rem;
 }
 
-/* Desktop Coach module: Tell Coach composer + generated memory list */
+/* Desktop Coach module: Ask Coach chat window + generated memory list */
 .coach-module {
   display: flex;
   flex-direction: column;
   min-height: min(72vh, 52rem);
+}
+
+/* Ask Coach fills the remaining viewport so the transcript can scroll */
+.coach-module--chat {
+  height: calc(100dvh - 11.75rem);
+  min-height: 28rem;
+  overflow: hidden;
+}
+
+.coach-chat__mount,
+.coach-chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
 }
 
 .coach-module__header {
@@ -904,7 +920,7 @@ select {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.85rem;
 }
 
 .coach-module__title {
@@ -915,32 +931,10 @@ select {
 
 .coach-module__copy {
   margin: 0;
-  max-width: none;
-  white-space: nowrap;
-}
-
-.coach-module__compose-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+  max-width: 42rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
   color: var(--text-muted);
-  cursor: pointer;
-}
-
-.coach-module__compose-btn:hover {
-  color: var(--text);
-  background: var(--row-hover);
-}
-
-.coach-module__compose-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .coach-module__error {
@@ -956,9 +950,13 @@ select {
 
 .coach-tell__actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+}
+
+.coach-reviews__actions {
+  margin: 0 0 1rem;
 }
 
 .coach-tell__quick-btn {
@@ -969,13 +967,204 @@ select {
   white-space: nowrap;
 }
 
-.coach-tell__send-btn {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 0.28rem 0.75rem;
-  font-size: 0.82rem;
-  line-height: 1.2;
-  white-space: nowrap;
+.coach-chat {
+  /* Chat-only surfaces so Ask Coach stays readable in both themes */
+  --chat-transcript-bg: color-mix(in srgb, var(--bg-elevated) 78%, var(--bg));
+  --chat-athlete-bg: var(--accent-soft);
+  --chat-athlete-border: color-mix(in srgb, var(--accent) 32%, var(--border));
+  --chat-text: var(--text);
+  --chat-tool-text: color-mix(in srgb, var(--text) 78%, var(--text-muted));
+  --chat-measure: 46rem;
+  --chat-body-size: 1rem;
+  --chat-body-leading: 1.62;
+}
+
+[data-theme="dark"] .coach-chat {
+  /* Softer ink and a lifted well so dark chat is closer to the light-theme contrast */
+  --chat-transcript-bg: #1a222c;
+  --chat-athlete-bg: #1c4037;
+  --chat-athlete-border: #2f6a5b;
+  --chat-text: #d5dee8;
+  --chat-tool-text: #c5d0dc;
+}
+
+.coach-chat__transcript {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.15rem 0.15rem 0.5rem;
+  margin: 0 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--chat-transcript-bg);
+}
+
+.coach-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  margin: 0;
+  padding: 1rem 1.05rem 1.15rem;
+  color: var(--chat-text);
+}
+
+.coach-thread--empty {
+  min-height: 100%;
+  justify-content: center;
+}
+
+.coach-thread__empty {
+  margin: 0 auto;
+  max-width: 28rem;
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.coach-thread__turn {
+  max-width: min(100%, var(--chat-measure));
+}
+
+.coach-thread__turn--athlete {
+  align-self: flex-end;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--chat-athlete-border);
+  border-radius: 14px;
+  background: var(--chat-athlete-bg);
+}
+
+.coach-thread__turn--coach {
+  align-self: stretch;
+  max-width: 100%;
+  padding: 0.1rem 0;
+  background: transparent;
+}
+
+.coach-thread__speaker {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.coach-thread__turn--coach .coach-response__body {
+  font-size: var(--chat-body-size);
+  line-height: var(--chat-body-leading);
+  color: var(--chat-text);
+}
+
+.coach-thread__turn--coach .coach-response__body p,
+.coach-thread__turn--coach .coach-response__body li {
+  line-height: var(--chat-body-leading);
+}
+
+.coach-thread__turn--tool {
+  align-self: stretch;
+  max-width: 100%;
+  margin: -0.2rem 0;
+  padding: 0.05rem 0;
+  background: transparent;
+}
+
+.coach-thread__turn--tool + .coach-thread__turn--tool {
+  margin-top: -0.45rem;
+}
+
+.coach-thread__athlete-text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: var(--chat-body-size);
+  line-height: var(--chat-body-leading);
+}
+
+.coach-thread__pending {
+  margin: 0;
+  font-size: var(--chat-body-size);
+  line-height: var(--chat-body-leading);
+  color: var(--text-muted);
+}
+
+.coach-thread__tool-label {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: var(--chat-body-leading);
+  color: var(--chat-tool-text);
+}
+
+.coach-thread__tool-args {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.coach-thread__tool-preview,
+.coach-thread__tool-result pre {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  white-space: pre-wrap;
+  /* Sans at near-body size keeps lookup dumps from jumping away from the chat type */
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  line-height: var(--chat-body-leading);
+  color: var(--chat-tool-text);
+  background: transparent;
+}
+
+.coach-thread__tool-result pre {
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.coach-thread__tool-result summary {
+  display: inline;
+  cursor: pointer;
+  list-style: none;
+}
+
+/* Hide the native disclosure triangle; the right chevron is the only marker */
+.coach-thread__tool-result summary::-webkit-details-marker {
+  display: none;
+}
+
+.coach-thread__tool-result summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Muted right arrow at the end of the lookup line */
+.coach-thread__tool-toggle {
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-left: 0.28rem;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+/* Point the arrow down once the lookup body is open */
+.coach-thread__tool-result[open] .coach-thread__tool-toggle {
+  transform: rotate(90deg);
+}
+
+.coach-chat__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.coach-chat__input {
+  min-height: 3.1rem;
+  resize: none;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.coach-chat__send {
+  flex-shrink: 0;
+  margin-bottom: 0.15rem;
 }
 
 .coach-tell__reply {
@@ -1063,12 +1252,12 @@ select {
 }
 
 @media (max-width: 720px) {
-  .coach-module__copy {
-    white-space: normal;
-  }
-
   .coach-tell__actions {
     overflow-x: auto;
+  }
+
+  .coach-module--chat {
+    height: calc(100dvh - 12.5rem);
   }
 }
 
@@ -3234,9 +3423,11 @@ select {
 .coach-response__body h2,
 .coach-response__body h3,
 .coach-response__body h4 {
-  margin: 1.1rem 0 0.45rem;
-  line-height: 1.3;
+  margin: 1rem 0 0.4rem;
+  line-height: 1.4;
   font-size: 1.05rem;
+  /* Keep headings distinct without the UA 700 weight that glares in dark theme */
+  font-weight: 600;
 }
 
 .coach-response__body p {
@@ -3257,8 +3448,9 @@ select {
   margin: 0.2rem 0;
 }
 
+/* Medium weight keeps Markdown emphasis without turning lead-ins into heavy bold */
 .coach-response__body strong {
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .coach-response__body code {
@@ -3288,6 +3480,29 @@ select {
   padding: 0.15rem 0 0.15rem 0.85rem;
   border-left: 3px solid color-mix(in srgb, var(--accent) 55%, var(--border));
   color: var(--text-muted);
+}
+
+/* GFM tables from coach replies */
+.coach-response__body table {
+  width: 100%;
+  margin: 0.7rem 0;
+  border-collapse: collapse;
+  font-size: 0.95em;
+  line-height: 1.5;
+}
+
+.coach-response__body th,
+.coach-response__body td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.coach-response__body th {
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .metric {

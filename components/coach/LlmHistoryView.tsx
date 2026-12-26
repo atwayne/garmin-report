@@ -12,7 +12,7 @@ const FOLD_CHAR_THRESHOLD = 480;
 /** Human labels for the feature that triggered each LLM call */
 const SOURCE_LABELS: Record<LlmLogEntry["source"], string> = {
   plan: "Training plan",
-  coach: "Workout coach",
+  coach: "Coach",
 };
 
 /** Format an ISO timestamp for the history list */
@@ -193,8 +193,8 @@ export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
       <div className="llm-history__header">
         <h2 className="llm-history__title">LLM History</h2>
         <p className="llm-history__copy muted">
-          Readonly log of prompts sent to the coach model and the responses
-          that came back.
+          Readonly log of prompts, tool rounds, and responses from the coach
+          model.
         </p>
       </div>
       {body}

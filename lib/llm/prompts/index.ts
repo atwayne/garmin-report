@@ -2,8 +2,9 @@
  * LLM prompt builders — single place to review every system/user prompt.
  *
  * Flows:
+ * - coachAgent    — tool-using Ask Coach chat (Markdown reply)
  * - coachAnalyse  — single-workout analysis (Markdown + memory JSON)
- * - coachMessage  — free-form Tell Coach chat (JSON reply + memories)
+ * - coachMessage  — legacy Tell Coach prompt (kept for review; chat uses coachAgent)
  * - coachReview   — on-demand weekly / monthly review (Markdown + memory JSON)
  * - plan          — training plan build / 7-day refresh (structured JSON)
  *
@@ -16,6 +17,8 @@ export {
   buildCoachAnalyseUserPrompt,
   type CoachAnalyseExtraContext,
 } from "@/lib/llm/prompts/coachAnalyse";
+
+export { buildCoachAgentSystemPrompt } from "@/lib/llm/prompts/coachAgent";
 
 export {
   buildCoachMessageMessages,

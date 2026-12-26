@@ -4,13 +4,43 @@ export const LLM_PROVIDER_IDS = ["deepseek"] as const;
 /** One configured chat backend */
 export type LlmProviderId = (typeof LLM_PROVIDER_IDS)[number];
 
-/** Chat roles used by OpenAI-compatible providers */
-export type LlmChatRole = "system" | "user" | "assistant";
+/** Chat roles used by OpenAI-compatible providers, including tool results */
+export type LlmChatRole = "system" | "user" | "assistant" | "tool";
+
+/** One function call requested by the model */
+export type LlmToolCall = {
+  id: string;
+  type: "function";
+  function: {
+    name: string;
+    arguments: string;
+  };
+};
+
+/** JSON-schema tool the model may call */
+export type LlmToolDefinition = {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+};
 
 /** Single message in an LLM chat completion request */
 export type LlmChatMessage = {
   role: LlmChatRole;
+  /** Visible text; may be empty on assistant tool-call turns */
   content: string;
+  /** Present when the assistant asked to call tools */
+  tool_calls?: LlmToolCall[];
+  /** Present on tool-result messages; matches the originating call id */
+  tool_call_id?: string;
+  /**
+   * DeepSeek thinking trace. Must be passed back on later tool-enabled
+   * requests or the API returns 400.
+   */
+  reasoning_content?: string | null;
 };
 
 /** Options passed to a provider chat call */
@@ -20,12 +50,18 @@ export type LlmChatCompletionOptions = {
   jsonMode?: boolean;
   /** When true, let the model reason before answering (slower, deeper) */
   reasoning?: boolean;
+  /** Function tools available for this completion (agent loop) */
+  tools?: LlmToolDefinition[];
 };
 
 /** Successful chat completion payload */
 export type LlmChatCompletionResult = {
   content: string;
   model: string;
+  /** Tool calls requested by the model; empty when the turn is a final answer */
+  toolCalls: LlmToolCall[];
+  /** Thinking trace to replay on the next tool-enabled request */
+  reasoningContent: string | null;
 };
 
 /** LLM history / audit log source tags */

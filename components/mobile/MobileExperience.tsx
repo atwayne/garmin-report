@@ -33,7 +33,7 @@ const MOBILE_HOME_PANELS: Record<MobileHomeTabId, () => ReactNode> = {
  * Distinct phone/tablet shell: compact header, stacked content, bottom tabs.
  * Desktop pages stay unmounted while this experience is active.
  * Bottom tabs project shared HomeModuleId leaves (see MOBILE_HOME_TAB_IDS).
- * LLM History stays desktop-only under Coach in the left nav.
+ * Period Reviews and LLM History stay desktop-only under Coach in the left nav.
  */
 export function MobileExperience() {
   const pathname = usePathname();

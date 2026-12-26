@@ -1,13 +1,24 @@
 import type { ActivityDetail } from "@/lib/activities";
+import {
+  isCoachChatHistoryRole,
+  type CoachChatMessage,
+} from "@/lib/coachChatTypes";
+import type { CoachAgentLoopEvent } from "@/lib/llm/agent";
 import type { CoachPeriodReviewContext } from "@/lib/coachReviewContext";
 import { persistCoachMemoryUpdatesFromResponse } from "@/lib/coachMemoryLlm";
+import { runCoachAgentTurn } from "@/lib/llm/agent";
 import { completeLlmChat } from "@/lib/llm/client";
 import {
+  COACH_AGENT_TOOLS,
+  executeCoachAgentTool,
+} from "@/lib/llm/coachTools";
+import {
   buildCoachAnalyseMessages,
-  buildCoachMessageMessages,
   buildCoachReviewMessages,
   type CoachAnalyseExtraContext,
 } from "@/lib/llm/prompts";
+import { buildCoachAgentSystemPrompt } from "@/lib/llm/prompts/coachAgent";
+import type { LlmChatMessage } from "@/lib/llm/types";
 
 /** Shape returned to the UI after a successful coach analysis call */
 export type CoachAnalysisResult = {
@@ -19,7 +30,22 @@ export type CoachAnalysisResult = {
 export type CoachMessageResult = {
   reply: string;
   model: string;
+  /** Thinking trace to persist with the assistant turn */
+  reasoningContent: string | null;
+  /** Full loop: mid-turn coach text plus tool calls, in order */
+  events: CoachAgentLoopEvent[];
 };
+
+/** Convert stored user/assistant turns into provider messages for the next agent call */
+function historyToLlmMessages(history: CoachChatMessage[]): LlmChatMessage[] {
+  return history
+    .filter((turn) => isCoachChatHistoryRole(turn.role))
+    .map((turn) => ({
+      role: turn.role,
+      content: turn.content,
+      reasoning_content: turn.reasoningContent,
+    }));
+}
 
 /** Shape returned after an on-demand period review */
 export type CoachReviewResult = {
@@ -60,35 +86,50 @@ export async function analyseActivityWithLlm(
 }
 
 /**
- * Send a free-form athlete message to the coach LLM.
- * Returns a Markdown/plain reply and persists any memory deltas.
+ * Send a free-form athlete message through the tool-using coach agent.
+ * Returns Markdown for the UI. Memory writes happen via update_memories,
+ * with the old JSON-delta protocol kept as a fallback.
  */
 export async function sendCoachMessageWithLlm(
   message: string,
-  extraContext?: string | null,
+  history: CoachChatMessage[] = [],
 ): Promise<CoachMessageResult> {
-  const messages = buildCoachMessageMessages(message, extraContext);
-  const result = await completeLlmChat({
+  const result = await runCoachAgentTurn({
     source: "coach",
-    messages,
-    jsonMode: true,
+    systemPrompt: buildCoachAgentSystemPrompt(),
+    history: historyToLlmMessages(history),
+    userMessage: message,
+    tools: COACH_AGENT_TOOLS,
+    executeTool: executeCoachAgentTool,
     emptyResponseMessage: "LLM returned an empty coach response",
   });
 
+  // Fallback: persist memory JSON if the model appended it instead of calling the tool
   const parsedMemories = persistCoachMemoryUpdatesFromResponse(result.content);
   const replyFromJson =
     parsedMemories.json && typeof parsedMemories.json.reply === "string"
       ? parsedMemories.json.reply.trim()
       : "";
-  // Fall back to leftover text if the model omitted the reply field
-  const reply = replyFromJson || parsedMemories.remainder;
-  if (!reply) {
+  const reply = replyFromJson || parsedMemories.remainder || result.content;
+  if (!reply.trim()) {
     throw new Error("LLM returned an empty coach response");
   }
 
+  const cleanedReply = reply.trim();
+  // Keep the stored loop aligned with the Markdown the athlete actually sees
+  const events = result.events.map((event, index) => {
+    const isLast = index === result.events.length - 1;
+    if (isLast && event.kind === "assistant") {
+      return { ...event, content: cleanedReply };
+    }
+    return event;
+  });
+
   return {
-    reply,
+    reply: cleanedReply,
     model: result.model,
+    reasoningContent: result.reasoningContent,
+    events,
   };
 }
 

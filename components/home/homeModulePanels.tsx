@@ -82,6 +82,13 @@ const LlmHistoryView = dynamic(
     ),
   { loading: panelLoading },
 );
+const PeriodReviewsPanel = dynamic(
+  () =>
+    import("@/components/coach/PeriodReviewsPanel").then(
+      (mod) => mod.PeriodReviewsPanel,
+    ),
+  { loading: panelLoading },
+);
 const SettingsModule = dynamic(
   () =>
     import("@/components/settings/SettingsModule").then(
@@ -180,6 +187,8 @@ const PANEL_RENDERERS: Record<
       active={active}
     />
   ),
+  // Period Reviews is its own Coach leaf panel (not shared with CoachModule)
+  "period-reviews": ({ active }) => <PeriodReviewsPanel active={active} />,
   // LLM History is its own Coach leaf panel (not shared with CoachModule)
   "llm-history": ({ active }) => <LlmHistoryView active={active} />,
   settings: ({ active }) => <SettingsModule active={active} />,
@@ -195,7 +204,7 @@ export const HOME_MODULE_PANELS: HomeModulePanelEntry[] =
 /**
  * Panels that mount one-to-one with a leaf.
  * Health chart leaves and Ask Coach / Memories share a single instance instead.
- * LLM History stays standalone under the Coach nav group.
+ * Period Reviews and LLM History stay standalone under the Coach nav group.
  */
 export const STANDALONE_HOME_MODULE_PANELS: HomeModulePanelEntry[] =
   HOME_MODULE_PANELS.filter(

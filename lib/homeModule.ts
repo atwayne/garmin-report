@@ -14,6 +14,7 @@ export type HomeModuleId =
   | "resting-hr"
   | "vo2-max"
   | "ask-coach"
+  | "period-reviews"
   | "training-memories"
   | "llm-history"
   | "settings";
@@ -54,6 +55,8 @@ export const HOME_MODULES: Record<HomeModuleId, HomeModuleDefinition> = {
   "resting-hr": { id: "resting-hr", label: "Resting HR" },
   "vo2-max": { id: "vo2-max", label: "VO₂ Max" },
   "ask-coach": { id: "ask-coach", label: "Ask Coach" },
+  // On-demand weekly / monthly coaching write-ups
+  "period-reviews": { id: "period-reviews", label: "Period Reviews" },
   "training-memories": {
     id: "training-memories",
     label: "Training Memories",
@@ -92,8 +95,13 @@ export const HOME_NAV_TREE: readonly HomeNavNode[] = [
     kind: "group",
     id: "coach",
     label: "Coach",
-    // Ask/Memories share CoachModule; LLM History is its own panel
-    children: ["ask-coach", "training-memories", "llm-history"],
+    // Ask/Memories share CoachModule; reviews and LLM History are standalone
+    children: [
+      "ask-coach",
+      "period-reviews",
+      "training-memories",
+      "llm-history",
+    ],
   },
   // Direct leaf at the bottom of the nav, like Today at the top
   { kind: "leaf", id: "settings" },
@@ -147,7 +155,7 @@ export function isHealthModuleId(value: string): value is HealthModuleId {
   return (HEALTH_MODULE_IDS as readonly string[]).includes(value);
 }
 
-/** Whether the leaf is an Ask Coach / Training Memories destination */
+/** Whether the leaf is an Ask Coach / Training Memories destination (shared CoachModule) */
 export function isCoachModuleId(value: string): value is CoachModuleId {
   return (COACH_MODULE_IDS as readonly string[]).includes(value);
 }

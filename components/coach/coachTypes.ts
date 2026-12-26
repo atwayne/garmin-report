@@ -4,7 +4,7 @@ import type { CoachMemory } from "@/lib/coachMemoryTypes";
 /** Memory row returned by the Coach APIs */
 export type CoachMemoryView = CoachMemory & { expired?: boolean };
 
-/** Unsaved / saved period-review reply shown under Tell Coach */
+/** Unsaved / saved period-review reply shown on the Period Reviews leaf */
 export type ReviewReplyState = {
   review: string;
   model: string | null;

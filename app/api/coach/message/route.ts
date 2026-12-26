@@ -1,15 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
-import { listCoachMemories, isCoachMemoryExpired } from "@/lib/coachMemoryDb";
 import {
-  formatGoalLine,
-  isLlmProviderConfigError,
-  sendCoachMessageWithLlm,
-} from "@/lib/llm";
-import { readSavedTrainingPlan } from "@/lib/planDb";
+  appendCoachChatTurn,
+  listCoachChatHistoryForModel,
+  listCoachChatMessages,
+} from "@/lib/coachChatDb";
+import { listCoachMemories, isCoachMemoryExpired } from "@/lib/coachMemoryDb";
+import { isLlmProviderConfigError, sendCoachMessageWithLlm } from "@/lib/llm";
+
+/** Memories payload shared by GET thread loads and POST replies */
+function listCoachMemoryViews() {
+  return listCoachMemories().map((memory) => ({
+    ...memory,
+    expired: isCoachMemoryExpired(memory.expiresAt),
+  }));
+}
+
+/**
+ * GET /api/coach/message
+ * Returns the stored Ask Coach thread so follow-ups and tool steps survive reloads.
+ */
+export async function GET() {
+  try {
+    return NextResponse.json({
+      messages: listCoachChatMessages(),
+      memories: listCoachMemoryViews(),
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to load coach chat";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
 
 /**
  * POST /api/coach/message
- * Sends a Tell Coach message to the LLM and returns the reply plus current memories.
+ * Sends an Ask Coach message through the tool-using coach agent.
+ * Persists the athlete turn and every loop event after a successful answer.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -25,30 +51,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Attach the current plan goal when one is saved so replies stay grounded
-    const saved = readSavedTrainingPlan();
-    const contextLines: string[] = [];
-    if (saved.goal.eventName.trim() && saved.goal.eventDate.trim()) {
-      contextLines.push(`Current plan goal: ${formatGoalLine(saved.goal)}`);
-    }
-    if (saved.plan?.summary?.trim()) {
-      contextLines.push(`Current plan summary: ${saved.plan.summary.trim()}`);
-    }
+    // Replay recent user/assistant turns so follow-ups stay grounded
+    const history = listCoachChatHistoryForModel();
+    const result = await sendCoachMessageWithLlm(message, history);
 
-    const result = await sendCoachMessageWithLlm(
-      message,
-      contextLines.length > 0 ? contextLines.join("\n") : null,
-    );
-
-    const memories = listCoachMemories().map((memory) => ({
-      ...memory,
-      expired: isCoachMemoryExpired(memory.expiresAt),
-    }));
+    appendCoachChatTurn({
+      userMessage: message,
+      events: result.events,
+      model: result.model,
+    });
 
     return NextResponse.json({
       reply: result.reply,
       model: result.model,
-      memories,
+      memories: listCoachMemoryViews(),
+      messages: listCoachChatMessages(),
     });
   } catch (error) {
     const message =

@@ -24,6 +24,7 @@ export {
 
 export { completeLlmChat } from "@/lib/llm/client";
 export { getActiveLlmProvider } from "@/lib/llm/providers";
+export { runCoachAgentTurn } from "@/lib/llm/agent";
 export {
   formatGoalLine,
   buildCoachAnalyseMessages,
