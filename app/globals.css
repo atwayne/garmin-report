@@ -15,22 +15,26 @@
   --danger: #9b2c2c;
   --font-sans: var(--font-plex-sans), "IBM Plex Sans", "Segoe UI", sans-serif;
   --font-mono: var(--font-plex-mono), "IBM Plex Mono", "SFMono-Regular", monospace;
+  /* Native controls (inputs, scrollbars) follow the light palette */
+  color-scheme: light;
 }
 
-/* Theme tokens: dark */
+/* Theme tokens: true dark — GitHub-like near-black canvas */
 [data-theme="dark"] {
-  --bg: #0f141a;
-  --bg-elevated: #171e27;
-  --bg-muted: #222b36;
-  --text: #e7edf5;
-  --text-muted: #9aa7b8;
+  --bg: #0d1117;
+  --bg-elevated: #161b22;
+  --bg-muted: #21262d;
+  --text: #e6edf3;
+  --text-muted: #8b949e;
   --accent: #3ecfad;
-  --accent-hover: #6fddc0;
-  --accent-soft: #16352e;
-  --border: #2c3847;
-  --row-hover: #1d2631;
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  --danger: #f87171;
+  --accent-hover: #56d4b8;
+  --accent-soft: #0f2a24;
+  --border: #30363d;
+  --row-hover: #1c2128;
+  --shadow: 0 12px 32px rgba(1, 4, 9, 0.72);
+  --danger: #f85149;
+  /* Native controls (inputs, scrollbars) follow the true-black palette */
+  color-scheme: dark;
 }
 
 *,
@@ -46,6 +50,11 @@ body {
   min-height: 100%;
 }
 
+/* Paint the document canvas so overscroll matches the active theme */
+html {
+  background: var(--bg);
+}
+
 body {
   background:
     radial-gradient(circle at top left, color-mix(in srgb, var(--accent) 18%, transparent), transparent 35%),
@@ -53,6 +62,11 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.5;
+}
+
+/* True dark stays a flat near-black canvas so accent glow cannot wash it */
+[data-theme="dark"] body {
+  background: var(--bg);
 }
 
 a {
@@ -980,12 +994,12 @@ select {
 }
 
 [data-theme="dark"] .coach-chat {
-  /* Softer ink and a lifted well so dark chat is closer to the light-theme contrast */
-  --chat-transcript-bg: #1a222c;
-  --chat-athlete-bg: #1c4037;
-  --chat-athlete-border: #2f6a5b;
-  --chat-text: #d5dee8;
-  --chat-tool-text: #c5d0dc;
+  /* Keep chat wells on the same near-black GitHub surfaces as the rest of dark */
+  --chat-transcript-bg: #11161d;
+  --chat-athlete-bg: #0f2a24;
+  --chat-athlete-border: #23836d;
+  --chat-text: #e6edf3;
+  --chat-tool-text: #c9d1d9;
 }
 
 .coach-chat__transcript {
@@ -2521,9 +2535,9 @@ select {
   padding: 0.4rem 1.85rem 0.4rem 0.65rem;
 }
 
-/* Match the custom caret to dark-theme muted text */
+/* Match the custom caret to true-dark muted text */
 [data-theme="dark"] .theme-switcher__select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%239aa7b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%238b949e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .date-range {
@@ -4579,10 +4593,10 @@ select {
   color: var(--bg);
 }
 
-/* Low aerobic: Recovery / Base — light fill */
+/* Low aerobic: Recovery / Base — light fill needs dark ink in both themes */
 .training-log__circle--low-aerobic {
   background: color-mix(in srgb, #9ec9b8 70%, var(--accent-soft));
-  color: color-mix(in srgb, var(--text) 78%, #1a3d32);
+  color: #1a3d32;
   border-color: color-mix(in srgb, #6fa792 35%, transparent);
 }
 
