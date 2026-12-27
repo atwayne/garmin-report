@@ -9,7 +9,15 @@ import type {
   LlmChatCompletionResult,
   LlmLogSource,
 } from "@/lib/llm/types";
-import { appendLlmLog } from "@/lib/planDb";
+import { appendLlmLog } from "@/lib/llmLogDb";
+
+/** Incremental audit context for later rounds of one tool-using turn */
+export type LlmChatAuditDelta = {
+  /** Log id of the previous round in this same athlete turn */
+  previousLogId: number;
+  /** Message count already recorded by earlier rounds of this turn */
+  previousMessageCount: number;
+};
 
 /** Options for a logged chat completion against the active provider */
 export type CompleteLlmChatOptions = LlmChatCompletionOptions & {
@@ -22,7 +30,49 @@ export type CompleteLlmChatOptions = LlmChatCompletionOptions & {
    * calls. Used by the coach agent loop.
    */
   allowToolCalls?: boolean;
+  /**
+   * When set, persist only messages appended since the previous round.
+   * History reconstructs the full prompt from the chain of body files.
+   */
+  auditDelta?: LlmChatAuditDelta;
 };
+
+/** Successful completion plus the audit row written for this round */
+export type CompleteLlmChatResult = LlmChatCompletionResult & {
+  /** llm_logs id for this exchange, used to chain later tool-loop rounds */
+  logId: number;
+};
+
+/**
+ * Format the audit request: full prompt on the first call, delta on later
+ * tool-loop rounds so each growing conversation is not rewritten in full.
+ */
+function formatAuditRequest(options: CompleteLlmChatOptions): {
+  request: string;
+  incremental: boolean;
+  requestPrevId: number | null;
+} {
+  const delta = options.auditDelta;
+  if (
+    delta &&
+    delta.previousMessageCount >= 0 &&
+    delta.previousMessageCount < options.messages.length
+  ) {
+    return {
+      request: formatLlmRequestLog(
+        options.messages.slice(delta.previousMessageCount),
+        options.tools,
+      ),
+      incremental: true,
+      requestPrevId: delta.previousLogId,
+    };
+  }
+  return {
+    request: formatLlmRequestLog(options.messages, options.tools),
+    incremental: false,
+    requestPrevId: null,
+  };
+}
 
 /**
  * Call the active LLM provider and persist the exchange to llm history.
@@ -30,9 +80,9 @@ export type CompleteLlmChatOptions = LlmChatCompletionOptions & {
  */
 export async function completeLlmChat(
   options: CompleteLlmChatOptions,
-): Promise<LlmChatCompletionResult> {
+): Promise<CompleteLlmChatResult> {
   const provider = getActiveLlmProvider();
-  const requestLog = formatLlmRequestLog(options.messages, options.tools);
+  const auditRequest = formatAuditRequest(options);
 
   let result: LlmChatCompletionResult;
   try {
@@ -49,8 +99,10 @@ export async function completeLlmChat(
     appendLlmLog({
       source: options.source,
       model: provider.defaultModel,
-      request: requestLog,
+      request: auditRequest.request,
       error: errorMessage,
+      requestPrevId: auditRequest.requestPrevId,
+      incremental: auditRequest.incremental,
     });
     throw error;
   }
@@ -62,20 +114,24 @@ export async function completeLlmChat(
     appendLlmLog({
       source: options.source,
       model: result.model || provider.defaultModel,
-      request: requestLog,
+      request: auditRequest.request,
       error: errorMessage,
+      requestPrevId: auditRequest.requestPrevId,
+      incremental: auditRequest.incremental,
     });
     throw new Error(errorMessage);
   }
 
-  appendLlmLog({
+  const logged = appendLlmLog({
     source: options.source,
     model: result.model || provider.defaultModel,
-    request: requestLog,
+    request: auditRequest.request,
     response: formatLlmResponseLog({
       content: result.content.trim(),
       toolCalls: result.toolCalls,
     }),
+    requestPrevId: auditRequest.requestPrevId,
+    incremental: auditRequest.incremental,
   });
 
   return {
@@ -83,5 +139,6 @@ export async function completeLlmChat(
     model: result.model || provider.defaultModel,
     toolCalls: result.toolCalls,
     reasoningContent: result.reasoningContent,
+    logId: logged.id,
   };
 }

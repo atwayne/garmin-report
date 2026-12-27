@@ -3,14 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { AsyncStatus } from "@/components/ui/AsyncStatus";
 import { ChevronIcon } from "@/components/ui/icons";
-import { useApiResource } from "@/lib/clientApi";
-import type { LlmLogEntry } from "@/lib/planTypes";
+import { fetchJson, useApiResource } from "@/lib/clientApi";
+import type { LlmLogEntry, LlmLogSummary } from "@/lib/planTypes";
 
 /** Fold long prompt/response bodies past this many characters by default */
 const FOLD_CHAR_THRESHOLD = 480;
 
 /** Human labels for the feature that triggered each LLM call */
-const SOURCE_LABELS: Record<LlmLogEntry["source"], string> = {
+const SOURCE_LABELS: Record<LlmLogSummary["source"], string> = {
   plan: "Training plan",
   coach: "Coach",
 };
@@ -26,6 +26,13 @@ function formatLogTime(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** Compact byte size for list metadata (request / response) */
+function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
 /** Whether a message body is long enough to start folded */
@@ -88,8 +95,46 @@ function FoldableMessage({
   );
 }
 
-/** One audited LLM exchange rendered as request + response bubbles */
-function LlmLogCard({ entry }: { entry: LlmLogEntry }) {
+type LlmLogDetailResponse = {
+  log?: LlmLogEntry;
+  error?: string;
+};
+
+/** One audited LLM exchange: metadata first, bodies loaded when expanded */
+function LlmLogCard({ entry }: { entry: LlmLogSummary }) {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<LlmLogEntry | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /** Expand the card and fetch the gzipped body the first time it is opened */
+  async function toggleOpen() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    if (detail || loading) return;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await fetchJson<LlmLogDetailResponse>(
+        `/api/llm-logs/${entry.id}`,
+      );
+      if (!data.log) {
+        throw new Error("LLM log body was empty");
+      }
+      setDetail(data.log);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to load LLM log body";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <article className="llm-history__card">
       <header className="llm-history__card-header">
@@ -100,35 +145,72 @@ function LlmLogCard({ entry }: { entry: LlmLogEntry }) {
           <p className="llm-history__card-meta muted">
             {formatLogTime(entry.createdAt)}
             {entry.model ? ` · ${entry.model}` : ""}
+            {` · ${formatByteSize(entry.requestBytes)} request`}
+            {entry.responseBytes > 0
+              ? ` · ${formatByteSize(entry.responseBytes)} response`
+              : ""}
           </p>
         </div>
-        {/* New memories in theme green; memories the model deleted in theme red */}
-        <div className="llm-history__memory-badges">
-          <span
-            className="llm-history__memory-badge llm-history__memory-badge--new"
-            title="New memories"
-            aria-label={`${entry.newMemoryCount ?? 0} new memories`}
+        <div className="llm-history__card-actions">
+          {/* New memories in theme green; memories the model deleted in theme red */}
+          <div className="llm-history__memory-badges">
+            <span
+              className="llm-history__memory-badge llm-history__memory-badge--new"
+              title="New memories"
+              aria-label={`${entry.newMemoryCount ?? 0} new memories`}
+            >
+              {entry.newMemoryCount ?? 0}
+            </span>
+            <span
+              className="llm-history__memory-badge llm-history__memory-badge--deleted"
+              title="Deleted memories"
+              aria-label={`${entry.deletedMemoryCount ?? 0} deleted memories`}
+            >
+              {entry.deletedMemoryCount ?? 0}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="llm-history__expand-btn"
+            aria-expanded={open}
+            aria-label={open ? "Hide prompt and response" : "Show prompt and response"}
+            title={open ? "Collapse" : "Expand"}
+            onClick={() => {
+              void toggleOpen();
+            }}
           >
-            {entry.newMemoryCount ?? 0}
-          </span>
-          <span
-            className="llm-history__memory-badge llm-history__memory-badge--deleted"
-            title="Deleted memories"
-            aria-label={`${entry.deletedMemoryCount ?? 0} deleted memories`}
-          >
-            {entry.deletedMemoryCount ?? 0}
-          </span>
+            <ChevronIcon
+              className={`llm-history__expand-icon${
+                open ? " llm-history__expand-icon--open" : ""
+              }`}
+            />
+          </button>
         </div>
       </header>
 
-      <FoldableMessage label="Request" text={entry.request} />
-
-      {entry.response ? (
-        <FoldableMessage label="Response" text={entry.response} />
+      {/* Failed calls keep a short error on the collapsed card */}
+      {!open && entry.error ? (
+        <p className="llm-history__error-summary">{entry.error}</p>
       ) : null}
 
-      {entry.error ? (
-        <FoldableMessage label="Error" text={entry.error} tone="error" />
+      {open ? (
+        loading ? (
+          <AsyncStatus loading loadingText="Loading prompt and response…" />
+        ) : error ? (
+          <AsyncStatus error={error} />
+        ) : detail ? (
+          <>
+            <FoldableMessage label="Request" text={detail.request} />
+
+            {detail.response ? (
+              <FoldableMessage label="Response" text={detail.response} />
+            ) : null}
+
+            {detail.error ? (
+              <FoldableMessage label="Error" text={detail.error} tone="error" />
+            ) : null}
+          </>
+        ) : null
       ) : null}
     </article>
   );
@@ -144,7 +226,7 @@ type LlmHistoryViewProps = {
  * Fetches /api/llm-logs so the page stays consistent with other modules.
  */
 type LlmLogsResponse = {
-  logs?: LlmLogEntry[];
+  logs?: LlmLogSummary[];
   error?: string;
 };
 
@@ -194,7 +276,7 @@ export function LlmHistoryView({ active = true }: LlmHistoryViewProps) {
         <h2 className="llm-history__title">LLM History</h2>
         <p className="llm-history__copy muted">
           Readonly log of prompts, tool rounds, and responses from the coach
-          model.
+          model. Expand a card to load the full prompt and response.
         </p>
       </div>
       {body}

@@ -1,5 +1,4 @@
 import { serializeCoachToolStep } from "@/lib/coachChatFormat";
-import { rebuildCoachChatTurnsFromLlmLogs } from "@/lib/coachChatRebuild";
 import type { CoachChatMessage, CoachChatRole } from "@/lib/coachChatTypes";
 import type { CoachAgentLoopEvent } from "@/lib/llm/agent";
 import { getPlanDb } from "@/lib/planDb";
@@ -37,11 +36,11 @@ function mapCoachChatRow(row: CoachChatRow): CoachChatMessage {
 /**
  * Load the newest Ask Coach turns in chronological order, including loop steps.
  * Older history stays in SQLite but is omitted from the UI window.
+ * coach_messages is the source of truth; LLM audit files are not consulted.
  */
 export function listCoachChatMessages(
   limit = COACH_CHAT_UI_LIMIT,
 ): CoachChatMessage[] {
-  restoreCoachChatLoopFromLogs();
   const db = getPlanDb();
   const rows = db
     .prepare(
@@ -61,7 +60,6 @@ export function listCoachChatMessages(
 export function listCoachChatHistoryForModel(
   limit = COACH_CHAT_MODEL_LIMIT,
 ): CoachChatMessage[] {
-  restoreCoachChatLoopFromLogs();
   const db = getPlanDb();
   const rows = db
     .prepare(
@@ -165,94 +163,4 @@ function writeCoachChatTurn(input: {
       createdAt: input.createdAt,
     });
   }
-}
-
-/**
- * If older Ask Coach rows omitted mid-loop text or tool steps, rebuild them
- * from the LLM audit log when the athlete messages still match.
- */
-function restoreCoachChatLoopFromLogs(): void {
-  const rebuilt = rebuildCoachChatTurnsFromLlmLogs();
-  if (rebuilt.length === 0) return;
-
-  const current = listCoachChatMessagesRaw();
-  const currentUsers = current
-    .filter((row) => row.role === "user")
-    .map((row) => row.content);
-  const rebuiltUsers = rebuilt.map((turn) => turn.userMessage);
-  if (
-    currentUsers.length !== rebuiltUsers.length ||
-    currentUsers.some((text, index) => text !== rebuiltUsers[index])
-  ) {
-    return;
-  }
-
-  const rebuiltRows = flattenRebuiltTurns(rebuilt);
-  if (threadSignature(current) === threadSignature(rebuiltRows)) return;
-
-  const db = getPlanDb();
-  const replace = db.transaction(() => {
-    db.prepare("DELETE FROM coach_messages").run();
-    for (const turn of rebuilt) {
-      writeCoachChatTurn({
-        userMessage: turn.userMessage,
-        events: turn.events,
-        model: turn.model,
-        createdAt: turn.createdAt,
-      });
-    }
-  });
-  replace();
-}
-
-/** Load the full stored thread without triggering another rebuild */
-function listCoachChatMessagesRaw(): CoachChatMessage[] {
-  const db = getPlanDb();
-  const rows = db
-    .prepare(
-      `SELECT id, role, content, reasoning_content, model, tool_name, created_at
-       FROM coach_messages
-       ORDER BY id ASC`,
-    )
-    .all() as CoachChatRow[];
-  return rows.map(mapCoachChatRow);
-}
-
-/** Flatten rebuilt turns into comparable role/content rows */
-function flattenRebuiltTurns(
-  turns: ReturnType<typeof rebuildCoachChatTurnsFromLlmLogs>,
-): Array<Pick<CoachChatMessage, "role" | "content" | "toolName">> {
-  const rows: Array<Pick<CoachChatMessage, "role" | "content" | "toolName">> =
-    [];
-  for (const turn of turns) {
-    rows.push({ role: "user", content: turn.userMessage, toolName: null });
-    for (const event of turn.events) {
-      if (event.kind === "assistant") {
-        rows.push({
-          role: "assistant",
-          content: event.content,
-          toolName: null,
-        });
-      } else {
-        rows.push({
-          role: "tool",
-          content: serializeCoachToolStep({
-            arguments: event.arguments,
-            result: event.result,
-          }),
-          toolName: event.name,
-        });
-      }
-    }
-  }
-  return rows;
-}
-
-/** Stable signature so rebuild is skipped once the stored thread matches */
-function threadSignature(
-  rows: Array<Pick<CoachChatMessage, "role" | "content" | "toolName">>,
-): string {
-  return rows
-    .map((row) => `${row.role}\t${row.toolName ?? ""}\t${row.content}`)
-    .join("\n");
 }

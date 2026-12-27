@@ -275,20 +275,33 @@ export function isPlanReadyToBuild(
 /** Which feature triggered an LLM call (audit log) */
 export type LlmLogSource = "plan" | "coach";
 
-/** One persisted LLM request/response pair for the history page */
-export type LlmLogEntry = {
+/**
+ * Index row for one LLM audit exchange.
+ * Full prompt/response bodies live in gzip files under the garmin-data root.
+ */
+export type LlmLogSummary = {
   id: number;
   source: LlmLogSource;
   model: string | null;
-  /** Full prompt / messages text sent to the model */
+  createdAt: string;
+  /** Relative path under the garmin-data root, e.g. llm-logs/2026/12/85.txt.gz */
+  bodyPath: string | null;
+  /** Uncompressed UTF-8 size of the stored request text */
+  requestBytes: number;
+  /** Uncompressed UTF-8 size of the stored response text */
+  responseBytes: number;
+  /** Error message when the call failed before a usable response */
+  error: string | null;
+  /** Count of newMemories returned by the model for this exchange */
+  newMemoryCount: number;
+  /** Count of outdatedMemories the model marked for deletion */
+  deletedMemoryCount: number;
+};
+
+/** One persisted LLM request/response pair, with bodies loaded for the detail view */
+export type LlmLogEntry = LlmLogSummary & {
+  /** Full prompt / messages text sent to the model (assembled for tool-loop rounds) */
   request: string;
   /** Raw model response content when the call succeeded */
   response: string | null;
-  /** Error message when the call failed before a usable response */
-  error: string | null;
-  createdAt: string;
-  /** Count of newMemories returned by the model for this exchange */
-  newMemoryCount?: number;
-  /** Count of outdatedMemories the model marked for deletion */
-  deletedMemoryCount?: number;
 };

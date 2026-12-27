@@ -291,6 +291,19 @@ select {
   margin-bottom: 0.75rem;
 }
 
+.llm-history__card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.llm-history__error-summary {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
 .llm-history__memory-badges {
   display: inline-flex;
   align-items: center;

@@ -61,6 +61,9 @@ export async function runCoachAgentTurn(
   let toolRounds = 0;
   let model = "";
   const events: CoachAgentLoopEvent[] = [];
+  // Later rounds log only newly appended messages; history reassembles the full prompt
+  let previousLogId: number | null = null;
+  let previousMessageCount = 0;
 
   while (true) {
     const result = await completeLlmChat({
@@ -69,7 +72,13 @@ export async function runCoachAgentTurn(
       tools: input.tools,
       allowToolCalls: true,
       emptyResponseMessage: input.emptyResponseMessage,
+      auditDelta:
+        previousLogId != null
+          ? { previousLogId, previousMessageCount }
+          : undefined,
     });
+    previousLogId = result.logId;
+    previousMessageCount = messages.length;
     model = result.model;
     const assistantText = result.content.trim();
 

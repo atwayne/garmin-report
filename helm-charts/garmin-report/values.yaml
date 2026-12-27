@@ -49,7 +49,7 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-# Persistent /data volume (garmin.db, fits/, fit_thumbnails/, training_plan.db)
+# Persistent /data volume (garmin.db, fits/, fit_thumbnails/, training_plan.db, coach/, llm-logs/)
 persistence:
   enabled: true
   # Use an existing claim instead of creating one (e.g. shared with a sync job)

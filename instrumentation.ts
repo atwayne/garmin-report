@@ -14,9 +14,11 @@ export async function register() {
     resolveFitThumbnailsDir,
   } = await import("./lib/db");
   const { getPlanDb, resolvePlanDbPath } = await import("./lib/planDb");
+  const { resolveLlmLogsDir } = await import("./lib/coachStorage");
 
   console.log(`Using SQLite database at ${resolveDbPath()}`);
   console.log(`Using training plan database at ${resolvePlanDbPath()}`);
+  console.log(`Using LLM audit log directory at ${resolveLlmLogsDir()}`);
   console.log(`Using FIT files directory at ${resolveFitsDir()}`);
   console.log(
     `Using FIT thumbnails directory at ${resolveFitThumbnailsDir()}`,

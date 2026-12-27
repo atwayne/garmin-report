@@ -28,6 +28,11 @@ export function resolveCoachDir(): string {
   return path.join(resolveGarminDataRoot(), "coach");
 }
 
+/** Absolute path to llm-logs/ beside training_plan.db, coach/, fits/, and fit_thumbnails/ */
+export function resolveLlmLogsDir(): string {
+  return path.join(resolveGarminDataRoot(), "llm-logs");
+}
+
 /** Absolute path for one activity's saved coach markdown */
 export function resolveCoachAnalysisPath(activityId: number): string {
   return path.join(resolveCoachDir(), coachFileName(activityId));

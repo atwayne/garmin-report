@@ -2,14 +2,13 @@ import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
 import { resolveGarminDataRoot } from "@/lib/coachStorage";
+import { migrateLlmLogsTable } from "@/lib/llmLogMigrate";
 import {
   EMPTY_PLAN_GOAL,
   EMPTY_PLAN_PREFERENCES,
   WORKOUT_PLAN_LINK_WINDOW,
   isWeekday,
   resolveAgentInstruction,
-  type LlmLogEntry,
-  type LlmLogSource,
   type PlanDayWorkout,
   type PlanGoal,
   type PlanMessage,
@@ -22,8 +21,6 @@ import {
 
 // Re-export types used by callers that only import the DB module
 export type {
-  LlmLogEntry,
-  LlmLogSource,
   PlanDayWorkout,
   PlanGoal,
   PlanMessage,
@@ -284,15 +281,19 @@ function migratePlanDb(db: Database.Database): void {
       created_at TEXT NOT NULL
     );
 
-    -- Full LLM request/response audit log (plan build + coach analyse)
+    -- LLM audit index; full request/response bodies live under garmin-data/llm-logs/
     CREATE TABLE IF NOT EXISTS llm_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       source TEXT NOT NULL CHECK (source IN ('plan', 'coach')),
       model TEXT,
-      request TEXT NOT NULL,
-      response TEXT,
+      created_at TEXT NOT NULL,
+      body_path TEXT,
+      request_bytes INTEGER NOT NULL DEFAULT 0,
+      response_bytes INTEGER NOT NULL DEFAULT 0,
       error TEXT,
-      created_at TEXT NOT NULL
+      new_memory_count INTEGER NOT NULL DEFAULT 0,
+      deleted_memory_count INTEGER NOT NULL DEFAULT 0,
+      request_prev_id INTEGER
     );
 
     -- Durable per-date prescriptions (survive rolling 7-day window advances)
@@ -417,6 +418,8 @@ function migratePlanDb(db: Database.Database): void {
   ensurePlanStateColumn(db, "calendar_uid_namespace", "TEXT");
   // Older Ask Coach threads only stored user/assistant turns
   migrateCoachMessagesTable(db);
+  // Move legacy llm_logs TEXT bodies onto disk and drop those columns
+  migrateLlmLogsTable(db);
 
   // Seed the singleton row so UPDATEs always have a target
   const existing = db
@@ -835,74 +838,6 @@ export function appendPlanMessage(
     content: content.trim(),
     createdAt,
   };
-}
-
-type LlmLogRow = {
-  id: number;
-  source: LlmLogSource;
-  model: string | null;
-  request: string;
-  response: string | null;
-  error: string | null;
-  created_at: string;
-};
-
-/** Persist one LLM exchange (success or failure) for the readonly history page */
-export function appendLlmLog(input: {
-  source: LlmLogSource;
-  model?: string | null;
-  request: string;
-  response?: string | null;
-  error?: string | null;
-}): LlmLogEntry {
-  const db = getPlanDb();
-  const createdAt = new Date().toISOString();
-  const result = db
-    .prepare(
-      `INSERT INTO llm_logs (source, model, request, response, error, created_at)
-       VALUES (@source, @model, @request, @response, @error, @createdAt)`,
-    )
-    .run({
-      source: input.source,
-      model: input.model?.trim() || null,
-      request: input.request,
-      response: input.response ?? null,
-      error: input.error?.trim() || null,
-      createdAt,
-    });
-
-  return {
-    id: Number(result.lastInsertRowid),
-    source: input.source,
-    model: input.model?.trim() || null,
-    request: input.request,
-    response: input.response ?? null,
-    error: input.error?.trim() || null,
-    createdAt,
-  };
-}
-
-/** Newest-first LLM audit log for the history page */
-export function listLlmLogs(limit = 200): LlmLogEntry[] {
-  const db = getPlanDb();
-  const rows = db
-    .prepare(
-      `SELECT id, source, model, request, response, error, created_at
-       FROM llm_logs
-       ORDER BY id DESC
-       LIMIT @limit`,
-    )
-    .all({ limit }) as LlmLogRow[];
-
-  return rows.map((row) => ({
-    id: row.id,
-    source: row.source,
-    model: row.model,
-    request: row.request,
-    response: row.response,
-    error: row.error,
-    createdAt: row.created_at,
-  }));
 }
 
 type ActivityNoteRow = {

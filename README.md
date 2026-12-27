@@ -69,6 +69,8 @@ Helm chart, image/chart release scripts, and install/upgrade docs: [`docs/deploy
 - `DELETE /api/coach/memories/[id]` — soft-delete a training memory as the athlete
 - `GET /api/coach/message` — load the stored Ask Coach conversation, including every agent-loop step
 - `POST /api/coach/message` — send an Ask Coach message through the coach agent, persist the full loop, and apply memory updates
+- `GET /api/llm-logs` — newest LLM audit metadata (bodies stay on disk)
+- `GET /api/llm-logs/[id]` — one audit entry with the full prompt and response
 - `GET /api/coach/review` — list saved period reviews (or one via `?kind=&from=`)
 - `POST /api/coach/review` — generate an on-demand weekly/monthly coach review
 - `PUT /api/coach/review` — save a period-review write-up for later revisit
