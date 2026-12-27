@@ -928,7 +928,7 @@ select {
 
 /* Ask Coach fills the remaining viewport so the transcript can scroll */
 .coach-module--chat {
-  height: calc(100dvh - 11.75rem);
+  height: calc(100dvh - 10.25rem);
   min-height: 28rem;
   overflow: hidden;
 }
@@ -954,6 +954,15 @@ select {
   margin: 0 0 0.35rem;
   font-size: 1.15rem;
   letter-spacing: -0.01em;
+}
+
+/* Ask Coach keeps only the title so the transcript can use the leftover height */
+.coach-module__header--chat {
+  margin-bottom: 0.65rem;
+}
+
+.coach-module__header--chat .coach-module__title {
+  margin-bottom: 0;
 }
 
 .coach-module__copy {
@@ -1015,6 +1024,23 @@ select {
   --chat-tool-text: #c9d1d9;
 }
 
+/* Chat column + foldable session list share the remaining panel height */
+.coach-chat__workspace {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.coach-chat__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
 .coach-chat__transcript {
   flex: 1 1 auto;
   min-height: 0;
@@ -1024,6 +1050,130 @@ select {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--chat-transcript-bg);
+}
+
+/* Right-hand session list: New session on top, conversations below */
+.coach-sessions {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 14.5rem;
+  width: 14.5rem;
+  min-height: 0;
+  padding: 0.55rem 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--chat-transcript-bg);
+}
+
+.coach-sessions--folded {
+  flex-basis: 2.7rem;
+  width: 2.7rem;
+  align-items: center;
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+}
+
+.coach-sessions__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.coach-sessions--folded .coach-sessions__toolbar {
+  justify-content: center;
+  margin-bottom: 0.45rem;
+}
+
+.coach-sessions__heading {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.coach-sessions__new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  margin-bottom: 0.55rem;
+}
+
+.coach-sessions__new-icon {
+  margin-bottom: 0.45rem;
+}
+
+.coach-sessions__nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.coach-sessions__empty {
+  margin: 0.35rem 0.2rem;
+  font-size: 0.85rem;
+}
+
+.coach-sessions__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.coach-sessions__item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coach-sessions__item:hover:not(:disabled) {
+  background: var(--row-hover);
+}
+
+.coach-sessions__item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.coach-sessions__item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.coach-sessions__item--selected {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: var(--accent-soft);
+}
+
+.coach-sessions__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.coach-sessions__meta {
+  font-size: 0.75rem;
 }
 
 .coach-thread {
@@ -1284,7 +1434,17 @@ select {
   }
 
   .coach-module--chat {
-    height: calc(100dvh - 12.5rem);
+    height: calc(100dvh - 11rem);
+  }
+
+  .coach-sessions {
+    flex-basis: 11.5rem;
+    width: 11.5rem;
+  }
+
+  .coach-sessions--folded {
+    flex-basis: 2.7rem;
+    width: 2.7rem;
   }
 }
 
@@ -2501,12 +2661,6 @@ select {
   margin: 0;
   font-size: clamp(1.5rem, 2.5vw, 2rem);
   letter-spacing: -0.02em;
-}
-
-.app-header__subtitle {
-  margin: 0.25rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.95rem;
 }
 
 .app-header__actions {

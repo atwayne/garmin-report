@@ -83,12 +83,7 @@ export function AppFrame({ children }: AppFrameProps) {
         }
       >
         <header className="app-header">
-          <div>
-            <h1 className="app-header__title">Garmin Running Report</h1>
-            <p className="app-header__subtitle">
-              Distance, pace, and effort from your local Garmin database
-            </p>
-          </div>
+          <h1 className="app-header__title">Garmin Running Report</h1>
           <div className="app-header__actions">
             <ThemeSwitcher />
           </div>

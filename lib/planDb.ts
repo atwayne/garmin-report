@@ -1,6 +1,10 @@
 import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
+import {
+  coachChatSessionTitleFromMessage,
+  COACH_CHAT_SESSION_DEFAULT_TITLE,
+} from "@/lib/coachChatTypes";
 import { resolveGarminDataRoot } from "@/lib/coachStorage";
 import { migrateLlmLogsTable } from "@/lib/llmLogMigrate";
 import {
@@ -97,6 +101,7 @@ function migrateCoachMessagesTable(db: Database.Database): void {
     name: string;
   }>;
   const hasToolName = columns.some((entry) => entry.name === "tool_name");
+  const hasSessionId = columns.some((entry) => entry.name === "session_id");
   const allowsToolRole = table.sql.includes("'tool'");
 
   if (allowsToolRole && hasToolName) return;
@@ -115,19 +120,91 @@ function migrateCoachMessagesTable(db: Database.Database): void {
       reasoning_content TEXT,
       model TEXT,
       tool_name TEXT,
+      session_id INTEGER,
       created_at TEXT NOT NULL
     );
     INSERT INTO coach_messages_migrated (
-      id, role, content, reasoning_content, model, tool_name, created_at
+      id, role, content, reasoning_content, model, tool_name, session_id, created_at
     )
     SELECT
       id, role, content, reasoning_content, model,
       ${hasToolName ? "tool_name" : "NULL"},
+      ${hasSessionId ? "session_id" : "NULL"},
       created_at
     FROM coach_messages;
     DROP TABLE coach_messages;
     ALTER TABLE coach_messages_migrated RENAME TO coach_messages;
   `);
+}
+
+/**
+ * Attach Ask Coach turns to conversation sessions.
+ * Existing pre-session threads become one recovered session so history is kept.
+ */
+function migrateCoachChatSessions(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS coach_chat_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+
+  const columns = db.prepare("PRAGMA table_info(coach_messages)").all() as Array<{
+    name: string;
+  }>;
+  if (!columns.some((entry) => entry.name === "session_id")) {
+    db.exec("ALTER TABLE coach_messages ADD COLUMN session_id INTEGER");
+  }
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_coach_messages_session_id
+      ON coach_messages(session_id);
+  `);
+
+  const orphanCount = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM coach_messages WHERE session_id IS NULL`,
+      )
+      .get() as { c: number }
+  ).c;
+  if (orphanCount === 0) return;
+
+  // Recover the first athlete question as the session title when possible
+  const firstUser = db
+    .prepare(
+      `SELECT content FROM coach_messages
+       WHERE session_id IS NULL AND role = 'user'
+       ORDER BY id ASC
+       LIMIT 1`,
+    )
+    .get() as { content: string } | undefined;
+  const bounds = db
+    .prepare(
+      `SELECT MIN(created_at) AS created_at, MAX(created_at) AS updated_at
+       FROM coach_messages
+       WHERE session_id IS NULL`,
+    )
+    .get() as { created_at: string | null; updated_at: string | null };
+
+  const now = new Date().toISOString();
+  const title = firstUser?.content
+    ? coachChatSessionTitleFromMessage(firstUser.content)
+    : COACH_CHAT_SESSION_DEFAULT_TITLE;
+  const createdAt = bounds.created_at ?? now;
+  const updatedAt = bounds.updated_at ?? createdAt;
+
+  const insert = db
+    .prepare(
+      `INSERT INTO coach_chat_sessions (title, created_at, updated_at)
+       VALUES (@title, @createdAt, @updatedAt)`,
+    )
+    .run({ title, createdAt, updatedAt });
+  db.prepare(
+    `UPDATE coach_messages SET session_id = @sessionId WHERE session_id IS NULL`,
+  ).run({ sessionId: Number(insert.lastInsertRowid) });
 }
 
 /** Add a column when an older training_plan.db is missing it */
@@ -270,6 +347,14 @@ function migratePlanDb(db: Database.Database): void {
       created_at TEXT NOT NULL
     );
 
+    -- Ask Coach conversation sessions the athlete can reopen from the chat sidebar
+    CREATE TABLE IF NOT EXISTS coach_chat_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     -- Ask Coach conversation thread, including tool-loop steps shown in chat
     CREATE TABLE IF NOT EXISTS coach_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -278,6 +363,7 @@ function migratePlanDb(db: Database.Database): void {
       reasoning_content TEXT,
       model TEXT,
       tool_name TEXT,
+      session_id INTEGER,
       created_at TEXT NOT NULL
     );
 
@@ -418,6 +504,8 @@ function migratePlanDb(db: Database.Database): void {
   ensurePlanStateColumn(db, "calendar_uid_namespace", "TEXT");
   // Older Ask Coach threads only stored user/assistant turns
   migrateCoachMessagesTable(db);
+  // Group Ask Coach turns into sessions the athlete can switch between
+  migrateCoachChatSessions(db);
   // Move legacy llm_logs TEXT bodies onto disk and drop those columns
   migrateLlmLogsTable(db);
 
