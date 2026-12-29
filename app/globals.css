@@ -4123,7 +4123,8 @@ select {
   inset: 0;
   z-index: 40;
   display: flex;
-  align-items: center;
+  /* Tall phone cards scroll from the top so Save / Close stay reachable */
+  align-items: flex-start;
   justify-content: center;
   padding: 1.25rem;
   background: color-mix(in srgb, var(--bg) 35%, rgba(0, 0, 0, 0.55));
@@ -4131,9 +4132,9 @@ select {
 }
 
 .share-dialog {
-  /* Grow with mosaic columns; stay compact when there are few cells */
-  width: fit-content;
-  max-width: min(100%, 72rem);
+  /* iPhone 12–14 logical width so the preview matches the saved poster */
+  width: min(390px, 100%);
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
@@ -4141,9 +4142,16 @@ select {
 
 .share-dialog__chrome {
   display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  /* Keep Save / Close visible while scrolling a tall year card */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.45rem 0.1rem 0.5rem;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(10px);
 }
 
 .share-dialog__intro {
@@ -4213,10 +4221,13 @@ select {
   outline-offset: 2px;
 }
 
-/* Self-contained share card — themed for screenshot / social posts */
+/* Self-contained share card — iPhone portrait canvas for screenshot / social posts */
 .share-card {
   position: relative;
   overflow: hidden;
+  width: 100%;
+  /* 390×844 matches iPhone 12–14; taller ranges grow past one screen */
+  min-height: 844px;
   background:
     radial-gradient(
       circle at top right,
@@ -4230,12 +4241,12 @@ select {
     );
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 28px;
   box-shadow: var(--shadow);
-  padding: 1.35rem 1.3rem 1.15rem;
+  padding: 1.35rem 1.15rem 1.15rem;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 1.05rem;
 }
 
 .share-card__header {
@@ -4255,9 +4266,9 @@ select {
 
 .share-card__range {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.55rem;
   letter-spacing: -0.02em;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .share-card__range-dates {
@@ -4266,43 +4277,34 @@ select {
   font-size: 0.85rem;
 }
 
-/* Metrics + chart on the left; dynamic course mosaic on the right */
+/* Portrait stack: metrics, mileage chart, then the course mosaic */
 .share-card__body {
-  display: grid;
-  grid-template-columns: auto max-content;
-  gap: 1rem;
-  align-items: start;
-}
-
-.share-card__main {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
-  /* Fixed-ish left column so the dialog doesn't stretch when mosaic is small */
-  width: 24rem;
-  max-width: 100%;
+  gap: 1.05rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
 .share-card__metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .share-card__metric {
   background: color-mix(in srgb, var(--bg) 78%, transparent);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 0.8rem 0.85rem;
+  padding: 0.7rem 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
 }
 
 .share-card__metric-value {
   font-family: var(--font-mono);
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -4341,9 +4343,9 @@ select {
 .share-card__bars {
   display: flex;
   align-items: end;
-  gap: 0.35rem;
-  min-height: 150px;
-  padding: 0.65rem 0.15rem 0;
+  gap: 0.28rem;
+  min-height: 118px;
+  padding: 0.45rem 0.1rem 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -4358,7 +4360,7 @@ select {
 
 .share-card__bar-track {
   width: 100%;
-  height: 120px;
+  height: 92px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -4381,7 +4383,7 @@ select {
 }
 
 .share-card__bar-label {
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   color: var(--text-muted);
   text-align: center;
   line-height: 1.2;
@@ -4393,6 +4395,8 @@ select {
 .share-card__footer {
   display: flex;
   justify-content: flex-end;
+  /* Pin the mark to the bottom of the iPhone canvas on short ranges */
+  margin-top: auto;
   padding-top: 0.15rem;
 }
 
@@ -4403,28 +4407,77 @@ select {
   text-transform: uppercase;
 }
 
-/* Distance-colored course mosaic in the right-hand column */
+/* Full-width course mosaic under the mileage chart */
 .share-card__thumbs {
   display: flex;
   flex-direction: column;
+  gap: 0.7rem;
   min-width: 0;
+}
+
+.share-card__thumbs-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.share-card__thumbs-title {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.share-card__thumbs-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.share-card__thumb-months {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.share-card__thumb-month {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.share-card__thumb-month-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.share-card__thumb-month-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.share-card__thumb-month-meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
 }
 
 .share-card__thumbs-grid {
   display: grid;
-  /* Column count is set inline from mosaicColumnCount() */
-  gap: 0.22rem;
+  /* Column count is set inline from shareThumbColumnCount() */
+  gap: 0.38rem;
   align-content: start;
-  justify-content: start;
 }
 
 .share-card__thumb-cell {
   aspect-ratio: 1;
   width: 100%;
-  border-radius: 4px;
+  border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
   overflow: hidden;
-  padding: 0.14rem;
+  padding: 0.28rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4444,13 +4497,22 @@ select {
   height: 100%;
 }
 
-/* Category stroke colors — same mapping as `.course-thumb--*` */
+/*
+ * Category stroke colors — same mapping as `.course-thumb--*`.
+ * Native SVGs use stroke-width 2.5 on a 256 viewBox, which reads as a hairline
+ * even in the larger mosaic; override to a bolder course line.
+ */
 .share-card__thumb-cell .course {
   stroke: var(--text);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .share-card__thumb-cell .mark {
   stroke: var(--text-muted);
+  stroke-width: 6.5;
+  stroke-linecap: round;
 }
 
 .share-card__thumb-cell--short .course {
@@ -4483,6 +4545,167 @@ select {
 
 .share-card__thumb-cell--race .mark {
   stroke: color-mix(in srgb, #c9a227 55%, var(--text-muted));
+}
+
+/* Year-only poster trigger sits beside the share icon */
+.yearly-report-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  padding: 0 0.8rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.yearly-report-trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--accent));
+}
+
+.yearly-report-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.yearly-report-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.yearly-report__loading {
+  margin: 0;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--text-muted);
+  background: #111418;
+  border-radius: 28px;
+}
+
+/*
+ * iPhone 12–14 canvas. Dark poster so the course mosaic stays the hero,
+ * matching a year-in-routes print rather than the themed summary card.
+ */
+.yearly-report {
+  width: 100%;
+  height: 844px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.15rem 1rem 0.95rem;
+  overflow: hidden;
+  background: #111418;
+  color: #f4f7f8;
+  border-radius: 28px;
+  border: 1px solid #2a3138;
+}
+
+.yearly-report__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex: 0 0 auto;
+}
+
+.yearly-report__title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.yearly-report__kicker {
+  margin: 0;
+  color: #7d8b96;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.yearly-report__year {
+  margin: 0;
+  font-size: 1.85rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+/* Dense route mosaic fills the leftover phone canvas */
+.yearly-report__mosaic {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  gap: 0.1rem;
+  align-content: stretch;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.yearly-report__thumb {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yearly-report__thumb-svg,
+.yearly-report__thumb-svg svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * Small cells need a heavier user-unit stroke so routes stay visible.
+ * Hide start/end dots; they collapse into noise at mosaic scale.
+ */
+.yearly-report__thumb-svg .course,
+.yearly-report__thumb-svg .mark {
+  stroke: #5eead4;
+  stroke-width: 16;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.yearly-report__thumb-svg .start,
+.yearly-report__thumb-svg .end {
+  display: none;
+}
+
+.yearly-report__stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.08rem;
+  min-width: 0;
+  text-align: right;
+}
+
+.yearly-report__stat-label {
+  margin: 0;
+  color: #7d8b96;
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.yearly-report__stat-line {
+  margin: 0;
+  color: #e8eef2;
+  font-size: 0.72rem;
+  line-height: 1.25;
 }
 
 /* Weekly calendar training log (issues #9 / #13) */
@@ -4841,7 +5064,8 @@ select {
   }
 
   .filter-trigger,
-  .share-trigger {
+  .share-trigger,
+  .yearly-report-trigger {
     flex-shrink: 0;
   }
 
@@ -4871,17 +5095,13 @@ select {
   }
 
   .share-dialog {
-    width: fit-content;
+    width: min(390px, 100%);
     max-width: 100%;
   }
 
-  /* Stack mosaic under the chart on narrow screens */
-  .share-card__body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .share-card__main {
-    width: min(24rem, 100%);
+  .share-card {
+    min-height: 0;
+    border-radius: 22px;
   }
 }
 

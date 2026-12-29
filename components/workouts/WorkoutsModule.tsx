@@ -11,6 +11,7 @@ import { useApiResource } from "@/lib/clientApi";
 import { mergeHomeSearchParams } from "@/lib/homeUrl";
 import { dedupeTagNames } from "@/lib/tagTypes";
 import type { AdvancedFilters } from "@/lib/workoutFilters";
+import { isYearlyReportRange } from "@/lib/yearlyReport";
 
 /** Rarely opened overlay — keep out of the initial Workouts chunk */
 const AdvancedFilterDrawer = dynamic(
@@ -26,6 +27,15 @@ const ShareReport = dynamic(
   () =>
     import("@/components/workouts/share/ShareReport").then(
       (mod) => mod.ShareReport,
+    ),
+  { loading: () => null },
+);
+
+/** Year-only poster overlay — loaded only when the Workouts range is a year */
+const YearlyReport = dynamic(
+  () =>
+    import("@/components/workouts/share/YearlyReport").then(
+      (mod) => mod.YearlyReport,
     ),
   { loading: () => null },
 );
@@ -114,6 +124,8 @@ export function WorkoutsModule({
 
   const activities = data?.activities ?? [];
   const totals = data?.totals ?? null;
+  // Yearly poster is only offered for This year / a full calendar year
+  const showYearlyReport = isYearlyReportRange(from, to);
 
   // Detail pages restore module + date range + advanced filters when returning
   const listQueryString = useMemo(() => {
@@ -145,6 +157,15 @@ export function WorkoutsModule({
             to={to}
             disabled={loading}
           />
+          {showYearlyReport ? (
+            <YearlyReport
+              activities={activities}
+              totals={totals}
+              from={from}
+              to={to}
+              disabled={loading}
+            />
+          ) : null}
         </div>
       </section>
 
