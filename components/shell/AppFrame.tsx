@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useSyncExternalStore } from "react";
-import { ThemeSwitcher } from "@/components/shell/ThemeSwitcher";
 import { MOBILE_LAYOUT_MEDIA_QUERY } from "@/lib/mobileLayout";
 
 /** Desktop users should not download the mobile experience tree */
@@ -47,8 +46,9 @@ function getMobileLayoutServerSnapshot(): LayoutMode {
 }
 
 /**
- * Chooses the desktop report chrome or the dedicated mobile experience.
+ * Chooses the desktop IDE chrome or the dedicated mobile experience.
  * Starts pending so server HTML matches the first client render.
+ * Desktop title / nav live in DesktopModuleShell; this frame only sizes the canvas.
  */
 export function AppFrame({ children }: AppFrameProps) {
   const layout = useSyncExternalStore(
@@ -82,12 +82,6 @@ export function AppFrame({ children }: AppFrameProps) {
             : "app-shell app-shell--desktop"
         }
       >
-        <header className="app-header">
-          <h1 className="app-header__title">Garmin Running Report</h1>
-          <div className="app-header__actions">
-            <ThemeSwitcher />
-          </div>
-        </header>
         {children}
       </div>
     </>

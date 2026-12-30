@@ -23,6 +23,7 @@ import {
   resolveHomeModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
+import type { IdeTab } from "@/lib/ideLayout";
 import { serializeHomeSearchParams } from "@/lib/homeUrl";
 import { useActivityDetail } from "@/lib/useActivityDetail";
 import { isIntervalWorkIntensity } from "@/lib/workoutCompare";
@@ -73,6 +74,30 @@ function ActivityDetailContent() {
     router.push(`/?module=${moduleId}`);
   };
 
+  /** Origin module tab plus the open activity editor */
+  const activityTabs = (activityLabel: string, activityActive: boolean): IdeTab[] => [
+    {
+      id: activeModule,
+      label: HOME_MODULES[activeModule].label,
+      active: !activityActive,
+    },
+    { id: "activity", label: activityLabel, active: activityActive },
+  ];
+
+  /** Tab click: origin module returns to the list; activity stays here */
+  const handleTabSelect = (tabId: string) => {
+    if (tabId === "activity") return;
+    const moduleId = resolveHomeModuleId(tabId);
+    if (moduleId) handleModuleChange(moduleId);
+  };
+
+  /** Closing the activity tab returns to the originating module */
+  const handleTabClose = (tabId: string) => {
+    if (tabId === "activity" || tabId === activeModule) {
+      router.push(backHref);
+    }
+  };
+
   // Reset lap filters when a new activity finishes loading
   useEffect(() => {
     if (!activity) return;
@@ -112,6 +137,11 @@ function ActivityDetailContent() {
       <DesktopModuleShell
         activeModule={activeModule}
         onModuleChange={handleModuleChange}
+        tabs={activityTabs("Activity", true)}
+        onTabSelect={handleTabSelect}
+        onTabClose={handleTabClose}
+        editorCrumb="Activity"
+        statusLabel="Loading activity"
       >
         <p className="muted">Loading activity…</p>
       </DesktopModuleShell>
@@ -123,6 +153,11 @@ function ActivityDetailContent() {
       <DesktopModuleShell
         activeModule={activeModule}
         onModuleChange={handleModuleChange}
+        tabs={activityTabs("Activity", true)}
+        onTabSelect={handleTabSelect}
+        onTabClose={handleTabClose}
+        editorCrumb="Activity"
+        statusLabel="Activity"
       >
         <Link className="back-link" href={backHref}>
           {backLabel}
@@ -137,6 +172,11 @@ function ActivityDetailContent() {
       <DesktopModuleShell
         activeModule={activeModule}
         onModuleChange={handleModuleChange}
+        tabs={activityTabs("Activity", true)}
+        onTabSelect={handleTabSelect}
+        onTabClose={handleTabClose}
+        editorCrumb="Activity"
+        statusLabel="Activity"
       >
         <Link className="back-link" href={backHref}>
           {backLabel}
@@ -150,6 +190,11 @@ function ActivityDetailContent() {
     <DesktopModuleShell
       activeModule={activeModule}
       onModuleChange={handleModuleChange}
+      tabs={activityTabs(activity.activityName || "Activity", true)}
+      onTabSelect={handleTabSelect}
+      onTabClose={handleTabClose}
+      editorCrumb={activity.activityName || "Activity"}
+      statusLabel={activity.activityName || "Activity"}
     >
       <Link className="back-link" href={backHref}>
         {backLabel}

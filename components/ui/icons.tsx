@@ -138,6 +138,136 @@ export function ExportIcon(props: IconSizeProps = {}) {
   );
 }
 
+/** Folder / explorer glyph for the IDE activity rail */
+export function ExplorerIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-10Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Simple file glyph for explorer leaves */
+export function FileIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M7 3.75h6.5L19 9.25V20.25H7V3.75Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M13.5 3.75V9.25H19"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Calendar / today glyph for the IDE activity rail */
+export function TodayIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <rect
+        x="3.5"
+        y="5"
+        width="17"
+        height="15.5"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M3.5 10h17M8 3.5v3M16 3.5v3"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+/** Pulse glyph for the Activity rail group */
+export function ActivityIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M3 12h4l2.5-6 5 12 2.5-6H21"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Flag / plan glyph for the Training rail group */
+export function TrainingIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M6 21V4.5M6 4.5h11l-2.2 4 2.2 4H6"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Heart glyph for the Health rail group */
+export function HealthIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M12 20s-7-4.4-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.6 12 20 12 20Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Chat glyph for the Coach rail group */
+export function CoachIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <path
+        d="M5 18.5 3.5 21V6.5A2 2 0 0 1 5.5 4.5h13A2 2 0 0 1 20.5 6.5v8a2 2 0 0 1-2 2H8.2L5 18.5Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Gear glyph for Settings on the IDE activity rail */
+export function SettingsIcon(props: IconSizeProps = {}) {
+  return (
+    <svg {...sizedIconProps(props)}>
+      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.75" />
+      <path
+        d="M12 3.5v2.2M12 18.3v2.2M4.9 6.5l1.6 1.6M17.5 15.9l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.9 17.5l1.6-1.6M17.5 8.1l1.6-1.6"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /** Circular-arrow glyph for refresh / regenerate actions */
 export function RefreshIcon(props: IconSizeProps = {}) {
   return (

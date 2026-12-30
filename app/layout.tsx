@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Fira_Code, IBM_Plex_Sans } from "next/font/google";
 import { AppFrame } from "@/components/shell/AppFrame";
 import { ThemeProvider } from "@/components/shell/ThemeProvider";
 import "./globals.css";
+import "./ide.css";
 import "./mobile.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -11,10 +12,11 @@ const plexSans = IBM_Plex_Sans({
   variable: "--font-plex-sans",
 });
 
-const plexMono = IBM_Plex_Mono({
+/** VS Code-like monospace for desktop IDE chrome */
+const firaCode = Fira_Code({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-plex-mono",
+  variable: "--font-fira-code",
 });
 
 export const metadata: Metadata = {
@@ -37,6 +39,10 @@ const themeInitScript = `
     var stored = localStorage.getItem(key);
     var theme = stored === "dark" || stored === "light" ? stored : "light";
     document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute(
+      "data-layout",
+      window.matchMedia("(max-width: 1024px)").matches ? "mobile" : "desktop",
+    );
   } catch (e) {}
 })();`;
 
@@ -46,11 +52,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-layout="desktop" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${plexSans.variable} ${plexMono.variable}`}>
+      <body className={`${plexSans.variable} ${firaCode.variable}`}>
         <ThemeProvider>
           <AppFrame>{children}</AppFrame>
         </ThemeProvider>

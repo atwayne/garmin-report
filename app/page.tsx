@@ -13,6 +13,7 @@ import {
   getDefaultWorkoutRange,
 } from "@/lib/homeRanges";
 import {
+  HOME_MODULES,
   isCoachModuleId,
   isHealthModuleId,
   resolveHomeModuleId,
@@ -21,6 +22,7 @@ import {
   type HealthModuleId,
   type HomeModuleId,
 } from "@/lib/homeModule";
+import type { IdeTab } from "@/lib/ideLayout";
 import { setHomeModuleInUrl } from "@/lib/homeUrl";
 import { readAdvancedFilters } from "@/lib/workoutFilters";
 
@@ -61,6 +63,10 @@ function HomePageContent() {
   const [visitedModules, setVisitedModules] = useState<Set<HomeModuleId>>(
     () => new Set([initialModule]),
   );
+  /** Tabs currently shown in the editor strip; closing hides without unmounting */
+  const [openTabs, setOpenTabs] = useState<HomeModuleId[]>(() => [
+    initialModule,
+  ]);
 
   const healthActive = isHealthModuleId(activeModule);
   const coachActive = isCoachModuleId(activeModule);
@@ -85,6 +91,8 @@ function HomePageContent() {
       next.add(moduleId);
       return next;
     });
+    // Reopening a module from the explorer puts its tab back on the strip
+    setOpenTabs((prev) => (prev.includes(moduleId) ? prev : [...prev, moduleId]));
   };
 
   // Page owns `module` on first load so `/` gains a stable bookmarkable value
@@ -116,6 +124,25 @@ function HomePageContent() {
     if (isCoachModuleId(moduleId)) setLastCoachSection(moduleId);
     setHomeModuleInUrl(router, moduleId);
   };
+
+  /** Hide a tab; keep the panel mounted so module state survives */
+  const handleTabClose = (tabId: string) => {
+    const moduleId = resolveHomeModuleId(tabId);
+    if (!moduleId || openTabs.length <= 1) return;
+    const next = openTabs.filter((id) => id !== moduleId);
+    setOpenTabs(next);
+    // Closing the active tab focuses the nearest remaining editor
+    if (moduleId === activeModule) {
+      const fallback = next[next.length - 1];
+      if (fallback) handleModuleChange(fallback);
+    }
+  };
+
+  const editorTabs: IdeTab[] = openTabs.map((id) => ({
+    id,
+    label: HOME_MODULES[id].label,
+    active: id === activeModule,
+  }));
 
   const workoutSeeds = useMemo(
     () => ({
@@ -156,6 +183,12 @@ function HomePageContent() {
     <DesktopModuleShell
       activeModule={activeModule}
       onModuleChange={handleModuleChange}
+      tabs={editorTabs}
+      onTabSelect={(tabId) => {
+        const moduleId = resolveHomeModuleId(tabId);
+        if (moduleId) handleModuleChange(moduleId);
+      }}
+      onTabClose={handleTabClose}
     >
       {/* Mount standalone panels on first visit; hide inactive ones afterward */}
       {STANDALONE_HOME_MODULE_PANELS.map((panel) => {

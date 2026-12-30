@@ -28,12 +28,12 @@ export type ChartTheme = {
 
 /** Fallback palette when CSS vars are unavailable (SSR / first paint) */
 const FALLBACK_CHART_THEME: ChartTheme = {
-  accent: "#0f6a56",
-  accentSoft: "#d7efe7",
-  text: "#1c2430",
-  textMuted: "#5b6573",
-  border: "#d2c9b8",
-  danger: "#9b2c2c",
+  accent: "#24669f",
+  accentSoft: "#d7e5fa",
+  text: "#383a42",
+  textMuted: "#5d606c",
+  border: "#d2d3d8",
+  danger: "#a1260d",
 };
 
 /** Read live theme tokens from the document root */

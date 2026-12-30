@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronIcon } from "@/components/ui/icons";
+import { ChevronIcon, FileIcon } from "@/components/ui/icons";
 import {
   findHomeNavGroupId,
   HOME_MODULES,
@@ -30,17 +30,18 @@ function NavChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-/** L1 groups that start open; Health stays folded until opened or selected */
+/** Explorer folders start open so the workspace tree is visible at a glance */
 const DEFAULT_EXPANDED_GROUPS: ReadonlySet<HomeNavGroupId> = new Set([
   "activity",
   "training",
+  "health",
   "coach",
 ]);
 
 /**
- * Desktop left navigation: L1 groups with L2 leaves (issue #35).
- * Today is a direct leaf; other modules live under Activity / Training /
- * Health / Coach submenus (including LLM History). Mobile bottom tabs are
+ * Desktop explorer tree: L1 folders with L2 leaves (issue #35).
+ * Today is a direct file; other modules live under Activity / Training /
+ * Health / Coach folders (including LLM History). Mobile bottom tabs are
  * unchanged elsewhere.
  */
 export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
@@ -86,6 +87,7 @@ export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
                   aria-current={selected ? "page" : undefined}
                   onClick={() => onChange(node.id)}
                 >
+                  <FileIcon size={14} className="home-nav__file-icon" />
                   {def.label}
                 </button>
               </li>
@@ -135,6 +137,7 @@ export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
                           aria-current={selected ? "page" : undefined}
                           onClick={() => onChange(childId)}
                         >
+                          <FileIcon size={14} className="home-nav__file-icon" />
                           {def.label}
                         </button>
                       </li>
