@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronIcon, FileIcon } from "@/components/ui/icons";
+import { ChevronIcon } from "@/components/ui/icons";
+import {
+  HomeNavGroupIcon,
+  HomeNavModuleIcon,
+} from "@/components/ui/navIcons";
 import {
   findHomeNavGroupId,
   HOME_MODULES,
@@ -87,7 +91,12 @@ export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
                   aria-current={selected ? "page" : undefined}
                   onClick={() => onChange(node.id)}
                 >
-                  <FileIcon size={14} className="home-nav__file-icon" />
+                  {/* Per-module glyph replaces the shared file icon */}
+                  <HomeNavModuleIcon
+                    moduleId={node.id}
+                    size={14}
+                    className="home-nav__icon"
+                  />
                   {def.label}
                 </button>
               </li>
@@ -111,6 +120,12 @@ export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
                 aria-controls={submenuId}
                 onClick={() => toggleGroup(node.id)}
               >
+                {/* Folder glyph matches the activity-rail icon for this group */}
+                <HomeNavGroupIcon
+                  groupId={node.id}
+                  size={14}
+                  className="home-nav__icon"
+                />
                 <span className="home-nav__group-label">{node.label}</span>
                 <NavChevron expanded={expanded} />
               </button>
@@ -137,7 +152,12 @@ export function HomeLeftNav({ value, onChange }: HomeLeftNavProps) {
                           aria-current={selected ? "page" : undefined}
                           onClick={() => onChange(childId)}
                         >
-                          <FileIcon size={14} className="home-nav__file-icon" />
+                          {/* Per-module glyph replaces the shared file icon */}
+                          <HomeNavModuleIcon
+                            moduleId={childId}
+                            size={14}
+                            className="home-nav__icon"
+                          />
                           {def.label}
                         </button>
                       </li>

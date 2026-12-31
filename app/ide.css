@@ -219,7 +219,7 @@ html[data-layout="desktop"] body {
   font-weight: 500;
 }
 
-.ide-explorer .home-nav__file-icon {
+.ide-explorer .home-nav__icon {
   flex-shrink: 0;
   color: var(--accent);
 }

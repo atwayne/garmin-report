@@ -11,14 +11,14 @@ export const ICON_PROPS = {
   "aria-hidden": true as const,
 };
 
-type IconSizeProps = {
+export type IconSizeProps = {
   /** Override default 16×16 when a denser control needs a smaller glyph */
   size?: number;
   className?: string;
 };
 
 /** Build svg props from ICON_PROPS with an optional size / className override */
-function sizedIconProps({
+export function sizedIconProps({
   size = 16,
   className,
 }: IconSizeProps = {}): SVGProps<SVGSVGElement> {
@@ -253,17 +253,18 @@ export function CoachIcon(props: IconSizeProps = {}) {
   );
 }
 
-/** Gear glyph for Settings on the IDE activity rail */
+/** Gear glyph for Settings on the IDE activity rail and explorer */
 export function SettingsIcon(props: IconSizeProps = {}) {
   return (
     <svg {...sizedIconProps(props)}>
-      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.75" />
+      {/* Toothed ring so the mark reads as a gear at explorer size */}
       <path
-        d="M12 3.5v2.2M12 18.3v2.2M4.9 6.5l1.6 1.6M17.5 15.9l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.9 17.5l1.6-1.6M17.5 8.1l1.6-1.6"
+        d="M10.2 3.6h3.6l.4 2.1 1.9.8 1.8-1.2 2.5 2.5-1.2 1.8.8 1.9 2.1.4v3.6l-2.1.4-.8 1.9 1.2 1.8-2.5 2.5-1.8-1.2-1.9.8-.4 2.1h-3.6l-.4-2.1-1.9-.8-1.8 1.2-2.5-2.5 1.2-1.8-.8-1.9-2.1-.4v-3.6l2.1-.4.8-1.9-1.2-1.8 2.5-2.5 1.8 1.2 1.9-.8.4-2.1Z"
         stroke="currentColor"
         strokeWidth="1.75"
-        strokeLinecap="round"
+        strokeLinejoin="round"
       />
+      <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.75" />
     </svg>
   );
 }
