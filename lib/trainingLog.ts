@@ -119,20 +119,20 @@ const LOW_AEROBIC_KEYS = new Set([
   "AEROBICBASE",
 ]);
 
-/** High aerobic: Tempo / Threshold / VO2 Max */
+/** High aerobic: Tempo / Threshold */
 const HIGH_AEROBIC_KEYS = new Set([
   "TEMPO",
   "THRESHOLD",
   "LACTATETHRESHOLD",
-  "VO2MAX",
-  "VO2",
 ]);
 
 /**
- * Anaerobic: Anaerobic Capacity / Sprinting.
+ * Anaerobic: VO2 Max / Anaerobic Capacity / Sprinting.
  * SPEED is the Garmin enum seen in this DB for sprint sessions.
  */
 const ANAEROBIC_KEYS = new Set([
+  "VO2MAX",
+  "VO2",
   "ANAEROBICCAPACITY",
   "ANAEROBIC",
   "SPRINTING",
